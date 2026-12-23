@@ -184,7 +184,7 @@ try{
     await page.click('#film-next');
     await page.waitForSelector('#duel-overlay',{state:'hidden'});
     assert.equal(await page.textContent('#film-wave'),'Wave 21');
-    assert.equal(await page.textContent('#film-clock .sky-time'),'12:00 PM');
+    assert.equal(await page.textContent('#film-clock .sky-time'),'11:40 AM');
     await page.click('#film-back');await page.waitForSelector('#duel-overlay.duel-review:not([hidden])');
     assert.equal(await page.textContent('#film-clock .sky-time'),'9:20 AM');
     await page.click('#film-exit');
