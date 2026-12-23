@@ -8,7 +8,8 @@ import { abilityIcon } from './ability-art.js';
 import { training } from './lane-training.js';
 import { rune } from './spell-art.js';
 import { marchWave } from './inspection.js';
-import { paintHero } from './regalia.js';
+import { heroPlinth } from './regalia.js';
+import { KINGS, OATHS } from './lore.js';
 import { showLaneAura } from './hero-panel.js';
 
 const roles={
@@ -29,7 +30,7 @@ export function initHeroChoice({show,match,claim}){
       <strong role="timer" id="hero-countdown" aria-label="Time remaining"></strong>
       <button type="button" class="close" aria-label="Decide later">×</button>
     </div>
-    <div id="hero-duel-note">Get ready for the duel at wave 20
+    <div id="hero-duel-note"><span id="hero-summons"></span>
       <button type="button" id="hero-duel-preview" aria-controls="hero-detail">Duel skills</button>
     </div>
     <div id="hero-waiting" role="status" hidden>
@@ -41,9 +42,12 @@ export function initHeroChoice({show,match,claim}){
     <div class="draft-body">
       <div id="hero-options" role="group" aria-label="Faction heroes"></div>
       <div id="hero-detail" aria-live="polite">
-        <div class="draft-figure"><canvas width="246" height="246" aria-hidden="true"></canvas></div>
+        <div class="draft-figure">
+          <i class="draft-light" aria-hidden="true"></i>
+          <canvas width="300" height="300" aria-hidden="true"></canvas>
+        </div>
         <div class="draft-traits">
-          <h3></h3><div id="hero-attributes"></div>
+          <h3></h3><p class="draft-oath"></p><div id="hero-attributes"></div>
           <div class="lane-aura"></div>
           <div class="draft-basics"></div>
           <section class="draft-move"></section>
@@ -62,12 +66,28 @@ export function initHeroChoice({show,match,claim}){
   const options=node('#hero-options'),arrival=node('#hero-arrival'),confirm=node('#hero-claim');
   const figure=node('canvas'),timer=node('#hero-countdown'),waiting=node('#hero-waiting');
   const toggle=node('#hero-duel-preview');
-  let selected,lastWave,painted,locked,timed,duelPreview;
-  function draw(){
-    if(dialog.open&&selected&&selected!==painted&&figure.clientWidth){
-      paintHero(figure,selected,1);
-      painted=selected;
+  const plinth=heroPlinth(figure),calm=matchMedia('(prefers-reduced-motion: reduce)');
+  let selected,lastWave,painted,locked,timed,duelPreview,frameId,before=0;
+  // The chosen hero stands alive on the plinth. Thirty frames a second are
+  // plenty for one figure, and the loop ends as soon as the window closes.
+  function animate(now){
+    frameId=0;
+    if(!dialog.open)return;
+    const visible=selected&&figure.clientWidth&&!locked;
+    if(visible&&selected!==painted){
+      plinth.show(selected);painted=selected;before=0;
+      figure.parentElement.classList.remove('called');
+      void figure.offsetWidth;
+      figure.parentElement.classList.add('called');
+      if(calm.matches)plinth.draw(0);
     }
+    if(visible&&!calm.matches&&now-before>=32){
+      plinth.draw(before?Math.min(.1,(now-before)/1000):0);before=now;
+    }
+    if(!calm.matches)frameId=requestAnimationFrame(animate);
+  }
+  function draw(){
+    if(dialog.open&&!frameId)frameId=requestAnimationFrame(animate);
   }
   new ResizeObserver(draw).observe(figure);
   function current(){
@@ -107,6 +127,7 @@ export function initHeroChoice({show,match,claim}){
     toggle.setAttribute('aria-pressed',String(duelPreview));
     showLaneAura(node('.lane-aura'),d.id,s.muster.battlePlans&&!duelPreview);
     node('.draft-traits h3').textContent=d.name+' · '+(duelPreview?'Bridge duel':role(d));
+    node('.draft-oath').textContent='“'+OATHS[d.id]+'”';
     node('.draft-basics').innerHTML=duelPreview?spellList(d.id):
       (training(s.muster)?'<small>Learn in lane · 1 point at level 1</small>':'<small>Auto-cast</small>')+laneBasics(d.id);
     node('.draft-move').hidden=node('.draft-ultimate').hidden=duelPreview;
@@ -151,6 +172,7 @@ export function initHeroChoice({show,match,claim}){
     node('#hero-later').hidden=node('.close').hidden=timed;
     timer.hidden=node('#hero-duel-note').hidden=node('#hero-fallback').hidden=!timed;
     node('#hero-fallback').textContent=choices[0].name+' joins if time runs out.';
+    node('#hero-summons').textContent=KINGS[faction]+' seeks a champion for the duel at wave 20';
     node('.crest').className='crest '+faction;
     node('#hero-call').textContent=ARMIES[faction].name+(timed?' · Wave 5':' · Practice');
     options.innerHTML=choices.map(d=>
@@ -191,7 +213,7 @@ export function initHeroChoice({show,match,claim}){
     if(claim(selected))refresh();
   };
   function reset(){
-    selected=lastWave=locked=timed=null;
+    selected=lastWave=locked=timed=painted=null;
     if(dialog.open)dialog.close();
   }
   return {refresh,open,reset};

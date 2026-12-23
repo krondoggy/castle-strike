@@ -6,6 +6,9 @@ import { createDuelField } from './duel-field.js';
 import { fighterKit } from './evolution.js';
 import { keyLabel, spellOrder, walkKeys } from './spellbook.js';
 import { rune } from './spell-art.js';
+import { isDuelWave } from './lineup.js';
+import { initRoyalDecree } from './royal-decree.js';
+import { KINGS, verdict } from './lore.js';
 
 const keys={KeyQ:'q',KeyE:'e',KeyR:'r',Space:'dash'};
 const motion={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -20,13 +23,13 @@ const veterans=(team,heroes)=>'<div class="duel-party '+team+'">'+heroes.map(id=
 
 // Count the final marching wave on the simulation clock. Pausing the
 // match, resuming a save and changing speed all keep the warning in sync.
-function duelWarning(audio){
+function duelWarning(){
   const call=document.createElement('aside');
   call.hidden=true;call.id='duel-call';call.setAttribute('aria-label','Upcoming bridge duel');
   document.getElementById('field').append(call);
   let wave,last;
   return function warn(s,seconds){
-    if(!s){
+    if(!s||!isDuelWave(s.wave+1)){
       if(!call.hidden){call.hidden=true;wave=last=null;}
       return;
     }
@@ -40,7 +43,6 @@ function duelWarning(audio){
       call.hidden=false;
     }
     if(last===seconds)return;
-    if(last===Infinity||last>10&&seconds<=10)audio.play('duel-warning');
     last=seconds;
     label(call.querySelector('.challenge b'),seconds+'s');
     call.classList.toggle('imminent',seconds<=10);
@@ -48,7 +50,9 @@ function duelWarning(audio){
   };
 }
 export function initBridgeDuel(match,audio){
-  const warn=duelWarning(audio);
+  const strip=duelWarning(),scroll=initRoyalDecree(audio);
+  const warn=(s,seconds)=>{strip(s,seconds);scroll.update(s,seconds);};
+  const swear=(id,faction)=>scroll.swear(id,KINGS[faction]);
   const wrap=document.createElement('section');
   wrap.hidden=true;
   wrap.id='duel-overlay';
@@ -284,9 +288,16 @@ export function initBridgeDuel(match,audio){
       banner.hidden=phase==='live';
       if(before){
         const side=team=>d.fighters.filter(f=>f.team===team).map(f=>f.unitId);
-        banner.innerHTML='<small>Prepare for battle</small><div class="face-off">'+veterans('west',side('player'))+
+        banner.innerHTML='<small>By order of the kings</small><div class="face-off">'+veterans('west',side('player'))+
           '<strong></strong>'+veterans('east',side('enemy'))+'</div><em>Bridge duel · '+d.fighters.length/2+' vs '+d.fighters.length/2+'</em>';
-      }else label(banner,({player:'Duel won',enemy:'Duel lost',draw:'Draw',fight:'Fight!',live:''})[phase]);
+      }else{
+        label(banner,({player:'Duel won',enemy:'Duel lost',draw:'Draw',fight:'Fight!',live:''})[phase]);
+        if(d.winner&&!training){
+          const word=document.createElement('em');
+          word.textContent=verdict(d.winner,CARDS[me.unitId].faction,d.wave);
+          banner.append(word);
+        }
+      }
     }
     if(before){
       const count=banner.querySelector('strong');
@@ -369,5 +380,5 @@ export function initBridgeDuel(match,audio){
     }
     trainingFrame=requestAnimationFrame(frame);
   }
-  return {draw,close,warn,practice,get active(){return !!duel;}};
+  return {draw,close,warn,swear,practice,get active(){return !!duel;}};
 }
