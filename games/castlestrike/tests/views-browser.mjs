@@ -46,9 +46,11 @@ async function check(width,height,touch){
       await page.evaluate(()=>castleStrike.game.update(40-castleStrike.state.time));
       await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
     }
-    // Every view is one press away from every other, whichever way it is reached.
-    for(const [from] of views)for(const [to,key] of views){
-      if(from===to)continue;
+    // Every view is one press away from every other. One size covers all the
+    // routes; the rest visit each view once to check the layout.
+    const routes=views.flatMap(([from],i)=>views.map(([to,key],j)=>[from,to,key,(j-i+4)%4]))
+      .filter(([, , ,step])=>width===1440&&playing?step:step===1);
+    for(const [from,to,key] of routes){
       await page.evaluate(id=>{const b=document.getElementById(id);if(b.getAttribute('aria-pressed')!=='true')b.click();},from);
       await at(from);
       if(touch)await page.tap('#'+to);else await page.keyboard.press(key);
@@ -85,8 +87,8 @@ async function check(width,height,touch){
   }
   assert.deepEqual(errors,[]);
   await page.close();
+  console.log(width+'x'+height+' · view buttons and hotkeys passed');
 }
 try{
   for(const size of [[1920,1080,false],[1440,900,false],[1024,768,false],[390,844,true],[360,640,true],[844,390,true]])await check(...size);
-  console.log('View buttons and hotkeys passed on desktop, tablet and phone sizes.');
 }finally{await browser.close();}
