@@ -190,7 +190,7 @@ test('Last testament refreshes a single buff on three nearby allies, even from a
 });
 
 function crossing(battlePlans=true){
-  const g=teams({frontier:true,battlePlans,faction:'grove',opponentFaction:'storm',teamSize:1,humans:[0,3],seed:70});
+  const g=teams({quickStart:false,frontier:true,battlePlans,faction:'grove',opponentFaction:'storm',teamSize:1,humans:[0,3],seed:70});
   for(const [seat,id] of [[0,'oak'],[3,'crag']]){
     const result=g.command({type:'recruit',slot:47,id},seat);
     assert.ok(result.ok,result.message);

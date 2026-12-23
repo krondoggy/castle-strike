@@ -107,15 +107,15 @@ Select **New battle** and choose your opening orders. The briefing shows the cos
 
 In Vanguard, Sunward starts with Sunwall protection and Cinderclan pairs its troops on a flank for Pack Hunt. Drag the troops to adjust their positions. Ranked and friend matches use manual orders.
 
-Every new battle opens with a 20-second countdown and short instructions. The battle clock stays at zero and nobody can buy anything until it ends. Against the AI, closing the instructions starts the battle right away. Online, it starts for everyone once all players have closed them or the countdown ends. Practice, replays and battles already under way skip it.
+Every new battle opens with a 30-second countdown and short instructions. The battle clock stays at zero and nobody can buy anything until it ends. Against the AI, closing the instructions starts the battle right away. Online, it starts for everyone once all players have closed them or the countdown ends. Practice, replays and battles already under way skip it.
 
-The first wave marches automatically after **35 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. One commander per side marches each wave.
+The first wave marches automatically after **30 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. Later waves follow every 35 seconds. One commander per side marches each wave.
 
 | Format | AI allies | Your first three marches |
 | --- | --- | --- |
-| 1v1 | None | 0:35, 1:10, 1:45 |
-| 2v2 | Rowan | 0:35, 1:45, 2:55 |
-| 3v3 | Rowan and Vale | 0:35, 2:20, 4:05 |
+| 1v1 | None | 0:30, 1:05, 1:40 |
+| 2v2 | Rowan | 0:30, 1:40, 2:50 |
+| 3v3 | Rowan and Vale | 0:30, 2:15, 4:00 |
 
 ## Online play
 
@@ -409,7 +409,7 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 
 1. Hire a miner. Select a troop card and tap a spot in camp. The enemy approaches from the right.
 2. A turquoise shield marks Sunwall protection. Orange chevrons show an active Cinderclan pair. Move or swap troops before the next deployment to change their bonuses.
-3. You and Magnus march automatically at 0:35. Rowan and Rook follow at 1:10, then Vale and Ash at 1:45. Your next turn starts at 2:20. Survivors stay on the field. If space runs low, front ranks deploy first.
+3. You and Magnus march automatically at 0:30. Rowan and Rook follow at 1:05, then Vale and Ash at 1:40. Your next turn starts at 2:15. Survivors stay on the field. If space runs low, front ranks deploy first.
 4. Watch the bridge meter. Controlling the crossing gives every commander on your team four extra gold every ten seconds. At 20 minutes it also fires the siege guns. Waves continue until a castle falls.
 5. Use **Edit formation** to change the next wave. Tap a troop and its destination to move or swap, or drag it across camp. Select a troop to promote it twice for an extra 32% of base health and damage per rank. Dismissals refund all spending before launch and 75% afterward. Recruits unlock when you upgrade your keep.
 6. A rematch uses the same starting seed and ally picks. Try changing which row carries your strongest troops.

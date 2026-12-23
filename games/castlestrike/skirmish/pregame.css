@@ -19,6 +19,9 @@
 }
 #pregame-wait small{color:#ffe7b3;font-size:12px}
 #pregame-wait strong{font:800 42px/1 var(--serif);font-variant-numeric:tabular-nums;color:#ffe5a6;text-shadow:var(--chisel)}
+/* Every price is out of reach until the battle starts. */
+.shop-locked :is(#roster .troop,#harvest,[data-hire],[data-industry],#build-house,#mini,#march,#forge,#keep,#preview-label){filter:grayscale(.85) brightness(.62)}
+.shop-locked :is(#roster .troop,[data-hire],[data-industry],#build-house){cursor:not-allowed!important}
 @media(max-height:700px){
   #pregame li{padding-block:5px;font-size:12px;line-height:1.35}
   #pregame header{padding-block:9px}

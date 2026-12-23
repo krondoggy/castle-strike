@@ -126,7 +126,7 @@ test('Special animations drain once per client, even with mirrored or detached d
 test('Every teammate sees themselves first, with the same army, marching order and duel',()=>{
   for(const teamSize of [2,3]){
     const seats=[0,1,2,3,4,5].filter(i=>i%3<teamSize);
-    const g=teams({frontier:true,teamSize,humans:seats,faction:'storm',opponentFaction:'grove',allies:['oath','horde'],rivals:['','undead','alliance']});
+    const g=teams({frontier:true,teamSize,humans:seats,seed:4,faction:'storm',opponentFaction:'grove',allies:['oath','horde'],rivals:['','undead','alliance']});
     for(const i of seats.slice(1))assert.ok(g.command({type:'deputy',on:true},i).ok);
     const check=()=>{
       const s=g.state,m=s.muster;

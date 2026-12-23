@@ -1,5 +1,7 @@
 // The countdown and instructions before a new battle.
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const modulePath=process.env.PLAYWRIGHT_MODULE;
@@ -9,7 +11,12 @@ const browser=await chromium.launch({
   ...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{channel:'chrome'}),
   args:['--enable-webgl','--ignore-gpu-blocklist','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
 });
-const url=new URL('../../../dist/Castle-Strike-Frontier.html',import.meta.url).href;
+// Chrome sometimes drops localStorage across a reload of a file:// page, so
+// this is served over http like the real site.
+const html=await readFile(new URL('../../../dist/Castle-Strike-Frontier.html',import.meta.url));
+const server=http.createServer((_,res)=>res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end(html));
+await new Promise(done=>server.listen(0,'127.0.0.1',done));
+const url='http://127.0.0.1:'+server.address().port+'/';
 const count=page=>page.locator('#pregame-clock').textContent().then(Number);
 const tick=page=>page.evaluate(()=>castleStrike.state.muster.tick);
 // The button sits in a folded section of the menu.
@@ -29,7 +36,7 @@ try{
     await page.click('#begin');
     await page.waitForSelector('#pregame[open]');
     const first=await count(page);
-    assert.ok(first>15&&first<=20);
+    assert.ok(first>25&&first<=30);
     await page.waitForFunction(first=>Number(document.getElementById('pregame-clock').textContent)<first,first);
     // Nothing runs and nothing can be bought behind the instructions.
     await page.keyboard.press('k');
@@ -53,11 +60,11 @@ try{
       await page.keyboard.press('Escape');
     }else if(name==='phone'){
       // Left alone, the battle starts by itself.
-      await page.waitForSelector('#pregame',{state:'hidden',timeout:40000});
+      await page.waitForSelector('#pregame',{state:'hidden',timeout:50000});
     }else await page.click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.state.muster.tick>0);
-    assert.equal(await page.textContent('#clock-label'),'Starts in');
-    // Reading the instructions took nothing from the first wave's 35 seconds.
+    assert.equal(await page.textContent('#clock-label'),'First wave');
+    // Reading the instructions took nothing from the first wave's 30 seconds.
     assert.ok(await tick(page)<100);
     assert.ok(await page.evaluate(()=>castleStrike.game.command({type:'hire',job:'gold'}).ok));
     if(name==='desktop'){
@@ -72,4 +79,4 @@ try{
     await page.close();
     console.log(name+' '+width+'x'+height+' counted down and started.');
   }
-}finally{await browser.close();}
+}finally{await browser.close();server.close();}

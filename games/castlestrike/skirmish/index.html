@@ -32,7 +32,7 @@
         <button class="icon" id="pause" aria-label="Pause" data-hint="Pause (Space)" data-icon="pause"></button>
         <button id="score-toggle" data-hint="Scoreboard (Tab) · Each wave sends one commander from each side." aria-label="Open scoreboard" aria-describedby="wave-seal next-clock" aria-haspopup="dialog">
           <span id="wave-seal"><small>Wave</small><b id="wave-number">1</b></span>
-          <span id="next-clock" role="timer"><small id="clock-label">Starts in</small><strong id="clock">00:35</strong></span>
+          <span id="next-clock" role="timer"><small id="clock-label">First wave</small><strong id="clock">00:30</strong></span>
           <span id="match-clock"><small>Scores</small><span id="elapsed">00:00</span></span>
         </button>
         <div class="sky-clock" id="day-clock" role="timer" aria-label="Battlefield time" data-hint="One day lasts six minutes of battle."></div>
@@ -101,7 +101,7 @@
         <button data-nav="east" title="East castle" aria-label="East castle" data-icon="castle"></button>
       </div>
         <div id="wave-flash" role="status" hidden></div>
-      <div id="pregame-wait" hidden><small>Battle starts in</small><strong id="pregame-count" role="timer"></strong><span id="pregame-names" role="status"></span></div>
+      <div id="pregame-wait" hidden><small>Battle starts in</small><strong id="pregame-count" role="timer"></strong><span id="pregame-names" role="status"></span><small>Buying opens when the battle starts</small></div>
       <div id="message" role="status" hidden></div>
       <div id="connection" role="status" hidden>Reconnecting to your battle…</div>
       <div class="tools">
@@ -288,7 +288,7 @@
   <dialog id="pregame" aria-labelledby="pregame-title">
     <header>
       <h2 id="pregame-title">How to play</h2>
-      <div class="pregame-timer"><small>Battle starts in</small><strong id="pregame-clock" role="timer">20</strong></div>
+      <div class="pregame-timer"><small>Battle starts in</small><strong id="pregame-clock" role="timer">30</strong></div>
     </header>
     <ol>
       <li><i class="brief-mine" aria-hidden="true"></i><div><b id="pregame-crew"></b><span id="pregame-crew-note"></span></div></li>
@@ -535,7 +535,7 @@
       <p>Drums and horns join as the fighting intensifies.</p>
       <label for="nature-volume">Nature and weather <output for="nature-volume" id="nature-percent"></output></label>
       <input type="range" min="0" max="100" step="1" id="nature-volume">
-      <p>Rain, wind, birdsong, crickets and the dawn rooster follow the day and night clock.</p>
+      <p>Rain, birdsong, owls, crickets and the dawn rooster follow the day and night clock.</p>
       <button type="button" id="listen">Preview sound</button>
       <label for="feedback">Combat text <input type="checkbox" id="feedback"></label>
       <p>Show damage, healing and special names in close views.</p>
@@ -577,7 +577,7 @@
         </details>
         <details>
           <summary><i data-icon="battle"></i>Waves &amp; the bridge</summary>
-          <p><b>March order.</b> One commander per side marches every 35 seconds. Your formation returns for free every 35s in 1v1, 70s in 2v2 or 105s in 3v3. Survivors stay in the fight.</p>
+          <p><b>March order.</b> The first wave marches after 30 seconds. After that, one commander per side marches every 35 seconds. Your formation returns for free every 35s in 1v1, 70s in 2v2 or 105s in 3v3. Survivors stay in the fight.</p>
           <p><b>Time.</b> The clock runs while you plan or shop. In solo play, you can pause after the first wave. Changes apply on your next march.</p>
           <p><b>Bridge.</b> Hold it for 4 extra gold per commander every 10 seconds. When both sides are on it, capture and bonus gold stop until one side clears the bridge.</p>
           <p class="village-chapter"><b>Gates.</b> Each pair of towers guards a gate. Allies pass freely. Enemies must break the gate, even when it opens. Place siege engines from Keep II behind a line of infantry to breach it faster.</p>

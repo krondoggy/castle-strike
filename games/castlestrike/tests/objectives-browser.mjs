@@ -42,7 +42,7 @@ for(const [width,height,gl] of [[1366,800,true],[390,844,false]]){
       window.advance=g.update;
       g.update=()=>{};
       window.horn=(wave,clock)=>{
-        const n=(wave-2)*350-1;
+        const n=(wave-2)*350-50-1;
         m.tick=n;s.time=n/10;s.wave=s.stats.waves=wave-3;
         s.units=[];s.projectiles=[];s.pendingAttacks=[];s.effects=[];
         m.leaders[3].slots.fill(null);m.leaders[3].aiAt=n+1500;

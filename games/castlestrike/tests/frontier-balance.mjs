@@ -4,7 +4,8 @@
 // repeated waves by net building HP, not a win unless a castle actually falls.
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { teams, WAVE, KEEP_COST } from '../skirmish/lineup.js';
+import { teams, KEEP_COST } from '../skirmish/lineup.js';
+import { waveAt } from '../skirmish/campaign.js';
 import { ARMIES, CARDS, FACTION, TROOPS, HERO_OPTIONS, unlock } from '../skirmish/armies.js';
 import { TRADITIONS } from '../skirmish/traditions.js';
 import { LEGEND } from '../src/legends.js';
@@ -103,11 +104,11 @@ function prepare(g,i,army,stage,tactic){
 export function battle(a,b,stage,tactic,seed,repeat=false){
   const g=teams({frontier:true,heroDraft:stage.tier===3,faction:a.faction,opponentFaction:b.faction,seed,teamSize:1,humans:[0,3]});
   const s=g.state,leaders=s.muster.leaders;
-  if(stage.tier===3){s.wave=stage.wave-1;s.muster.tick=s.wave*WAVE;s.time=s.muster.tick/10;}
+  if(stage.tier===3){s.wave=stage.wave-1;s.muster.tick=waveAt(s.muster,s.wave);s.time=s.muster.tick/10;}
   prepare(g,0,a,stage,tactic);prepare(g,3,b,stage,tactic);
   // Skip only the empty preparation clock. The production engine handles
   // deployment, movement, targeting, specials, healing, deaths and structures.
-  s.wave=stage.wave-1;s.muster.tick=stage.wave*WAVE-1;s.time=s.muster.tick/10;
+  s.wave=stage.wave-1;s.muster.tick=waveAt(s.muster,stage.wave)-1;s.time=s.muster.tick/10;
   g.update(.1);
   if(s.units.length!==a.slots.length+b.slots.length)throw Error('Deployment failed');
   if(stage.tier===3&&s.units.filter(u=>u.heroStage===stage.form).length!==2)throw Error('Wrong hero form');

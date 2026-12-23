@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACTION, TROOPS, covered, pack, unlock } from '../skirmish/armies.js';
-import { teams, resume, upgrade, WAVE } from '../skirmish/lineup.js';
+import { teams, resume, upgrade, WAVE, firstWave } from '../skirmish/lineup.js';
 import { openingPlan } from '../skirmish/openings.js';
 import { watchDefenses, defenseLabel } from '../skirmish/defenses.js';
 import { population, recruitWait, recruitTicks, remaining, gather } from '../skirmish/frontier.js';
@@ -51,7 +51,7 @@ test('Manual starts preserve the treasury, both paid openings deploy on time in 
       if(faction==='horde')assert.ok(pack(l.slots,rear));
     }
     const next=resume(match.serialize());
-    next.update(WAVE/10-.1);
+    next.update(firstWave(next.state.muster)-.1);
     assert.equal(next.state.wave,0);
     next.update(.1);
     assert.equal(next.state.wave,1);

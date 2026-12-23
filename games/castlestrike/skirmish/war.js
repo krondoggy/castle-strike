@@ -60,7 +60,7 @@ import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile, placementHint } from
 import { initBook, portrait, factionButton, card, description, updateInspection } from './cards.js';
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
-  KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, teamSize, resume, price, unlock, isDuelWave,
+  KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, firstWave, teams, teamSize, resume, price, unlock, isDuelWave,
   KEEP_X, CAMPS, keepName, nextPair, marchPair, timeToTurn, factionOf, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
 } from './lineup.js';
 
@@ -74,6 +74,8 @@ const params=new URLSearchParams(location.search);
 // The entry page owns the ruleset. Bookmarked mode parameters cannot
 // switch the public game or change which match is resumed.
 const frontier=document.body.dataset.mode==='frontier';
+const FIRST_WAVE=firstWave({quickStart:frontier});
+const lockedText=()=>'Buying opens when the battle starts, in '+pregame.seconds+'s.';
 const full=leader=>frontier&&population(leader)>=populationLimit(leader);
 const SAVE_KEY=frontier?FRONTIER_KEY:KEY;
 const costLabel=id=>{
@@ -85,8 +87,8 @@ if(frontier){
   $('tip').innerHTML='<span class="starting-facts">'+
     '<span data-icon-fact="house">'+HOUSE_SIZE+' places</span>'+
     '<span data-icon-fact="coin">Peasant '+PEASANT_COST+'g</span>'+
-    '<span data-icon-fact="flag">First wave '+WAVE/10+'s</span></span>';
-  $('turn-guide').innerHTML='Your army marches after <b>'+WAVE/10+'s</b>.';
+    '<span data-icon-fact="flag">First wave '+FIRST_WAVE+'s</span></span>';
+  $('turn-guide').innerHTML='Your army marches after <b>'+FIRST_WAVE+'s</b>.';
 }
 const embers=document.querySelector('#menu .embers');
 for(let j=0;j<34;j++){
@@ -300,7 +302,7 @@ const draft=frontier?initHeroChoice({show,
 const pregame=frontier?initPregame({show,portrait,onStart(){
   // The first frame of the battle starts its clock at zero.
   previous=performance.now();lastHud=0;
-  audio.play('wave');notify('The battle has begun · First wave in '+WAVE/10+'s');
+  audio.play('wave');notify('The battle has begun · First wave in '+firstWave(game.state.muster)+'s');
 }}):null;
 const base=initBase({show,order,match:()=>game.state,openForge,workforce});
 $('refit-engine').onclick=()=>{const slot=selected;base.openKeep();workforce.refit(slot);};
@@ -573,7 +575,7 @@ function briefing({army,format,opponent,solo,matched,begin,cancel,custom=false})
   for(const button of all('#opening-orders button')){
     button.onclick=()=>{plan=previewOrders(army,button.dataset.plan);};
   }
-  $('brief-timing').textContent='First wave in '+WAVE/10+'s · Your army marches every '+format*WAVE/10+'s';
+  $('brief-timing').textContent='First wave in '+FIRST_WAVE+'s · Your army marches every '+format*WAVE/10+'s';
   $('brief-status').textContent=solo?solo+'. Leaving the battle counts as a loss.':
     matched?'Match found. Press Ready within 45 seconds.':
     opponent?'The clock starts when every commander is ready.':'';
@@ -761,7 +763,7 @@ function order(type,params={},reversing=false){
   const cmd={type,...params},slots=me();
   const old=type==='move'&&pointOf(cmd.slot,slots[cmd.slot]);
   const swapped=type==='move'&&cmd.slot!==cmd.to&&!!slots[cmd.to];
-  const res=pregame?.active?{ok:false,message:'The battle starts in '+pregame.seconds+'s.'}:game.command(cmd);
+  const res=pregame?.active?{ok:false,message:lockedText()}:game.command(cmd);
   if(!res.ok){audio.play('deny');notify(res.message);return false;}
   if(!reversing)edits.record(cmd,old,swapped,beforeMarch(game.state));
   if(type==='start')watch();
@@ -775,6 +777,7 @@ function order(type,params={},reversing=false){
 }
 function pickCard(id,toggle=true){
   clearDrag();
+  if(pregame?.active){notify(lockedText());audio.play('deny');return;}
   const s=game.state;
   const u=UNIT_MAP[id];
   if(s.muster.heroDraft&&u.hero){
@@ -1394,13 +1397,14 @@ function updateHud(){
   duel?.warn(m.heroDraft&&!m.practice&&!finished&&!m.interlude&&s.status==='playing'?s:null,eta);
   // The seal counts launched waves. While preparing, it previews wave one.
   changeText('wave-number',s.wave||1);
-  changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':pregame?.active?'Battle in':first?'Starts in':
+  changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':pregame?.active?'Battle in':first?'First wave':
     m.heroDraft&&!m.practice&&isDuelWave(s.wave+1)?'Duel in':'Next in');
   changeText('clock',prep?'Ready':finished?clock(s.time):clock(pregame?.active?pregame.seconds:eta));
   changeText('elapsed',clock(s.time));
   dayClock?.(s.time);
   changeText('speed',s.speed+'×');
-  const urgent=!prep&&!s.paused&&!finished&&eta<=10;
+  document.body.classList.toggle('shop-locked',!!pregame?.active);
+  const urgent=!prep&&!s.paused&&!finished&&eta<=10&&!pregame?.active;
   $('score-toggle').classList.toggle('urgent',urgent);
   $('keep-wave').classList.toggle('urgent',urgent);
   $('arena').classList.toggle('opening',first);
@@ -1420,7 +1424,7 @@ function updateHud(){
   if(frontier){
     openForge.refresh();
     refreshScout();
-    const next=s.paused?'Paused':(first?'First wave':'Wave '+(s.wave+1))+' in '+clock(eta);
+    const next=pregame?.active?'Battle in '+clock(pregame.seconds):s.paused?'Paused':(first?'First wave':'Wave '+(s.wave+1))+' in '+clock(eta);
     changeText('keep-wave',next);
     changeText('forge-wave',s.paused||first?next:'Wave '+nextTurnWave(s)+' in '+clock(Math.ceil(timeToTurn(s))));
   }
@@ -1439,7 +1443,7 @@ function updateHud(){
     changeText('wave',first?'Your army':'Your march');
     changeText('eta',first?troops:clock(Math.ceil(remaining)));
     changeText('turn',first?'':troops+' · '+(pair?NAMES[pair]+' next':'You’re next'));
-    const cycle=WAVE/10*(first?1:teamSize(s));
+    const cycle=first?firstWave(m):WAVE/10*teamSize(s);
     $('wave-progress').style.width=(100*(1-remaining/cycle))+'%';
   }else{
     changeText('wave',prep?'Formation':'Next · '+NAMES[pair]);

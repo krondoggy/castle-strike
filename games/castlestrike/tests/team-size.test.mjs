@@ -7,7 +7,7 @@ const recruit=(id='footman')=>({type:'recruit',id,slot:5});
 const rosters=[[0,3],[0,1,3,4],[0,1,2,3,4,5]];
 
 for(const size of [1,2,3]){
-  test(size+'v'+size+' rotates real pairs every 35s and leaves all other seats idle',()=>{
+  test(size+'v'+size+' rotates real pairs after 30s, then every 35s and leaves all other seats idle',()=>{
     const game=teams({frontier:true,teamSize:size,allies:['grove','oath']});
     const s=game.state,m=s.muster;
     assert.equal(teamSize(s),size);
@@ -19,9 +19,10 @@ for(const size of [1,2,3]){
     for(let wave=1;wave<=size+1;wave++){
       const seat=(wave-1)%size;
       assert.equal(nextPair(s),seat);
-      assert.equal(timeToTurn(s,seat),35);
-      assert.equal(timeToTurn(s,seat+3),35);
-      game.update(35);
+      const wait=wave===1?30:35;
+      assert.equal(timeToTurn(s,seat),wait);
+      assert.equal(timeToTurn(s,seat+3),wait);
+      game.update(wait);
       assert.equal(s.wave,wave);
       for(const i of [seat,seat+3]){
         assert.equal(m.leaders[i].lastMarch.wave,wave);
