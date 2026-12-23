@@ -475,18 +475,7 @@ body #codex .display-case:after{
 body #codex .display-case span{color:white;text-shadow:0 1px 2px #08040d,0 0 4px #130a09}
 body #codex #figure{filter:drop-shadow(0 3px 2px #11091b9c)}
 body #codex #pose-controls{background:linear-gradient(#2217117d,#150b0ace),var(--timber) center/cover;border-top:1px solid #95744e}
-body #codex #pose-controls button{font-size:11px}
-@media(min-width:701px){
-  body #codex #book-units b{font:700 clamp(12px,1.16vw,15px)/1.18 var(--serif);color:#fce3b8}
-  body #codex #book-units b:after{
-    display:block;content:attr(data-role);font:500 11px/1.25 Inter;color:#cec6b8;margin-top:3px
-  }
-  body #codex #book-units button[aria-pressed=true] b:after{color:#fff2cf}
-}
-@media(max-width:700px){
-  body #codex .display-case:before{inset:0 0 61px}
-  body #codex .display-case:after{bottom:34%}
-}
+
 body #codex #book-units button div{border:1px solid #1a0d06;outline:1px solid #b08f5366;border-radius:0}
 body #codex #book-tabs button{border-radius:0}
 body #codex #book-trait{color:#f9e6cb}

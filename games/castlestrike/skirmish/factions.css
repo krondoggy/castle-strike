@@ -14,113 +14,11 @@
 .camp .crest{display:inline-block;vertical-align:middle;width:21px;height:21px;margin:-3px 3px -2px -1px}
 .camp.compact .crest{display:none}
 #arena #wave-flash{white-space:normal;max-width:83%;width:max-content;text-align:center}
-#codex{width:min(94%,780px);background:linear-gradient(130deg,var(--shade),#111827 58%,#0c101a);border-color:var(--metal)}
-#book-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-#codex #book-tabs button{margin-top:0;font:700 clamp(10px,1.9vw,16px) var(--serif);padding:4px}
-#codex button[aria-pressed=true]{background:linear-gradient(var(--edge),var(--shade));border-color:var(--metal);color:white}
-#book-trait{margin:12px 0;font-size:13px}
-.book-body{display:grid;grid-template-columns:1.3fr 1fr;gap:24px;align-items:start}
-#book-units{display:grid;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
-#book-units button{margin:0;padding:3px 3px 6px;font-size:12px;min-width:0}
-#book-units button div,.book-portrait{position:relative;overflow:hidden;border-radius:3px;aspect-ratio:1}
-#book-units button div{margin-bottom:4px}
-.book-portrait .art,#book-units .art{display:block;position:absolute;inset:-1%}
-#book-entry .book-portrait{width:min(100%,168px);margin-bottom:13px;border:1px solid var(--metal)}
-#codex #counter-link{margin:0;min-height:30px;padding:4px 8px;font-size:12px}
-#codex .move-bar{display:grid;grid-template-columns:1.42fr repeat(3,1fr);gap:3px;margin:0 0 6px}
-body #codex .move-bar button{
-  min-height:34px;min-width:0;margin:0;padding:2px;font:750 13px var(--serif);
-  color:#d0b897;border:1px solid #886140;background:linear-gradient(#34251e,#160e0d)
-}
-body #codex .move-bar .known{color:#ffe5a3;border-bottom:3px solid #ce9846}
-body #codex .move-bar button:is([aria-pressed=true],:hover){
-  color:#fff3cb;border-color:#f0cf85;background:linear-gradient(#244580,#091b44);box-shadow:inset 0 0 0 2px #100d0ba3
-}
-#codex .move-text{margin-top:3px}
-#codex .move-name{color:var(--spell)}
-#codex:not(.lesson-preview) .back-to-academy,
-#codex.lesson-preview :is(#book-tabs,#book-units,#book-trait){display:none}
-#codex.lesson-preview{width:min(94%,740px)}
-#codex.lesson-preview .book-body{display:block;clear:both}
-#codex.lesson-preview .book-detail{display:grid;grid-template-columns:1.1fr 1fr;align-items:start;gap:18px}
-#codex.lesson-preview .display-case{margin:0}
-#codex.lesson-preview .unit-info{font-size:14px;line-height:1.45}
-#codex.lesson-preview .move-name{display:block;font:700 17px var(--serif)}
-#codex.lesson-preview .move-bar button{min-height:40px}
-#codex.lesson-preview #pose-controls{flex-wrap:wrap}
-#codex.lesson-preview #pose-controls button{flex:1 1 20%;padding:2px;min-height:34px}
-@media(max-width:650px){
- #codex.lesson-preview .book-detail{grid-template-columns:1fr;gap:10px}
- #codex.lesson-preview #figure{height:clamp(112px,22vh,200px);object-fit:contain}
- #codex.lesson-preview .unit-info{font-size:13px}
- #codex.lesson-preview #pose-controls button{font-size:10px;min-width:0}
-}
 #menu button,#codex button,.troop{-webkit-tap-highlight-color:transparent}
-.unit-info{display:grid;gap:6px;font:500 13px/1.44 Inter,sans-serif;color:#f0eee5}
-.unit-info strong{font:800 21px/1.15 var(--serif);color:#fff1d0}
+.book-portrait{position:relative;overflow:hidden;border-radius:3px;aspect-ratio:1}
+.book-portrait .art,#book-units .art{display:block;position:absolute;inset:-1%}
+.unit-info b{color:var(--shine)}
 .unit-info small{font-size:11px;font-weight:600;color:#afc7dd}
-.unit-info small:first-child{text-transform:uppercase;letter-spacing:.11em;color:var(--shine)}
-.unit-info small::first-letter{text-transform:uppercase}
-.unit-info .vitals{font-weight:700;color:#ffdfa0}
-.unit-info .counter{color:#ffb8a1;font-size:12px}
-.book-cost{display:flex;align-items:center;gap:6px;margin-top:10px;color:var(--gold);font:650 13px Inter}
-
 @media(max-width:700px){
- #line .codex{font-size:10px;padding:4px 6px}
- #codex{padding:17px}
- #book-trait{font-size:12px}
- .book-body{grid-template-columns:1fr;gap:13px}
- #book-units{gap:5px}
- #book-units button{font-size:10px;padding:2px 2px 3px}
- #book-units button div{aspect-ratio:1.5;margin-bottom:1px}
- #book-units .art{aspect-ratio:1;top:-20%}
- #book-entry .book-portrait{float:right;width:24%;margin:0 0 4px 8px}
- #book-entry .unit-info{gap:3px;font-size:12px}
- #book-entry .unit-info strong{font-size:16px}
- #book-entry .book-cost{margin-top:5px}
-}
-
-/* A lit turntable uses the same articulated figure as the battlefield. */
-#codex{width:min(94%,860px)}
-.book-body{grid-template-columns:1.25fr 1fr;gap:20px}
-.book-detail{min-width:0}
-.display-case{isolation:isolate;position:relative;border:1px solid var(--edge);border-radius:5px;overflow:hidden;margin-bottom:12px;background:radial-gradient(ellipse at 50% 58%,var(--edge),var(--shade) 53%,#070d18 95%)}
-.display-case:before,.display-case:after{content:"";position:absolute;z-index:-1;inset:69% 16% 18%;border-radius:50%;border:1px solid var(--metal);background:radial-gradient(ellipse,#080b1a 3%,var(--shade) 48%,var(--edge) 92%);box-shadow:0 5px 0 #0a0e19,0 9px 7px #0006}
-.display-case:after{inset:71% 23% 20%;background:none;box-shadow:none;opacity:.45}
-.display-case span{position:absolute;top:8px;left:10px;color:#d4d8eb;font:600 10px Inter,sans-serif;pointer-events:none}
-#figure{display:block;width:100%;aspect-ratio:1.5;cursor:grab;touch-action:none;filter:drop-shadow(0 2px 1px #060713aa)}
-#figure:active{cursor:grabbing}
-#pose-controls{display:flex;gap:4px;padding:4px 6px 6px}
-#codex #pose-controls button{min-height:29px;margin:0;font-size:12px}
-@media(min-width:701px) and (max-height:910px){
- #codex{padding:20px 24px;width:min(94%,810px)}
- #codex h2{margin:2px 0 6px;font-size:23px}
- #book-trait{margin:8px 0;line-height:1.4}
- #book-units button div{aspect-ratio:1.12}
- #book-units .art{aspect-ratio:1;top:-6%}
- #book-entry .unit-info{gap:4px;font-size:12px}
- #book-entry .book-cost{margin-top:6px}
- #figure{height:clamp(154px,25vh,202px);object-fit:contain}
- #book-entry .unit-info{line-height:1.35}
-}
-@media(min-width:701px) and (max-height:810px){
- #codex:not(.lesson-preview) #figure{height:clamp(130px,calc(100dvh - 610px),200px)}
-}
-@media(max-width:700px){
- .book-body{grid-template-columns:1fr}
- .book-detail{display:grid;grid-template-columns:43% 1fr;gap:10px;align-items:start}
- #codex:not(.lesson-preview) .book-detail{grid-template-rows:auto 1fr}
- #codex:not(.lesson-preview) .display-case{margin-bottom:0}
- #codex:not(.lesson-preview) #book-entry{display:contents}
- #book-entry .unit-info{grid-column:2;grid-row:1/3;min-width:0}
- #book-entry .book-cost{grid-column:1;grid-row:2;font-size:12px;line-height:1.5}
- #counter-link span{display:inline-block}
- #figure{height:130px;object-fit:contain;margin-top:14px}
- .display-case span{font-size:9px;top:5px;left:5px}
- .display-case:before{inset:58% 12% 32%}
- .display-case:after{inset:60% 21% 34%}
- #pose-controls{flex-wrap:wrap;gap:3px;padding:3px}
- #codex #pose-controls button{flex:1 0 40%;padding:2px;font-size:11px}
- #book-entry .unit-info small{font-size:10px}
- #codex #counter-link{white-space:normal;padding:4px;line-height:1.4}
+  #line .codex{font-size:10px;padding:4px 6px}
 }

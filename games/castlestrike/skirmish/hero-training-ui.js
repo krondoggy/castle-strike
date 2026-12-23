@@ -1,7 +1,8 @@
 import { CARDS } from './armies.js';
 import { portrait } from './cards.js';
 import { fighterKit,laneUltimate,readyTier } from './evolution.js';
-import { laneCooldown,laneAmount } from './lane-spells.js';
+import { abilityIcon } from './ability-art.js';
+import { laneCooldown,laneEffect } from './lane-spells.js';
 import { rune } from './spell-art.js';
 import { SPECIALS,skillText } from './specials.js';
 import { BASICS,XP_RADIUS,ULTIMATE_LEVEL,ULTIMATE_TIER,SPELL_TIER,points,ranks,rankLimit,xpProgress } from './lane-training.js';
@@ -11,16 +12,6 @@ const percent=x=>Math.round(x.progress*100)+'%';
 export function levelBadge(l){
   const x=xpProgress(l);
   return '<span class="hero-level" aria-hidden="true" style="--xp:'+percent(x)+'">'+x.level+'</span>';
-}
-function effect(spell){
-  const tags=[({ring:'Area',ward:'Ward',wave:'Wave',bolt:spell.pierce?'Pierce':'Shot'})[spell.kind]];
-  for(const [k,label] of Object.entries({damage:'dmg',heal:'heal',shield:'shield',arc:'chain',grace:'heal',absorb:'shield'})){
-    if(spell[k])tags.push(laneAmount(spell[k])+' '+label);
-  }
-  for(const [k,label] of Object.entries({cleanse:'Cleanse',stun:'Stun',root:'Root',slow:'Slow',burn:'Burn',leech:'Drain',haste:'Haste',pull:'Snare',break:'Shred'})){
-    if(spell[k])tags.push(label);
-  }
-  return tags.filter(Boolean).join(' · ');
 }
 function choices(l){
   const id=l.heroChoice,kit=fighterKit({unitId:id,build:l.build});
@@ -34,11 +25,11 @@ function choices(l){
     const spell=kit[k],rank=ranks(l)[i],next=rank<rankLimit(level,i);
     const cd=n=>laneCooldown(spell,false,n)+'s';
     const time=rank?cd(rank)+(next&&bank?' → '+cd(rank+1):''):cd(1);
-    return row(SPELL_TIER,i+1,rune(spell),spell.name,effect(spell)+' · '+time,
+    return row(SPELL_TIER,i+1,rune(spell),spell.name,laneEffect(spell)+' · '+time,
       rank===3?'Max':!next?'Lv '+(2*rank+1):rank?'Rank '+(rank+1):'Learn',next,rank,3);
   }).join('');
   const signature=ranks(l)[3];
-  return basic+row(SPELL_TIER,4,'<span class="signature-face">'+portrait(id)+'</span>',SPECIALS[id].name,
+  return basic+row(SPELL_TIER,4,abilityIcon(id,0),SPECIALS[id].name,
     'Signature · '+skillText(id),signature?'Learned':'Learn',!signature,signature)+
     '<h4>Ultimate <span>'+(chosen?'Chosen':level<ULTIMATE_LEVEL?'Level '+ULTIMATE_LEVEL:'Choose one')+'</span></h4>'+
     [1,2].map(n=>{

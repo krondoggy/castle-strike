@@ -7,6 +7,7 @@ import { initHints } from './hints.js';
 import { bindPlacement, bindRecruitDrag, formationHistory, locateMarker } from './placement.js';
 import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
 import { veteran } from './veterans.js';
+import { initRanks, rankBadge, rankHint, rankPrice } from './rank-ui.js';
 import { ranges } from './ranges.js';
 import { costOf } from './specials.js';
 import { initSmithy } from './smithy.js';
@@ -53,11 +54,11 @@ import { skyClock } from './sky-clock.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
 import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile, placementHint } from './armies.js';
-import { initBook, portrait, factionButton, card, description, inspectionCard } from './cards.js';
+import { initBook, portrait, factionButton, card, description, updateInspection } from './cards.js';
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
   KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, teamSize, resume, price, unlock, isDuelWave,
-  KEEP_X, CAMPS, keepName, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
+  KEEP_X, CAMPS, keepName, nextPair, timeToTurn, factionOf, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
 } from './lineup.js';
 
 const $ = id => document.getElementById(id);
@@ -241,7 +242,7 @@ const refreshScout=initScout({show,match:()=>game.state,choose:id=>pickCard(id,f
   const s=game.state;
   book(factionOf(s,i),id,s.muster.leaders[i].lastMarch.wave,'enemy',{sighting:tier});
 }});
-const book=initBook(show,(id,lesson)=>audio.signature(id,{lesson},true),frontier,()=>menuOpen()?null:game?.state.muster);
+const book=initBook(show,(id,lesson)=>audio.signature(id,{lesson},true),frontier);
 function selectedUnit(){
   return inspectUnit(game.state,selected===null?inspected:{commander:0,slot:selected});
 }
@@ -800,14 +801,17 @@ $('service-button').onclick=()=>{
   $('service-content').innerHTML=serviceSheet(focus);
   show($('service'));
 };
+const refreshRanks=initRanks();
 $('rank').onclick=()=>{
   const focus=selectedUnit();
-  if(!focus||selected===null)return;
+  if(!focus||selected===null||$('rank').hidden||dragging())return;
+  clearHints();
   if(focus.rank===1){order('upgrade',{slot:selected});return;}
-  const s=game.state,p=me()[selected];
-  const promoted=profile(focus.id,3,focus.wave,pack(me(),selected),s.muster.leaders[0].forge);
+  const s=game.state,p=me()[selected],leader=s.muster.leaders[0];
+  const level=p.id===leader.heroChoice&&leader.heroXp!==undefined?heroLevel(leader):undefined;
+  const promoted=profile(focus.id,3,focus.wave,pack(me(),selected),leader.forge,level);
   $('paths').dataset.house=s.faction;
-  $('path-list').innerHTML=pathChoices(focus,upgrade(p),promoted);
+  $('path-list').innerHTML=pathChoices(focus,rankPrice(p),promoted);
   show($('paths'));
 };
 $('path-list').onclick=e=>{
@@ -830,23 +834,34 @@ $('roster').onpointermove=e=>{
   const next=e.target.closest('[data-unit]')?.dataset.unit||null;
   if(hover!==next){hover=next;details();}
 };
-$('roster').onpointerleave=()=>{hover=null;details();};
+let hideDetails;
+function dismissDetails(){
+  clearTimeout(hideDetails);
+  hideDetails=setTimeout(()=>{
+    if(!$('details').matches(':hover,:focus-within')&&!$('roster').matches(':hover')){
+      hover=null;details();
+    }
+  },170);
+}
+$('roster').onpointerleave=$('details').onpointerleave=dismissDetails;
+$('details').onpointerenter=()=>clearTimeout(hideDetails);
 $('roster').onfocusin=e=>{if(e.target.matches(':focus-visible')){hover=e.target.dataset.unit;details();}};
-$('roster').onfocusout=()=>{hover=null;details();};
+$('roster').onfocusout=$('details').onfocusout=dismissDetails;
 let tooltipKey;
 function details(){
   const box=$('details');
   hide(box,!hover||!$('inspection').hidden||$('roster').classList.contains('carrying'));
   if(box.hidden)return;
-  const {forge,skills}=game.state.muster.leaders[0],wave=nextTurnWave(game.state);
-  const key=[hover,wave,forge.power,forge.health,forge.haste,skills[hover]].join('/');
+  const leader=game.state.muster.leaders[0],{forge,skills}=leader,wave=nextTurnWave(game.state);
+  const level=UNIT_MAP[hover].hero&&leader.heroXp!==undefined?heroLevel(leader):undefined;
+  const key=[hover,wave,forge.power,forge.health,forge.haste,skills[hover],level].join('/');
   if(tooltipKey===key)return;
   tooltipKey=key;
-  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,wave,1,false,forge,skills[hover]));
+  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,wave,{forge,tier:skills[hover],frontier,level}));
 }
 document.addEventListener('keydown',e=>{
   if(cinema?.active||game?.state.muster.interlude)return;
-  if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!menuOpen()&&!finished&&
+  if(e.key==='Tab'&&!e.target.closest?.('#inspection,#details,#roster:has(:focus-visible)')&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!menuOpen()&&!finished&&
     (scores.open||!document.querySelector('dialog[open]'))){
     e.preventDefault();
     if(!e.repeat){if(scores.open)scores.close();else openScores();}
@@ -868,7 +883,8 @@ document.addEventListener('keydown',e=>{
   }
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||document.querySelector('dialog[open]')||finished)return;
   if(e.code==='Escape')clearSelection();
-  if(e.code==='Space'&&!e.target.closest?.('.hint-seal')){e.preventDefault();$('pause').click();}
+  if(e.code==='Space'&&!e.target.closest?.('.hint-seal,.tip-toggle,#inspection button,#rank,#rank-quick')){e.preventDefault();$('pause').click();}
+  if(e.code==='KeyU'&&selected!==null&&field.editing&&!field.baseOnly)$('rank').click();
   if(e.code==='KeyK')$('keep').click();
   if(e.code==='KeyB'&&frontier)setView(true,false,0,true);
   if(e.code==='KeyG')$('forge').click();
@@ -1021,6 +1037,7 @@ function layout(){
     $('formation-trim').classList.toggle('compact',YARD_WIDTH*scale<390);
     $('formation-trim').classList.toggle('slim',YARD_WIDTH*scale<287);
     $('formation-trim').classList.toggle('tight',field.viewHeight-depth<116);
+    $('formation-trim').classList.toggle('rank-in-header',field.viewWidth-p.x-YARD_WIDTH*scale/2<70);
   }
   for(const [i,camp] of CAMPS.entries()){
     const label=$('camps').children[i],q=project(camp.x,camp.z);
@@ -1081,7 +1098,8 @@ function renderMarkers(slots,summary,only){
     const cell=$('board').children[j],mini=$('mini').children[j];
     const point=pointOf(j,unit),guide=gridSlot(point);
     const kit=KITS[unit?.siegeKit];
-    const label='Row '+(1+fileOf(guide))+', rank '+(1+rankOf(guide))+(rankOf(guide)===0?' rear':rankOf(guide)===RANKS-1?' front':'')+', '+(unit?(kit?.name||UNIT_MAP[unit.id].name)+' rank '+unit.rank:'empty');
+    const location='Row '+(1+fileOf(guide))+', column '+(1+rankOf(guide))+(rankOf(guide)===0?' rear':rankOf(guide)===RANKS-1?' front':'');
+    const label=unit?(kit?.name||UNIT_MAP[unit.id].name)+' · '+rankHint(unit):'Empty';
     const shield=marchShield(leader,j),hasPack=pack(slots,j);
     if(only===undefined){
       if(shield)summary.count++;
@@ -1091,7 +1109,7 @@ function renderMarkers(slots,summary,only){
     const aura=game.state.muster.battlePlans&&leader.heroChoice&&unit&&formationAura(leader,j);
     const showAura=aura&&slots[selected]?.id===leader.heroChoice;
     const level=unit&&unit.id===leader.heroChoice&&leader.heroXp!==undefined?heroLevel(leader):0;
-    const badge=level?levelBadge(leader):'';
+    const badge=(level?levelBadge(leader):'')+rankBadge(unit);
     if(level)summary.heroSlot=j;
     const tags=(hint?' hint '+hint:'')+(rankOf(guide)===RANKS-1?' front':'')+(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'')+(showAura?' aura-target':'');
     for(const b of [cell,mini]){
@@ -1100,9 +1118,12 @@ function renderMarkers(slots,summary,only){
       if(b.className!==css)b.className=css;
       const title=label+(level?' · Level '+level+' · '+leader.heroXp+' total XP':'')+(hint?' · '+hints[hint]:'')+(shield?' · '+shield+' shield':hasPack?' · +15% attack speed':'')+
         (unit?.tactic?' · '+TACTICS[unit.tactic].name:'')+(aura?' · '+aura.name+' at launch':'');
-      if(b.getAttribute('aria-label')!==title){b.title=unit?title:'';b.setAttribute('aria-label',title);}
+      attr(b,'aria-label',location+' · '+title);
+      // Keep placement targets clear while moving a troop or placing recruits.
+      if(unit&&!placing)attr(b,'data-hint',title);
+      else if(b.hasAttribute('data-hint'))b.removeAttribute('data-hint');
     }
-    setHTML(cell,unit?portrait(unit.id)+badge+(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':'')+(kit?'<em class="kit-tag">'+kit.short+'</em>':'')+(unit.tactic?tacticMark(unit.tactic):''):'');
+    setHTML(cell,unit?portrait(unit.id)+badge+(shield?glyph('shield'):hasPack?glyph('rank'):'')+(kit?'<em class="kit-tag">'+kit.short+'</em>':'')+(unit.tactic?tacticMark(unit.tactic):''):'');
     setHTML(mini,unit?portrait(unit.id)+badge:'');
   }
   if(only===undefined)slots.forEach(marker);
@@ -1163,9 +1184,7 @@ function formation(s){
     if(panel.dataset.house!==d.faction)panel.dataset.house=d.faction;
     if(panel.dataset.team!==focus.team)panel.dataset.team=focus.team;
     if($('line-title').dataset.house!==d.faction)$('line-title').dataset.house=d.faction;
-    const title='Open '+d.name+' in the unit guide';
-    if(panel.title!==title)panel.title=title;
-    setHTML($('inspect-stats'),inspectionCard(focus));
+    updateInspection($('inspect-stats'),focus);
   }else{
     if($('line-title').dataset.house)delete $('line-title').dataset.house;
     changeText('line-title',def?def.name:army.name);
@@ -1205,12 +1224,8 @@ function formation(s){
   }
   hide($('actions'),!p);
   hide($('mini'),!!p);
+  refreshRanks(slots,lastBoard,spendableGold(s.muster.leaders[0]));
   if(p){
-    const path=veteran(p.id,p.branch),cost=p.rank===3?0:upgrade(p);
-    hide($('rank'),!!UNIT_MAP[p.id].legendary);
-    $('rank').title=path?path.name:p.rank>=2?'Choose a permanent veteran path':'Promote for +32% base health and damage';
-    disable($('rank'),!!path||spendableGold(s.muster.leaders[0])<cost);
-    changeText('rank',path?'Veteran':p.rank===3?'Choose path':(p.rank===2?'Evolve':'Promote')+' · '+cost+'g');
     hide($('dismiss'),p.id===s.muster.leaders[0].heroChoice);
     if(!$('dismiss').hidden){
       const wood=lumberRefund(s,p);

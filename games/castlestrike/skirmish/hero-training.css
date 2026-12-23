@@ -4,8 +4,8 @@
   border:1px solid #271711;border-radius:5px;box-shadow:0 3px 7px #090806be;
   color:#ffedb4;text-shadow:1px 1px 2px #090708;font:700 15px var(--serif)
 }
-#hero-training .hero-face,.signature-face{display:block;position:relative;overflow:hidden;aspect-ratio:1;border:1px solid #201713;background:#171819}
-#hero-training .art,.signature-face .art{display:block;position:absolute;inset:0;width:100%;height:100%}
+#hero-training .hero-face{display:block;position:relative;overflow:hidden;aspect-ratio:1;border:1px solid #201713;background:#171819}
+#hero-training .art{display:block;position:absolute;inset:0;width:100%;height:100%}
 #hero-training strong,#hero-training b,#arena :is(#board,#mini) .square .hero-level{
   display:grid;place-items:center;position:absolute;bottom:5px;left:-6px;width:23px;height:23px;
   border:1px solid #edc675;border-radius:50%;background:radial-gradient(at top,#374659,#100f16);box-shadow:0 1px 3px #000;
@@ -57,7 +57,7 @@
 #hero-lessons button:disabled .spell-cost{color:#a3a9b6}
 #hero-lessons .learn-rows button.trained{border-left:3px solid #b69bff}
 #hero-lessons .learn-rows button:enabled:hover{border-color:#fff7ab;background:linear-gradient(100deg,#77502e,#342f27)}
-#hero-lessons .spell-rune,#hero-lessons .signature-face{width:37px;height:37px;border-radius:4px}
+#hero-lessons .spell-rune,#hero-lessons .ability-icon{width:37px;height:37px;border-radius:4px}
 #hero-lessons .spell-rune img{width:100%;height:100%}
 #hero-lessons .spell-cost{text-align:center}
 #hero-lessons .rank-marks{display:flex;gap:3px;justify-content:center;margin-top:5px}

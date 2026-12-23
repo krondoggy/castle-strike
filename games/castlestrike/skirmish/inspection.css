@@ -10,88 +10,79 @@
   --frame-width:12px;text-shadow:var(--chisel);color:#f3ead4;
   background:linear-gradient(100deg,var(--shade),#0c0b10ef 37%,#0c0b10f0 68%,var(--shade)),var(--slate);
 }
-#arena #line #inspection:hover{box-shadow:inset 0 0 19px 3px var(--edge)}
+#arena #line #inspection{cursor:pointer;border:1px solid #a17d4e;box-shadow:inset 0 0 0 3px #120c09,inset 0 0 16px #0009}
 #inspect-stats{
-  display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.2fr);align-items:center;
-  padding:10px clamp(12px,2cqw,23px);gap:clamp(11px,2cqw,22px);height:100%;
-  font:500 clamp(11px,1.48cqw,14px)/1.25 Inter,system-ui,sans-serif
+  display:grid;grid-template-columns:auto minmax(0,1.14fr) minmax(0,1fr);align-items:center;
+  padding:7px 1.7cqw;gap:2cqw;height:100%;font:500 clamp(11px,1.5cqw,14px)/1.25 Inter,system-ui,sans-serif
 }
-#inspection .likeness{
-  display:block;position:relative;aspect-ratio:1;width:min(15cqw,81cqh);
-  box-shadow:0 0 0 2px #0b0809,0 0 0 3px var(--metal),0 3px 8px 3px #050409
+body #arena #line #inspection .likeness{
+  display:block;position:relative;aspect-ratio:1;width:min(14cqw,78cqh);height:auto;
+  box-shadow:0 0 0 2px #0b0809,0 0 0 3px var(--metal),0 3px 8px 3px #050409;cursor:pointer
 }
 #inspection .likeness .art{position:absolute;inset:0}
-#inspection em{font-style:normal;font-weight:700;font-size:.95em;color:var(--shine)}
 #inspection .likeness em{
-  position:absolute;bottom:0;left:0;right:0;text-align:center;padding:4px 0;
-  color:var(--gilt);background:linear-gradient(transparent,#090810e6 25%)
+  position:absolute;bottom:0;left:0;right:0;text-align:center;padding:6px 0 4px;
+  color:var(--gilt);background:linear-gradient(transparent,#090810e6 30%);font:700 1em var(--serif)
 }
-#inspection .combat-sheet{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(4px,5cqh,10px)}
-#inspection .standing{display:flex;align-items:baseline;justify-content:space-between;gap:4px;white-space:nowrap}
-#inspection .standing b,#inspection .techniques b{color:var(--gilt);font:750 1.18em var(--serif)}
-#inspection .standing span{font-size:.91em;color:var(--shine);text-overflow:ellipsis;overflow:hidden}
-#inspection .life{
-  position:relative;text-align:center;font-weight:800;font-variant-numeric:tabular-nums;
+#inspection .combat-sheet{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(3px,5cqh,10px)}
+#inspection .standing,.technique-now{display:flex;align-items:center;justify-content:space-between;gap:5px;white-space:nowrap}
+#inspection .standing b,#inspection .techniques b{color:var(--gilt);font:750 1.15em var(--serif)}
+#inspection .standing span,.technique-now span{font-size:.93em;color:var(--shine);text-overflow:ellipsis;overflow:hidden}
+#inspection .technique-now b{overflow:hidden;text-overflow:ellipsis}
+#inspection .technique-now span{flex:none}
+#inspection .technique-now svg{margin-right:4px}
+#arena #line #inspection .life{
+  min-height:0;min-width:0;padding:0;margin:0;cursor:pointer;font:inherit;
+  text-align:center;font-weight:800;font-variant-numeric:tabular-nums;
   background:linear-gradient(#ffffff30,transparent 45%,#03040855 60%),linear-gradient(to right,#388d48 var(--health),#2a1016 var(--health));
   border:1px solid #a78746;box-shadow:0 0 0 2px #0c0806,inset 0 1px 3px #060502;
   color:white;line-height:1.55;text-shadow:0 1px 2px black,0 -1px 2px #060700
 }
-#inspection[data-team=enemy] .life{
+#arena #line #inspection[data-team=enemy] .life{
   background:linear-gradient(#ffffff30,transparent 45%,#03040855 60%),linear-gradient(to right,#ba4732 var(--health),#220e17 var(--health))
 }
-#inspection .attributes{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
-#inspection .attributes span{display:grid;gap:1px}
-#inspection .attributes span+span{border-left:1px solid #c9a96855}
-#inspection .attributes b{font:bold 1.4em var(--serif);color:#fff7d7}
-#inspection .attributes small{font-size:.91em;color:#f5d596}
-#inspection .attributes small:last-child{color:#c8c0b2;text-transform:capitalize;font-size:.84em}
-#inspection .techniques{display:grid;align-content:center;gap:6px;padding-left:1.9cqw;border-left:1px solid #ae8a54a8}
-#inspection .techniques small{display:block;font-size:.98em;margin-top:2px}
-#inspection .techniques em{margin-left:4px}
-@container (max-width:740px) or (max-height:140px){
-  #inspect-stats{grid-template-columns:auto minmax(0,1.15fr) minmax(0,1fr)}
-  #inspection .techniques small{font-size:11px}
-  #inspection .techniques span:first-child small{display:none}
+#inspection .attributes{display:grid;grid-template-columns:repeat(4,1fr)}
+#inspection .attributes button+button{border-left:1px solid #c9a96855}
+#inspection #inspect-stats .attribute b{font-size:clamp(12px,1.8cqw,16px)}
+#inspection .techniques{
+  --gap:min(1cqw,8px);--move:min(6.4cqw,39cqh,62px);
+  display:grid;gap:clamp(4px,4cqh,8px);padding-left:1.8cqw;border-left:1px solid #ae8a54a8
+}
+#inspection .techniques:has(.lane-icons){--move:min(6cqw,30cqh)}
+#inspection .move-bar{justify-content:start}
+#inspection .tally-wrap:empty{display:none}
+#arena #line #inspection .unit-tally{display:flex;color:#e3d6bf;gap:4px;align-items:center;font-size:.92em}
+#inspection .unit-tally svg:not(:first-child){margin-left:10px}
+@container (max-height:115px){
+  #inspection .combat-sheet{gap:3px}
+  #inspection .tally-wrap{display:none}
 }
 @container (max-width:610px){
   #inspect-stats{
     grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto;
-    padding:8px 11px;column-gap:11px;row-gap:4px;font-size:11px
+    padding:7px 11px;column-gap:11px;row-gap:3px;font-size:11px
   }
-  #inspection .likeness{width:min(20cqw,60cqh)}
-  #inspection .combat-sheet{gap:4px}
-  #inspection .standing b,#inspection .techniques b{font-size:12px}
-  #inspection .attributes b{font-size:14px}
-  #inspection .techniques{
-    grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
-    border:0;border-top:1px solid #99753f71;padding:4px 0 0;gap:2px
-  }
-  #inspection .techniques small{display:none}
-}
-@container (max-height:114px){
-  #inspection .attributes small:last-child,#inspection .techniques small{display:none}
-  #inspection .combat-sheet{gap:3px}
-}
-@container (max-width:355px){
-  #inspection .standing b,#inspection .techniques b{font-size:11px}
-  #inspection .likeness{width:16cqw}
-  #inspection .techniques em{font-size:10px}
-}
-@container (max-width:610px) and (max-height:127px){
-  #inspect-stats{padding-block:9px;row-gap:2px}
+  body #arena #line #inspection .likeness{width:min(18cqw,52cqh)}
+  #inspection .likeness em{font-size:10px;padding-bottom:2px}
   #inspection .combat-sheet{gap:2px}
-  #inspection .attributes span{gap:0}
-  #inspection .techniques{padding-top:2px}
+  #inspection .standing b{font-size:12px}
+  #inspection .techniques,#inspection .techniques:has(.lane-icons){
+    --move:min(29cqh,9cqw,38px);--gap:clamp(3px,1.25cqw,7px);grid-column:1/-1;
+    display:flex;align-items:center;justify-content:space-between;border:0;padding:0
+  }
+  #inspection .tally-wrap,#inspection .techniques:has(.lane-icons) .technique-now{display:none}
+  #inspection .technique-now{display:grid;gap:1px}
+  #inspection .attribute span{font-size:9px;line-height:1.12}
+  /* Separate the two rows of tap targets with the health bar. */
+  #arena #line #inspection .life{grid-row:3;line-height:1.32}
+  #inspection .techniques:has(.lane-icons){--move:min(28cqh,8.25cqw)}
+  body #arena #line #inspection .attribute{gap:0 2px}
+  #inspection #inspect-stats .attribute b{font-size:11px}
 }
-@container (max-width:610px) and (max-height:114px){
-  #inspect-stats{padding-bottom:12px;row-gap:0}
-  #inspection .techniques{padding-top:1px}
-  #inspection .likeness{width:min(18cqw,54cqh)}
-  #inspection .life{line-height:1.35}
-}
-@container (max-width:610px) and (max-height:100px){
-  #inspection .techniques{display:none}
-  #inspect-stats{grid-template-rows:1fr}
+@container (max-height:111px) and (max-width:610px){
+  #inspection .attribute span{display:none}
+  #inspection .techniques,#inspection .techniques:has(.lane-icons){--move:min(25cqh,8.25cqw)}
+  #inspection .technique-now{display:flex}
 }
 
 /* Keep the lane available for picking while the simulation is stopped. */
@@ -111,6 +102,9 @@
 
 @media(max-width:700px) and (max-height:590px){
   #arena #line:has(#inspection:not([hidden])) #line-title{max-width:none;flex-shrink:0}
+}
+@media(max-width:340px){
+  #arena #command #line:has(#inspection:not([hidden])) #line-tip{display:none}
 }
 @media(min-width:650px) and (max-height:590px){
   #arena #line:has(#inspection:not([hidden])) #line-tip{

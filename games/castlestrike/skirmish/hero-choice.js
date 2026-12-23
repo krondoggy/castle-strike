@@ -4,6 +4,7 @@ import { HEROES } from './heroes.js';
 import { DUEL_SKILLS } from './duel-skills.js';
 import { laneBasics, spellList } from './spellbook.js';
 import { SPECIALS,skillText } from './specials.js';
+import { abilityIcon } from './ability-art.js';
 import { training } from './lane-training.js';
 import { rune } from './spell-art.js';
 import { marchWave } from './inspection.js';
@@ -109,7 +110,7 @@ export function initHeroChoice({show,match,claim}){
     node('.draft-basics').innerHTML=duelPreview?spellList(d.id):
       (training(s.muster)?'<small>Learn in lane · 1 point at level 1</small>':'<small>Auto-cast</small>')+laneBasics(d.id);
     node('.draft-move').hidden=node('.draft-ultimate').hidden=duelPreview;
-    node('.draft-move').innerHTML=training(s.muster)?move('Signature',SPECIALS[d.id].name,skillText(d.id)):move('Signature',d.ability,d.text);
+    node('.draft-move').innerHTML=training(s.muster)?move('Signature',abilityIcon(d.id,0)+SPECIALS[d.id].name,skillText(d.id)):move('Signature',abilityIcon(d.id)+d.ability,d.text);
     node('.draft-ultimate').innerHTML=move(training(s.muster)?'Ultimate · Level 5':'Ultimate',rune(DUEL_SKILLS[d.id].r)+h.name,h.text);
     node('.draft-traits').classList.toggle('preview-duel',duelPreview);
     confirm.textContent='Claim '+d.name;

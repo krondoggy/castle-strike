@@ -6,10 +6,13 @@ export function initHints(passEscape=()=>false){
   tip.setAttribute('role','tooltip');
   tip.hidden=true;
   let anchor,pending,held,swallow,timer,pinned;
+  const toggle=el=>el.matches('.hint-seal,.tip-toggle');
   const hit=e=>e.target.closest?.('[data-hint]');
   // An attacked gate can fall while the pointer is still on its alert.
-  // Observe only the displayed tip, including long presses and keyboard focus.
-  const changes=new MutationObserver(()=>{if(anchor)position(anchor);});
+  // Watch for a changed hint or removal of the currently inspected unit.
+  const changes=new MutationObserver(changes=>{
+    if(anchor&&(!anchor.isConnected||changes.some(c=>c.target===anchor||c.attributeName==='hidden')))position(anchor);
+  });
   function clear(){
     clearTimeout(timer);
     pending=held=null;
@@ -19,7 +22,7 @@ export function initHints(passEscape=()=>false){
     const ids=(anchor.getAttribute('aria-describedby')||'').split(' ').filter(id=>id&&id!==tip.id);
     if(ids.length)anchor.setAttribute('aria-describedby',ids.join(' '));
     else anchor.removeAttribute('aria-describedby');
-    if(anchor.classList.contains('hint-seal'))anchor.setAttribute('aria-expanded','false');
+    if(toggle(anchor))anchor.setAttribute('aria-expanded','false');
     anchor=null;
     tip.hidden=true;
     tip.remove();
@@ -31,12 +34,23 @@ export function initHints(passEscape=()=>false){
     (el.closest('dialog[open]')||document.body).append(tip);
     tip.hidden=false;
     position(el);
+    // A live unit or the currently selected entry can disappear mid-hover.
+    const panel=el.closest('#inspection,#book-entry,#book-units,#book-trait,#details,#skill-detail,#service-content');
+    if(panel)changes.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
     changes.observe(el,{attributes:true,attributeFilter:['data-hint']});
     el.setAttribute('aria-describedby',[el.getAttribute('aria-describedby'),tip.id].filter(Boolean).join(' '));
-    if(el.classList.contains('hint-seal'))el.setAttribute('aria-expanded','true');
+    if(toggle(el))el.setAttribute('aria-expanded','true');
   }
   function position(el){
-    tip.textContent=el.dataset.hint;
+    if(!el.isConnected||!el.getClientRects().length)return clear();
+    const [title,...lines]=el.dataset.hint.split('\n');
+    if(lines.length){
+      const heading=document.createElement('b');
+      heading.textContent=title;
+      const art=el.querySelector('.ability-icon,.spell-rune,.stat-icon');
+      if(art)heading.prepend(art.cloneNode(true));
+      tip.replaceChildren(heading,document.createTextNode(lines.join('\n')));
+    }else tip.textContent=title;
     const r=el.getBoundingClientRect(),pad=9,w=tip.offsetWidth,h=tip.offsetHeight;
     const x=Math.max(pad,Math.min(innerWidth-w-pad,r.left+(r.width-w)/2));
     const above=r.top-h-pad,below=r.bottom+pad;
@@ -65,9 +79,9 @@ export function initHints(passEscape=()=>false){
   document.addEventListener('pointerdown',e=>{
     swallow=null;
     const el=hit(e);
-    if(el&&el===anchor&&el.classList.contains('hint-seal'))return;
+    if(el&&el===anchor&&toggle(el))return;
     clear();
-    if(!el||e.pointerType==='mouse'||!e.isPrimary||e.button!==0||el.classList.contains('hint-seal'))return;
+    if(!el||e.pointerType==='mouse'||!e.isPrimary||e.button!==0||toggle(el))return;
     held={id:e.pointerId,x:e.clientX,y:e.clientY};
     timer=setTimeout(()=>{
       reveal(el);
@@ -82,7 +96,7 @@ export function initHints(passEscape=()=>false){
   document.addEventListener('pointercancel',clear,true);
   document.addEventListener('click',e=>{
     const el=hit(e);
-    if(!el||!(el===swallow&&e.detail)&&!el.classList.contains('hint-seal'))return;
+    if(!el||!(el===swallow&&e.detail)&&!toggle(el))return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if(el===swallow){swallow=null;return;}

@@ -1,0 +1,57 @@
+/* Shared icon frames and color conventions in the guide, command deck and reports. */
+.stat-icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-align:-.25em;pointer-events:none;color:#f3ca83;fill:currentColor;stroke:none;filter:drop-shadow(0 1px 1px #05040a)}
+.stat-icon:is([data-stat-icon=attack],[data-stat-icon=damage],[data-stat-icon=kill]){color:#ffac80}
+.stat-icon:is([data-stat-icon=armor],[data-stat-icon=shield],[data-stat-icon=air],[data-stat-icon=info]){color:#96d8ff}
+.stat-icon:is([data-stat-icon=hp],[data-stat-icon=heal]){color:#93e59f}
+.stat-icon:is([data-stat-icon=dps],[data-stat-icon=gold]){color:#ffdc7b}
+.stat-icon:is([data-stat-icon=speed],[data-stat-icon=magic]){color:#ceabff}
+.ability-icon{display:inline-block;position:relative;width:2em;height:2em;vertical-align:middle;pointer-events:none;flex:none}
+.ability-icon img{display:block;width:100%;height:100%;object-fit:contain}
+.draft-move .ability-icon{width:1.65em;height:1.65em;margin-right:5px}
+body #field-hint b{display:flex;align-items:center;gap:8px;margin:1px 0 5px;color:#ffdc96;font:700 16px/1.2 var(--serif)}
+body #field-hint :is(.ability-icon,.spell-rune){width:38px;height:38px;box-shadow:0 0 0 1px #c69952}
+body #field-hint img{width:100%;height:100%}
+body #field-hint{max-width:min(322px,calc(100vw - 20px))}
+body #arena #line .tip-toggle,body #codex button.tip-toggle:enabled,body #arena #line .likeness{
+  margin:0;padding:0;min-width:0;min-height:0;border:0;background:none;box-shadow:none;border-radius:0;
+  color:inherit;font:inherit;text-transform:none;letter-spacing:normal;text-shadow:0 1px 2px black;cursor:help
+}
+body #arena #line .tip-toggle:is(:focus-visible,:hover,[aria-expanded=true]),
+body #codex .tip-toggle:is(:focus-visible,:hover,[aria-expanded=true]){
+  background-color:#c8e6ff12;outline:1px solid #f1cf85;outline-offset:1px;filter:brightness(1.18)
+}
+.move-bar,.lane-icons{display:flex;align-items:center;gap:var(--gap,7px)}
+body #arena #line button.move-icon,body #codex .book-body button.move-icon:enabled{
+  position:relative;display:block;margin:0;padding:0;flex:none;
+  height:var(--move);width:var(--move);min-height:0;min-width:0;
+  border:1px solid #a7844c;border-radius:3px;background:#080910;
+  box-shadow:0 0 0 1px #09050a,0 2px 4px #0009;overflow:visible
+}
+body #arena #line button.move-icon :is(.ability-icon,.spell-rune),
+body #codex .book-body button.move-icon :is(.ability-icon,.spell-rune){
+  display:block;width:100%;height:100%;overflow:hidden;border:0;box-shadow:none;border-radius:2px
+}
+.move-icon img{width:100%;height:100%;display:block}
+.move-icon em,.move-icon .stat-icon{position:absolute;bottom:-2px;right:-2px;min-width:1.28em;background:#0e0a09f2;border:1px solid #ae8a54;color:#ffe3a3;border-radius:2px;text-align:center;padding:1px 2px;font:700 clamp(9px,calc(var(--move)*.25),13px)/1 Georgia,serif}
+.move-icon.locked :is(.ability-icon,.spell-rune){filter:saturate(.55) brightness(.78)}
+.move-icon.locked em{border-color:#736750;color:#cdc4b1}
+.move-bar button[data-move=trait]{margin-right:4px}
+body #codex .book-body button.move-icon:is(:hover,:focus-visible,[aria-pressed=true]){
+  border-color:#ffe9ac;box-shadow:0 0 0 1px #f9c165,0 0 14px #ffac3b80
+}
+body #codex .move-icon:is([aria-pressed=true],:hover) :is(.ability-icon,.spell-rune){filter:none}
+body #arena #line .attribute,body #codex .book-body button.attribute:enabled{
+  display:grid;align-items:center;justify-content:center;grid-template-columns:auto auto;gap:0 5px;
+  white-space:nowrap;font-variant-numeric:tabular-nums;color:#fff0cb
+}
+body #arena #line .attribute b,body #codex .book-body .attribute b{font:700 15px/1.2 Inter,sans-serif;color:#ffefcd}
+.attribute span{grid-column:1/-1;text-align:center;color:#c3cadd;font:500 11px/1.45 Inter,sans-serif}
+body #arena #details{pointer-events:auto;z-index:8;--move:33px;--gap:5px;grid-template-columns:90px 1fr;width:min(485px,100%);padding:14px}
+body #details .unit-info{display:grid;gap:5px;text-align:left;font:500 12px/1.4 Inter,sans-serif}
+#details .unit-identity,#details .hover-vitals,#details .hover-skills{display:flex;align-items:center;gap:6px}
+#details .unit-identity{justify-content:space-between}
+#details .hover-skills{gap:12px}
+#details .hover-vitals{gap:4px;font-weight:700;color:#ffecbe}
+#details .hover-vitals svg:not(:first-child){margin-left:6px}
+#details .counter{color:#ffc29d}
+#details .unit-info strong{font:700 19px var(--serif);color:#ffe6b3}

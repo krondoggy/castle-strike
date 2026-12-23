@@ -14,6 +14,16 @@ export const laneCooldown=(skill,arcane=false,rank=1)=>recharge(skill,arcane,ran
 const strength=.28;
 const scale=n=>Math.round((n||0)*strength);
 export {scale as laneAmount};
+export function laneEffect(spell){
+  const tags=[({ring:'Area',ward:'Ward',wave:'Wave',bolt:spell.pierce?'Pierce':'Shot'})[spell.kind]];
+  for(const [k,label] of Object.entries({damage:'dmg',heal:'heal',shield:'shield',arc:'chain',grace:'heal',absorb:'shield'})){
+    if(spell[k])tags.push(scale(spell[k])+' '+label);
+  }
+  for(const [k,label] of Object.entries({cleanse:'Cleanse',stun:'Stun',root:'Root',slow:'Slow',burn:'Burn',leech:'Drain',haste:'Haste',pull:'Snare',break:'Shred'})){
+    if(spell[k])tags.push(label);
+  }
+  return tags.filter(Boolean).join(' · ');
+}
 const weakest=(a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id.localeCompare(b.id);
 const byRange=(p,tools)=>(a,b)=>tools.distance(p,a)-tools.distance(p,b)||a.id.localeCompare(b.id);
 

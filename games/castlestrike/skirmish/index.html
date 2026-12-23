@@ -116,7 +116,7 @@
           <button class="codex" aria-label="Open unit guide" data-hint="Unit guide · Compare abilities, training and counters.">Units</button>
         </header>
         <div class="command-deck">
-          <button id="inspection" aria-haspopup="dialog" aria-labelledby="line-title" aria-describedby="inspect-stats" hidden><span id="inspect-stats"></span></button>
+          <div id="inspection" role="group" aria-labelledby="line-title" hidden><div id="inspect-stats"></div></div>
           <div id="roster"></div>
         </div>
         <div id="details" hidden></div>
@@ -366,8 +366,8 @@
   </dialog>
   <dialog id="codex" aria-labelledby="codex-title">
     <form method="dialog"><button class="icon close" aria-label="Close unit guide">×</button></form>
-    <div class="eyebrow">The King's Crossing</div><h2 id="codex-title">Unit guide</h2>
-    <div id="book-tabs"></div><p id="book-trait"></p>
+    <div class="book-heading"><h2 id="codex-title">Unit guide</h2><div id="book-trait"></div></div>
+    <div id="book-tabs" role="group" aria-label="Factions"></div>
     <div class="book-body"><div id="book-units"></div><div class="book-detail">
         <div class="display-case">
           <canvas id="figure" width="600" height="400" tabindex="0" aria-label="3D unit. Drag or use arrow keys to rotate."></canvas>

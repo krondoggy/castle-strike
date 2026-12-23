@@ -1,14 +1,17 @@
-import { veteran, benefits, cooldownOf } from './veterans.js';
+import { veteran, benefits } from './veterans.js';
 import { keepName } from './lineup.js';
 import { lumberPrice } from './frontier.js';
-import { SPECIALS, LESSONS, skillText, costOf } from './specials.js';
+import { SPECIALS } from './specials.js';
 import { createDisplay } from './display.js';
 import { ARMIES, FACTION, TROOPS, ROSTERS, CARDS, unlock, profile } from './armies.js';
 import { legendPortrait } from './regalia.js';
 import { championPortrait } from './champion-art.js';
 import { typeIcon } from '../src/unit-types.js';
-import { KITS } from './siege-workshop.js';
-import { OBJECTIVES } from './objectives.js';
+import { attributes, life, moves, moveBar, heroBar, laneIcons, tip, hint } from './unit-info.js';
+import { statIcon } from './unit-glyphs.js';
+import { heroLevel } from './lane-training.js';
+
+const round=n=>Number(n.toFixed(2));
 
 const art = Object.fromEntries(FACTION.flatMap((f,j)=>TROOPS[f].map(({id},i)=>{
   const tile=i===9?j:i, sheet=i===9?'extras':f;
@@ -42,59 +45,104 @@ export function card(d,i,frontier=false,muster){
     (frontier?'<small class="recruit-eta" hidden></small>':'')+typeIcon(d.role)+'</div>'+
     '<b>'+(d.legendary?d.name.split(' ').at(-1):d.name)+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
-const decimal=n=>Number(n.toFixed(2));
-const life=p=>Math.ceil(p.health)+' / '+p.maxHp+' HP'+(p.shield?'  +'+Math.ceil(p.shield)+' shield':'');
-const skillRank=tier=>tier?tier+' / 3':'Base';
-const stat=(label,value,detail)=>'<span><small>'+label+'</small><b>'+value+'</b><small>'+detail+'</small></span>';
-
-export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,record,nextLesson,siegeKit,prize,xp,spellRanks}){
-  const kit=KITS[siegeKit],specialist=kit&&siegeKit!=='trebuchet';
-  const path=veteran(id,branch);
-  const d=CARDS[id],skill=SPECIALS[id],summon=tier===null;
-  const role=typeIcon(d.role)+d.job+(d.hero?' Lv '+p.level:'')+
-    (xp?(xp.needed?' · '+xp.earned+'/'+xp.needed+' XP':' · Max'):summon?' · Summoned':d.legendary?'':' · Rank '+rank);
-  const counter=CARDS[d.counter];
-  const effects=p.statuses.length?p.statuses.join(' · '):'Weak to '+typeIcon(counter.role)+counter.name;
-  const subtitle=summon?'Cannot cast':spellRanks?.[3]===0?'Unlearned':skillRank(tier)+' · '+(live?readiness:cooldownOf(skill.seconds,path)+'s cooldown');
-  return '<span class="likeness">'+portrait(id)+frame(d.faction)+'<em>Guide ↗</em></span>'+
-    '<span class="combat-sheet">'+
-      '<span class="standing"><b>'+role+'</b><span>'+effects+'</span></span>'+
-      '<span class="life" style="--health:'+100*Math.min(1,p.health/p.maxHp)+'%">'+life(p)+'</span>'+
-      '<span class="attributes">'+stat('Attack',decimal(p.damage),p.attackType)+stat('Armor',p.armor,p.armorType)+
-        stat('Range',p.range+'m',d.canHitAir?'Air & land':'Ground')+
-        stat('Interval',decimal(p.attackInterval)+'s',decimal(p.damage/p.attackInterval)+' DPS')+
-      '</span></span>'+
-    '<span class="techniques">'+
-        '<span><b>'+(prize?OBJECTIVES[prize].name:kit?.name||d.ability)+'</b><small>'+(prize?OBJECTIVES[prize].reward:kit?.text||d.text)+'</small></span>'+
-        (specialist?'<span><b>Academy</b> <em>'+skillRank(tier)+'</em><small>'+
-          (siegeKit==='crew'?'+15 HP per repair':'+8% attack damage')+' per artillery lesson.</small></span>':
-          '<span><b>'+(prize?'Reinforcement':summon?(d.faction==='oath'?'Recalled':'Summoned guard'):nextLesson?LESSONS[id][nextLesson-1].name:skill.name)+'</b> <em>'+subtitle+'</em>'+
-          (summon?'':'<small>'+(nextLesson||!tier?skillText(id,nextLesson):LESSONS[id].slice(0,tier).map(m=>m.name).join(' → '))+'</small>')+'</span>')+
-      (record?'<span class="quick-tally">'+record.kills+(record.kills===1?' kill · ':' kills · ')+Math.round(record.damage)+' damage · '+Math.round(record.healing)+' healed</span>':'')+
-    '</span>';
+function readout(focus,list){
+  const {id,rank,stats:p,live,tier,readiness,nextLesson,xp,record}=focus;
+  const d=CARDS[id],counter=CARDS[d.counter];
+  const current=list.find(m=>m.key===(nextLesson||0))||list[0];
+  const rankLabel=d.hero?'Lv '+p.level+(xp?(xp.needed?' · '+xp.earned+'/'+xp.needed+' XP':' · Max'):''):
+    tier===null?'Summoned':d.legendary?'':'Rank '+rank;
+  const role=typeIcon(d.role)+d.job+(rankLabel?' · '+rankLabel:'');
+  const effects=p.statuses.length?tip('conditions',p.statuses[0]+(p.statuses.length>1?' +'+(p.statuses.length-1):''),
+    'Active effects',p.statuses.join('\n')):'Weak to '+typeIcon(counter.role)+counter.name;
+  const status=!current.known?'Unlearned':live&&current.key!=='trait'?readiness:current.meta;
+  const totals=record?[record.kills,Math.round(record.damage),Math.round(record.healing)]:[];
+  const tally=record?tip('unit-tally',statIcon('kill')+totals[0]+' '+statIcon('damage')+totals[1]+' '+statIcon('heal')+totals[2],
+    'Combat record',totals[0]+' kills · '+totals[1]+' damage · '+totals[2]+' healed'):'';
+  return {
+    standing:'<b>'+role+'</b><span>'+effects+'</span>',health:life(p),percent:100*Math.min(1,p.health/p.maxHp)+'%',
+    action:'<b>'+current.name+'</b><span>'+statIcon('cooldown')+status+'</span>',
+    tally,stats:[p.damage,p.armor,p.range,p.attackInterval].join('/'),
+    cooldowns:focus.autoSpells?[...Object.values(focus.autoSpells).map(Math.ceil),focus.ultimateUsed].join('/'):'',
+  };
 }
 
-export function description(id,wave,rank=1,paired=false,forge,tier=0,inspection,linkCounter=false){
-  const skill=SPECIALS[id];
-  const d=CARDS[id], p=inspection?.stats||profile(id,rank,wave,paired,forge);
-  const path=veteran(id,inspection?.branch);
+export function inspectionCard(focus,list=moves(CARDS[focus.id],focus.tier,focus),view=readout(focus,list)){
+  const {id,stats:p}=focus,d=CARDS[id];
+  return '<button type="button" class="likeness" aria-haspopup="dialog"'+hint('Open '+d.name+' in the unit guide')+'>'+
+    portrait(id)+frame(d.faction)+'<em>'+statIcon('guide')+' Guide</em></button>'+
+    '<div class="combat-sheet"><div class="standing">'+view.standing+'</div>'+
+      '<button type="button" class="life" aria-haspopup="dialog" data-hint="Health · Open the unit guide" style="--health:'+view.percent+'">'+view.health+'</button>'+
+      attributes(d,p,true)+'</div>'+
+    '<div class="techniques"><div class="technique-now">'+view.action+'</div>'+
+      moveBar(id,list)+(d.hero&&focus.autoSpells?heroBar(id,focus):'<div class="tally-wrap">'+view.tally+'</div>')+'</div>';
+}
+
+// The HUD refreshes ten times a second. Keep art, focus and pinned hints
+// mounted when a hit changes health or a spell comes off cooldown.
+export function updateInspection(box,focus){
+  const {key,id,live,tier,rank,branch,siegeKit,spellRanks,build,prize,boon}=focus;
+  const stamp=[key,id,live,tier,rank,branch,siegeKit,spellRanks,build,prize,boon,!!focus.autoSpells].join('/');
+  const before=box._readout;
+  if(box._stamp!==stamp){
+    box._stamp=stamp;
+    box._moves=moves(CARDS[id],tier,focus);
+    box._readout=readout(focus,box._moves);
+    box.innerHTML=inspectionCard(focus,box._moves,box._readout);
+    return;
+  }
+  const next=readout(focus,box._moves);
+  if(next.health!==before.health){
+    const bar=box.querySelector('.life');
+    bar.textContent=next.health;
+    bar.style.setProperty('--health',next.percent);
+  }
+  if(next.standing!==before.standing)box.querySelector('.standing').innerHTML=next.standing;
+  if(next.action!==before.action)box.querySelector('.technique-now').innerHTML=next.action;
+  if(next.tally!==before.tally&&!focus.autoSpells)box.querySelector('.tally-wrap').innerHTML=next.tally;
+  if(next.stats!==before.stats)box.querySelector('.attributes').outerHTML=attributes(CARDS[id],focus.stats,true);
+  if(next.cooldowns!==before.cooldowns){
+    const buttons=box.querySelectorAll('.lane-icons button');
+    laneIcons(id,focus).forEach(({title,detail},i)=>{
+      const text=title+'\n'+detail;
+      if(buttons[i].dataset.hint!==text)buttons[i].dataset.hint=text;
+    });
+  }
+  box._readout=next;
+}
+
+const movePanel=(id,list)=>'<div class="skill-copy">'+moveBar(id,list,true)+
+  '<div class="move-description"><b class="move-name"></b> <small></small><div class="move-text"></div></div></div>';
+
+export function description(id,wave,{rank=1,paired=false,forge,tier=0,inspection,linkCounter=false,frontier=false,level,abilities}={}){
+  const d=CARDS[id],p=inspection?.stats||profile(id,rank,wave,paired,forge,level);
+  const path=veteran(id,inspection?.branch),counter=CARDS[d.counter];
   const health=inspection?life(p):p.maxHp+' HP';
-  const status=inspection?[inspection.live?'In battle':'Wave '+inspection.wave, 'Rank '+inspection.rank,...p.statuses].join(' · '):'';
-  const counter=CARDS[d.counter];
+  const status=inspection?[inspection.live?'In battle':'Wave '+inspection.wave,
+    d.hero?'Lv '+p.level:'Rank '+inspection.rank,...p.statuses].join(' · '):'';
   const weakness='Weak to <span>'+typeIcon(counter.role)+counter.name+' ('+counter.job+')</span>';
-  return '<div class="unit-info"><small>'+typeIcon(d.role)+d.job+' · '+ARMIES[d.faction].name+'</small>'+
-    '<strong>'+d.name+'</strong><div class="vitals">'+health+' · '+decimal(p.damage)+' ATK · '+p.armor+' armor</div>'+
-    (status?'<small>'+status+'</small>':'')+
-    (path?'<span class="path-note"><b>'+path.name+'</b> · '+benefits(path).join(' · ')+'</span>':'')+
-    '<span><b>'+d.ability+'</b> · '+d.text+'</span>'+
-    '<div class="skill-copy" style="--spell:'+skill.color+'"><b>'+skill.name+'</b> · '+(tier==null?'Summons cannot cast':cooldownOf(skill.seconds,path)+'s cooldown<br>'+skillText(id)+
-      (tier?'<br>'+LESSONS[id].slice(0,tier).map(m=>m.name).join(' → '):''))+'</div>'+
-    '<small>'+d.attackType+' · '+(d.canHitAir?'Air & ground':'Ground only')+' · Range '+p.range+' · '+decimal(p.attackInterval??p.attackSpeed)+'s per hit</small>'+
-    (linkCounter?'<button class="counter" id="counter-link">'+weakness+' →</button>':
-      '<div class="counter">'+weakness+'</div>')+'</div>';
+  const role=typeIcon(d.role)+d.job;
+  const list=abilities||moves(d,tier,inspection);
+  if(!linkCounter){
+    return '<div class="unit-info"><div class="unit-identity"><strong>'+d.name+'</strong><small>'+role+'</small></div>'+
+      '<div class="hover-vitals">'+statIcon('hp')+health+' '+statIcon('attack')+round(p.damage)+' '+statIcon('armor')+p.armor+' '+statIcon('range')+p.range+'m '+statIcon('speed')+round(p.attackSpeed??p.attackInterval)+'s</div>'+
+      '<div class="hover-skills">'+moveBar(id,list)+'<b>'+d.ability+'</b></div><div>'+d.text+'</div>'+
+      '<div class="counter">'+weakness+'</div></div>';
+  }
+  return '<div class="unit-info">'+
+    '<div class="unit-identity"><div><strong>'+d.name+'</strong><small>'+role+'</small></div>'+
+      (frontier&&d.hero?tip('book-cost',statIcon('rank')+' Wave 5','Free hero','Choose one hero after wave five.'):
+      tip('book-cost',statIcon('gold')+d.cost+' '+statIcon('keep')+keepName(unlock(d)),d.cost+' gold',keepName(unlock(d))+' required.'+
+        (d.legendary?' One per commander. Survives between waves until defeated.':'')))+'</div>'+
+    '<div class="book-combat"><div class="vitals">'+statIcon('hp')+health+
+      (inspection?tip('status-info',statIcon('info'),status,path?path.name+' · '+benefits(path).join(' · '):''):'')+'</div>'+
+      attributes(d,p)+'<button class="counter" id="counter-link"'+hint('View '+counter.name,ARMIES[counter.faction].name+' · '+counter.job+'\n'+counter.text)+'>'+
+      '<i class="counter-art">'+portrait(counter.id)+'</i><div>'+weakness+'</div>'+statIcon('arrow')+'</button></div>'+
+    movePanel(id,list)+
+    (frontier&&d.hero?'<div class="book-spells">'+heroBar(id,inspection)+
+      '<button type="button" data-hero-info="'+id+'" aria-haspopup="dialog"'+hint('Talents & duel skills','Explore both ultimate choices and your duel kit.')+'>'+statIcon('guide')+' Talents & duel skills</button></div>':'')+'</div>';
 }
 
-export function initBook(show,listen,frontier=false,match){
+export function initBook(show,listen,frontier=false){
   const $=id=>document.getElementById(id);
   const tabs=$('book-tabs'),units=$('book-units'),entry=$('book-entry');
   const display=createDisplay($('codex'),$('figure'),$('pose-controls'),listen);
@@ -103,52 +151,51 @@ export function initBook(show,listen,frontier=false,match){
     for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
     const d=CARDS[id];
     const counter=CARDS[d.counter];
-    const wood=lumberPrice(id,match?.());
     display(d,id===inspectedId?inspectedTeam:undefined,id===inspectedId?training?.inspection:null);
     const own=d.faction===training?.faction;
     const chosen=own&&training.unit?.id===id;
     const focus=id===inspectedId?training?.inspection:null;
     const tier=focus?focus.tier:own?training.skills?.[id]||0:id===inspectedId?training?.sighting||0:0;
+    const level=d.hero&&frontier?own&&training.heroChoice===id?heroLevel(training):1:undefined;
+    const list=moves(d,tier,focus);
     entry.innerHTML=lessonPreview?
-      '<div class="unit-info"><small>'+typeIcon(d.role)+d.job+' · '+ARMIES[d.faction].name+'</small><strong>'+d.name+'</strong>'+
-      '<div class="skill-copy" style="--spell:'+SPECIALS[id].color+'"></div></div>':
-      description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,tier,focus,true)+
-      '<div class="book-cost">'+(frontier&&d.hero?'Free choice · Wave 5':'<i class="coin"></i>'+d.cost+' gold'+(wood?' · '+wood+' lumber':'')+' · '+keepName(unlock(d)))+'</div>'+
-      (frontier&&d.hero?'<button type="button" data-hero-info="'+id+'" aria-haspopup="dialog">Hero talents &amp; evolution ›</button>':'');
+      '<div class="unit-info"><div class="unit-identity"><strong>'+d.name+'</strong>'+typeIcon(d.role)+d.job+'</div>'+
+      movePanel(id,list)+'</div>':
+      description(id,wave,{rank:chosen?training.unit.rank:1,paired:chosen&&training.paired,forge:own?training.forge:null,
+        tier,inspection:focus,linkCounter:true,frontier,level,abilities:list});
     if(!lessonPreview)$('counter-link').onclick=()=>browse(counter.faction,counter.id);
-    if(tier===null)return;
-    const skill=SPECIALS[id],section=entry.querySelector('.skill-copy');
-    const names=[skill.name,...(LESSONS[id]||[]).map(m=>m.name)];
-    const cycle=cooldownOf(skill.seconds,veteran(id,focus?.branch));
-    section.innerHTML='<div class="move-bar" role="group" aria-label="Preview attacks in cast order">'+
-      names.map((name,i)=>'<button data-move="'+i+'" title="Preview '+name+'" aria-label="Preview '+name+'"'+
-        (i<=tier?' class="known"':'')+'>'+['Base','I','II','III'][i]+'</button>').join('')+
-      '</div><b class="move-name"></b> <small></small><div class="move-text"></div>';
-    function describeMove(i){
-      for(const b of section.querySelectorAll('button'))b.setAttribute('aria-pressed',+b.dataset.move===i);
-      section.querySelector('.move-name').textContent=names[i];
-      section.querySelector('small').textContent=i?(i<=tier?'Learned':'Academy · '+costOf(id,i-1)+'g'):cycle+'s cycle';
-      section.querySelector('.move-text').textContent=skillText(id,i)+(i?' Follows '+names[i-1]+'.':'');
+    const section=entry.querySelector('.skill-copy');
+    function describeMove(key){
+      const move=list.find(m=>String(m.key)===key);
+      for(const b of section.querySelectorAll('[data-move]'))b.setAttribute('aria-pressed',b.dataset.move===key);
+      section.querySelector('.move-name').textContent=move.name;
+      section.querySelector('small').textContent=move.meta;
+      section.querySelector('.move-text').textContent=move.text;
     }
     section.onclick=e=>{
       const b=e.target.closest('[data-move]');
       if(!b)return;
-      const i=+b.dataset.move;
-      describeMove(i);
-      display.preview(i);
+      describeMove(b.dataset.move);
+      display.preview(b.dataset.move==='trait'?'trait':+b.dataset.move);
     };
-    describeMove(0);
+    describeMove(list.length===1?'trait':'0');
   }
   function browse(f,id){
     $('codex').dataset.house=f;
     for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.tab===f);
     const a=ARMIES[f];
-    $('book-trait').innerHTML='<b>'+a.trait+'</b> · '+a.effect+' '+a.counter;
-    units.innerHTML=(frontier?ROSTERS:TROOPS)[f].map(d=>'<button data-entry="'+d.id+'" aria-label="'+d.name+' · '+d.job+'"><div>'+
+    $('book-trait').innerHTML=tip('house-trait',statIcon('shield')+a.trait+statIcon('info'),a.trait,a.effect+' '+a.counter);
+    units.innerHTML=(frontier?ROSTERS:TROOPS)[f].map(d=>'<button data-entry="'+d.id+'"'+hint(d.name+' · '+d.job,d.ability+' · '+d.text)+'><div>'+
       portrait(d.id)+typeIcon(d.role)+'</div><b data-role="'+d.job+'">'+d.name+'</b></button>').join('');
     choose(id||TROOPS[f][0].id);
   }
-  tabs.innerHTML=FACTION.map(f=>'<button data-tab="'+f+'">'+ARMIES[f].name+'</button>').join('');
+  tabs.innerHTML=FACTION.map(f=>'<button data-tab="'+f+'" data-house="'+f+'"'+hint(ARMIES[f].name,ARMIES[f].style)+'><i class="crest '+f+'" aria-hidden="true"></i><span>'+ARMIES[f].name+'</span></button>').join('');
+  for(const button of $('pose-controls').children){
+    const pose=button.dataset.pose,label=button.textContent;
+    button.dataset.hint=label+' animation';
+    button.setAttribute('aria-label',label);
+    button.innerHTML=statIcon(pose==='special'?'magic':pose)+'<b>'+label+'</b>';
+  }
   tabs.onclick=e=>{const b=e.target.closest('[data-tab]');if(b)browse(b.dataset.tab);};
   units.onclick=e=>{const b=e.target.closest('[data-entry]');if(b)choose(b.dataset.entry);};
   return (f,id,currentWave=1,team,preview,lesson)=>{

@@ -1,0 +1,80 @@
+/* Tappable details share the same controls in the Academy and service record. */
+#smithy #skill-detail .tip-toggle,#service #service-content .tip-toggle{
+  margin:0;padding:0;min-width:0;min-height:0;width:auto;border:0;border-radius:3px;
+  box-shadow:none;background:none;white-space:normal;overflow-wrap:anywhere;
+  color:#f6e2b9;font:650 12px/1.25 Inter,sans-serif;text-shadow:var(--chisel)
+}
+#smithy #skill-detail .tip-toggle:is(:hover,:focus-visible,[aria-expanded=true]),
+#service #service-content .tip-toggle:is(:hover,:focus-visible,[aria-expanded=true]){
+  outline:1px solid #ffd37f;outline-offset:1px;background-color:#91632d44
+}
+
+#smithy #skill-detail .skill-heading{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-areas:"portrait unit pair" "portrait name pair" "info info info";gap:3px 10px
+}
+#smithy .skill-heading>div:nth-child(2){display:contents}
+#smithy #skill-picture{grid-area:portrait;width:50px;height:50px}
+#smithy #skill-unit{grid-area:unit;display:flex;align-items:center;align-self:end;gap:3px}
+#smithy #skill-unit .stat-icon{margin-left:auto;color:#ffe6a3}
+#smithy #skill-name{grid-area:name;margin:0;align-self:start;overflow-wrap:anywhere}
+#smithy #skill-current{grid-area:info;margin:4px 0 0}
+#smithy .academy-pair{grid-area:pair;display:flex;gap:8px}
+#smithy #skill-detail .academy-pair button{display:grid;justify-items:center;gap:3px;font-size:10px}
+#smithy .academy-pair .ability-icon{width:40px;height:40px}
+body #smithy #skill-next .lesson{grid-template-columns:auto minmax(0,1fr);align-items:center}
+#smithy .academy-move{grid-row:1/3;position:relative}
+#smithy .academy-move .ability-icon{width:42px;height:42px}
+#smithy .academy-move em{
+  position:absolute;right:-4px;bottom:-4px;background:#241307;border:1px solid #e7bc71;
+  text-align:center;color:#ffe5a2;min-width:15px;padding:1px 2px;font:800 11px/1.1 var(--serif);
+  box-shadow:0 1px 2px #422310ab
+}
+#smithy .lesson-title b{overflow-wrap:anywhere}
+#smithy .lesson-title svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+#smithy .lesson-kind{display:flex;align-items:center;gap:4px;color:#603718;font:650 11px/1.25 Inter,sans-serif}
+#smithy .lesson-kind span{margin-left:auto;font-size:9px}
+#smithy #train-skill .ability-icon{width:26px;height:26px}
+
+#service #service-content .record-scope{display:inline-flex;align-items:center;gap:6px;min-height:25px;color:#d9cdbb}
+#service #service-content .record-tag{
+  margin:2px 5px 2px 0;padding:5px 8px;border:1px solid #966d45;background-color:#332317
+}
+#service .honor-stats{grid-template-columns:repeat(6,minmax(0,1fr))}
+#service #service-content .honor-stats button{
+  display:grid;place-items:center;gap:4px;padding:9px 2px;background-color:#12131a;border-radius:0
+}
+#service .honor-stats b{font:750 15px/1.2 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#service .honor-stats .stat-icon{width:23px;height:23px}
+#service [data-stat-icon=kill]{color:#f79878}
+#service [data-stat-icon=damage]{color:#ffc36b}
+#service [data-stat-icon=heal]{color:#9ed48b}
+#service [data-stat-icon=taken]{color:#ff958e}
+#service [data-stat-icon=shield]{color:#8bcdff}
+#service [data-stat-icon=absorbed]{color:#c6a6ff}
+#service .cast-record{padding:10px 0}
+#service #service-content .cast-record>div{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#service #service-content .cast-record button{
+  display:grid;text-align:left;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;
+  align-items:center;padding:6px;border:1px solid #86643580;background-color:#151318
+}
+#service .cast-record :is(.spell-rune,.ability-icon){width:36px;height:36px}
+#service .cast-record b{color:#fae4b9;font:750 14px/1.15 var(--serif)}
+#service .cast-record small{display:block;color:#cdbcaa;font:550 11px/1.2 Inter,sans-serif;margin-top:2px}
+#service .cast-record strong{font-size:14px;color:var(--gilt)}
+
+@media(max-width:680px),(max-height:600px){
+  #smithy #skill-detail .skill-heading{gap:2px 7px;padding:7px 8px}
+  #smithy #skill-picture{width:38px;height:38px}
+  #smithy #skill-name{font-size:15px}
+  #smithy #skill-unit{font-size:10px}
+  #smithy .academy-pair{gap:5px}
+  #smithy .academy-pair .ability-icon,#smithy .academy-move .ability-icon{width:32px;height:32px}
+  #smithy #train-skill{font-size:13px;gap:5px;padding-inline:5px}
+}
+@media(max-width:500px){
+  #service .honor-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #service #service-content .honor-stats button{display:flex;justify-content:center;gap:5px}
+  #service .honor-stats b{font-size:13px}
+  #service #service-content .cast-record>div{grid-template-columns:minmax(0,1fr)}
+}

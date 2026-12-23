@@ -3,7 +3,7 @@ import { OBJECTIVES } from './objectives.js';
 import { NAMES, COLORS, earnings, keepName, activeSeats, teamSize } from './lineup.js';
 import { impact, armyInfo } from './ledger.js';
 import { PATHS, benefits, veteran, veteranStats, cooldownOf } from './veterans.js';
-import { SPECIALS, LESSONS } from './specials.js';
+import { SPECIALS } from './specials.js';
 import { ranges } from './ranges.js';
 import { portrait,frame } from './cards.js';
 import { typeIcon } from '../src/unit-types.js';
@@ -12,37 +12,74 @@ import { fighterKit, laneUltimate, options } from './evolution.js';
 import { REWARDS } from './duel-rewards.js';
 import { WAVE } from './campaign.js';
 import { TACTICS } from './battle-plans.js';
-import { BASICS, laneCooldown } from './lane-spells.js';
+import { BASICS, laneCooldown, laneEffect } from './lane-spells.js';
+import { abilityIcon } from './ability-art.js';
+import { statIcon } from './unit-glyphs.js';
+import { rune } from './spell-art.js';
+import { moves, tip } from './unit-info.js';
 
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const stamp=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');
 const face=id=>'<span class="honor-face">'+portrait(id)+frame(CARDS[id].faction)+'</span>';
-const tally=(label,n)=>'<span><b>'+fmt(n)+'</b>'+label+'</span>';
+const compactTotal=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
+const tally=(icon,label,n,help)=>{
+  const value=n>=100000?compactTotal.format(n):fmt(n);
+  return tip('record-stat',statIcon(icon)+'<b>'+value+'</b>',label+' · '+fmt(n),help);
+};
 const reduced=(t,k)=>t.reduce((sum,r)=>sum+r[k],0);
 
 export function serviceSheet(focus){
   const {id,stats:p,record:r,rank,branch,live}=focus,d=CARDS[id],path=veteran(id,branch);
-  const kit=focus.autoSpells&&fighterKit({unitId:id,build:focus.build});
-  const sequence=focus.tier==null?'':'<section class="cast-record"><h3>Abilities used</h3>'+
-    (focus.autoSpells?BASICS.map((k,i)=>focus.spellRanks?.[i]===0?'':'<div><span>'+(focus.spellRanks?'R'+focus.spellRanks[i]:'Auto')+'</span><b>'+kit[k].name+
-      ' · '+(live?(focus.autoSpells[k]?focus.autoSpells[k]+'s':'Ready'):laneCooldown(kit[k],focus.boon==='arcane',focus.spellRanks?.[i])+'s')+'</b><span>'+fmt(r?.heroCasts?.[k]||0)+'</span></div>').join(''):'')+
-    (focus.spellRanks?.[3]===0?[]:[SPECIALS[id],...(LESSONS[id]||[]).slice(0,focus.tier)]).map((move,i)=>
-      '<div><span>'+['Base','I','II','III'][i]+'</span><b>'+move.name+'</b><span>'+fmt(r?.casts?.[i]||0)+'</span></div>').join('')+
-    ((focus.xp?focus.build?.[2]:focus.heroStage===3)?'<div><span>Ult.</span><b>'+laneUltimate(id,focus.build).name+'</b><span>'+fmt(r?.ultimates||0)+'</span></div>':'')+'</section>';
+  const casts=[];
+  function addCast(icon,name,kind,total,detail){
+    const count=total||0;
+    const html=icon+'<span><b>'+name+'</b><small>'+kind+'</small></span><strong>×'+fmt(count)+'</strong>';
+    casts.push(tip('record-cast',html,name+' · '+fmt(count)+(count===1?' cast':' casts'),kind+'\n'+detail));
+  }
+  if(focus.autoSpells){
+    const kit=fighterKit({unitId:id,build:focus.build});
+    for(const [i,k] of BASICS.entries()){
+      const level=focus.spellRanks?.[i];
+      if(level===0)continue;
+      const spell=kit[k],remaining=focus.autoSpells[k];
+      const cycle=laneCooldown(spell,focus.boon==='arcane',level)+'s';
+      const status=live?(remaining?remaining+'s':'Ready'):cycle+' cycle';
+      addCast(rune(spell),spell.name,(level?'Rank '+level:'Auto')+' · '+status,r?.heroCasts?.[k],
+        laneEffect(spell)+(live?'\n'+cycle+' cooldown':''));
+    }
+  }
+  if(focus.tier!=null&&focus.spellRanks?.[3]!==0){
+    for(const m of moves(d,focus.tier,focus)){
+      if(m.key==='trait'||!m.known)continue;
+      addCast(abilityIcon(id,m.key),m.name,m.tag?'Academy '+m.tag:m.meta,r?.casts?.[m.key],m.text);
+    }
+  }
+  if(focus.xp?focus.build?.[2]:focus.heroStage===3){
+    const spell=laneUltimate(id,focus.build);
+    addCast(rune(spell),spell.name,'Ultimate',r?.ultimates,spell.text);
+  }
+  const sequence=casts.length?'<section class="cast-record"><h3>Abilities used</h3><div>'+casts.join('')+
+    '</div></section>':focus.xp?'<p>No spells learned.</p>':'';
   const hero=focus.heroStage?[focus.xp&&('Level '+focus.xp.level+' · '+(focus.xp.needed?focus.xp.earned+'/'+focus.xp.needed+' XP':'Max level')),FORMS[focus.heroStage],heroPath(id,focus.heroTalents)?.name,
     focus.heroStage===3&&capstone(id,focus.heroTalents)?.name,
     ...(focus.build||[]).map((v,i)=>v&&options(id,i,focus.build)[v-1].name)].filter(Boolean).join(' · '):'';
   const legend=ranges(id,p.range,focus.tradition,focus.aura).map(r=>'<span style="--ring:'+r.color+'">'+r.name+' · '+r.radius+'m</span>').join('');
   const details=[TACTICS[focus.tactic],focus.aura,...(focus.benefits||[])].filter(Boolean)
-    .map(t=>'<p class="path-note"><b>'+t.name+'</b> · '+t.text+'</p>').join('');
+    .map(t=>tip('record-tag',t.name,t.name,t.text)).join('');
+  const note=live?'Only this deployment counts. Select the recruit in camp for all marches.':
+    'This record follows your recruit through moves and promotions.';
+  const marches=r?.marches||0;
+  const scope=live?'In battle · '+NAMES[focus.commander]:marches+(marches===1?' march':' marches');
   return '<header>'+face(id)+'<div><small>'+typeIcon(d.role)+d.job+' · Rank '+rank+'</small><h2 id="service-name">'+(path?.name||d.name)+'</h2>'+
-    '<p>'+(live?'This fighter · '+NAMES[focus.commander]:'Recruit history · '+(r?.marches||0)+(r?.marches===1?' march':' marches'))+'</p></div></header>'+
+    tip('record-scope',statIcon(live?'guide':'march')+scope,scope,note)+'</div></header>'+
     (hero?'<p class="path-note">'+hero+'</p>':'')+'<div class="ring-key">'+legend+'</div>'+details+
-    '<div class="honor-stats">'+tally('Kills',r?.kills||0)+tally('Damage dealt',r?.damage||0)+tally('Healing',r?.healing||0)+
-      tally('Damage taken',r?.taken||0)+tally('Shield blocked',r?.blocked||0)+tally('Absorbed',r?r.taken+r.blocked:0)+'</div>'+
-    sequence+(path?'<p class="path-note">'+benefits(path).join(' · ')+'</p>':'')+
-    '<p>'+(live?'Only this deployment counts here. Select the recruit in camp to see all its marches.':
-      'The record follows this recruit when moved or promoted. Absorbed damage includes health lost and shield hits.')+'</p>';
+    '<div class="honor-stats">'+tally('kill','Kills',r?.kills||0,'Enemies finished by this unit.')+
+      tally('damage','Damage dealt',r?.damage||0,'Damage this unit inflicted.')+
+      tally('heal','Healing',r?.healing||0,'Health restored by this unit.')+
+      tally('taken','Damage taken',r?.taken||0,'Health lost to attacks and abilities.')+
+      tally('shield','Shield blocked',r?.blocked||0,'Damage stopped by shields on this unit.')+
+      tally('absorbed','Absorbed',r?r.taken+r.blocked:0,'Health lost plus damage stopped by shields.')+'</div>'+
+    sequence+(path?'<p class="path-note">'+benefits(path).join(' · ')+'</p>':'');
 }
 
 export function pathChoices({id,rank},cost,base){

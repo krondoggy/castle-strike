@@ -108,7 +108,10 @@ export function createDisplay(dialog,canvas,buttons,listen){
     cancelAnimationFrame(request);
     request=requestAnimationFrame(paint);
   }
-  buttons.onclick=e=>{if(e.target.dataset.pose){playCue=e.target.dataset.pose==='special';play(e.target.dataset.pose);}};
+  buttons.onclick=e=>{
+    const pose=e.target.closest('[data-pose]')?.dataset.pose;
+    if(pose){playCue=pose==='special';play(pose);}
+  };
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);
     drag={x:e.clientX,start:angle,id:e.pointerId};
@@ -143,6 +146,9 @@ export function createDisplay(dialog,canvas,buttons,listen){
     play(action);
   }
   display.preview=tier=>{
+    if(tier==='trait'){
+      lesson=0;playCue=false;play('idle');return;
+    }
     lesson=tier;
     playCue=true;
     play('special');

@@ -8,11 +8,6 @@
 }
 #score-toggle:hover small{color:#fff1ae;text-decoration:underline}
 #arena #line header #service-button{border-image:var(--oak);padding-inline:1.6em;color:#fff1c0}
-#inspection .quick-tally{display:none;color:#dac59c;font-size:11px}
-@container (min-width:755px) and (min-height:158px){
-  #inspection .techniques .quick-tally{display:block;border-top:1px solid #9a784a85;padding-top:4px}
-  #inspection .techniques{gap:4px}
-}
 @media (max-width:700px){
   #arena #line:has(#inspection:not([hidden])) #line-title{
     flex:1;min-width:0;overflow:hidden;white-space:nowrap;display:block;text-overflow:ellipsis

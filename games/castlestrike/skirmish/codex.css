@@ -1,0 +1,168 @@
+/* One formation of portraits and a field guide that stays in place as units change. */
+body #codex{
+  --tile:clamp(48px,8.6dvh,83px);--move:clamp(41px,6.8dvh,60px);--gap:9px;
+  width:min(96%,1040px);max-height:96dvh;padding:22px 26px;
+  font:500 14px/1.4 Inter,system-ui,sans-serif;text-align:left
+}
+#codex:not(.lesson-preview) .back-to-academy,#codex.lesson-preview :is(#book-tabs,#book-units,#book-trait){display:none}
+#codex .book-heading{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 48px 12px 0;min-height:34px}
+body #codex h2{font:700 27px/1.2 var(--serif);margin:0}
+body #codex #book-trait .house-trait{display:flex;align-items:center;gap:6px;color:var(--shine);font:700 16px var(--serif)}
+body #codex #book-trait .house-trait svg:last-child{width:15px}
+#book-tabs{display:grid;clear:both;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:16px}
+body #codex #book-tabs button{margin:0;display:flex;align-items:center;justify-content:center;gap:7px;
+  min-width:0;font:700 clamp(12px,1.4vw,16px) var(--serif);padding:6px 3px}
+#book-tabs .crest{width:28px;height:32px}
+.book-body{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);gap:clamp(12px,2vw,24px)}
+#book-units{display:grid;align-content:start;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+body #codex #book-units button{
+  display:grid;justify-items:center;align-content:start;gap:4px;min-width:0;margin:0;padding:4px;
+  text-align:center;white-space:normal;overflow:hidden;position:relative
+}
+#book-units button div{position:relative;width:var(--tile);aspect-ratio:1;overflow:hidden}
+#book-units b{
+  color:#ffe3ad;display:block;font:700 clamp(11px,1.05vw,14px)/1.1 var(--serif);
+  max-width:100%;white-space:normal;overflow-wrap:anywhere
+}
+#book-units [aria-pressed=true] b{color:#fff3d8}
+#book-units button[aria-pressed=true] div{box-shadow:0 0 12px #ffd18066}
+#codex .book-detail{
+  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+  grid-template-areas:"name name" "scene combat" "moves moves" "spells spells";
+  align-content:start;gap:14px 17px;min-width:0
+}
+#book-entry,#book-entry .unit-info{display:contents}
+#codex .display-case{grid-area:scene;isolation:isolate;position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#codex .display-case:before,#codex .display-case:after{position:absolute;content:"";z-index:-1}
+#figure{display:block;width:100%;height:100%;min-height:0;object-fit:contain;cursor:grab;touch-action:none;filter:drop-shadow(0 2px 1px #060713aa)}
+#figure:active{cursor:grabbing}
+#codex .display-case>span{position:absolute;top:7px;left:8px;font:600 10px Inter,sans-serif;pointer-events:none}
+#pose-controls{display:flex;gap:4px;padding:5px}
+body #codex #pose-controls button{display:flex;justify-content:center;align-items:center;gap:4px;min-height:31px;min-width:0;flex:1;margin:0;padding:3px;font:600 11px Inter}
+#codex .unit-identity{
+  grid-area:name;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:4px 0 12px;border-bottom:1px solid #b5965f7a
+}
+#codex .unit-identity strong{font:700 clamp(22px,2.3vw,29px)/1.1 var(--serif)}
+#codex .unit-identity small{display:inline-flex;align-items:center;margin-left:10px;color:var(--shine);font:650 13px Inter}
+body #codex .unit-identity .book-cost{display:flex;align-items:center;gap:5px;width:auto;flex:none;color:#ffdb83;font:700 14px Inter;white-space:nowrap}
+.book-cost svg+svg,.book-cost svg:not(:first-child){margin-left:6px}
+.book-combat{grid-area:combat;min-width:0;display:grid;gap:9px;grid-template-rows:auto 1fr auto}
+#codex .vitals{display:flex;align-items:center;gap:7px;min-height:28px;color:#b8edb0;font:700 17px Inter}
+body #codex .vitals .status-info{margin-left:auto;width:auto}
+#codex .attributes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+body #codex .book-body .attributes .attribute{align-content:center;padding:7px 0;gap:3px;background:#06070e7d;border:1px solid #82715b61}
+body #codex #book-entry #counter-link{display:flex;align-items:center;gap:9px;margin:0;min-width:0;padding:5px 7px}
+#counter-link div{flex:1;color:#f4b9a0;font:500 11px/1.35 Inter}
+#counter-link span{display:block;color:#ffdfc1;font-weight:700;font-size:13px}
+#counter-link .counter-art{display:block;position:relative;flex:none;width:34px;aspect-ratio:1;border:1px solid #ddad6f}
+#counter-link .art{display:block;position:absolute;inset:0}
+body #codex #book-entry .skill-copy{
+  grid-area:moves;display:grid;gap:12px;min-width:0;align-content:start;
+  padding:15px 16px 12px;background:linear-gradient(95deg,#00040d8c,#13132059);
+  border:1px solid #8168409c;box-shadow:inset 0 1px 8px #0006
+}
+#codex .move-description{min-height:66px}
+#codex .move-description b{font:700 19px/1.25 var(--serif);color:#ffdb96}
+#codex .move-description small{font:650 12px Inter;color:var(--shine);margin-left:7px}
+#codex .move-text{margin-top:4px;color:#ebe6dc;font-size:14px;line-height:1.45}
+#codex .book-spells{grid-area:spells;display:flex;align-items:center;justify-content:space-between;gap:8px;--move:clamp(34px,5.7dvh,49px)}
+body #codex #book-entry .book-spells button[data-hero-info]{font-size:14px;margin:0;padding:9px 12px}
+body #codex.lesson-preview{width:min(96%,820px)}
+#codex.lesson-preview .book-body{display:block;clear:both}
+#codex.lesson-preview .book-detail{grid-template-areas:"name name" "scene moves";grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:970px){
+  #book-tabs .crest{width:19px;height:24px}
+  body #codex{--tile:clamp(40px,6.8vw,66px);--gap:6px;padding:18px}
+  #codex .book-detail{gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+  #pose-controls b{display:none}
+  #codex .attribute span{font-size:10px}
+  body #codex .book-body .attributes .attribute{gap:1px}
+  body #codex .book-body .attribute b{font-size:12px}
+  #codex .unit-identity small{font-size:11px}
+  #counter-link span{font-size:11px}
+}
+@media(max-width:760px){
+  body #codex{width:min(98%,565px);max-width:98vw;padding:15px;--tile:clamp(32px,min(12vw,6.4dvh),58px);--move:clamp(36px,10.5vw,48px)}
+  #codex .book-heading{gap:6px;margin:0 41px 8px 0;min-height:32px}
+  body #codex h2{font-size:20px}
+  body #codex #book-trait .house-trait{font-size:12px;gap:4px}
+  #book-tabs{gap:4px;margin-bottom:9px}
+  body #codex #book-tabs button{min-height:34px;padding:4px 0}
+  #book-tabs .crest{width:23px;height:25px}
+  #book-tabs span{display:none}
+  .book-body{grid-template-columns:1fr;gap:9px}
+  #book-units{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  body #codex #book-units button{gap:2px;padding:2px}
+  #book-units b{font:650 clamp(9px,2.4vw,11px)/1.1 Inter,sans-serif}
+  #codex #book-units .role-badge{width:14px;padding:1px;bottom:0;left:0}
+  #codex .book-detail{gap:8px}
+  #codex .unit-identity{padding:2px 0 6px}
+  #codex .unit-identity strong{font-size:19px}
+  body #codex .unit-identity .book-cost{font-size:11px;gap:2px}
+  #codex .unit-identity small{margin-left:5px}
+  #codex .display-case>span{font-size:8px;top:4px;left:4px}
+  body #codex .display-case:before{bottom:36px}
+  #codex .vitals{font-size:13px;min-height:17px}
+  .book-combat{gap:5px}
+  body #codex .book-body .attributes .attribute{padding:4px 0}
+  #codex .attribute span{font-size:9px}
+  body #codex #book-entry #counter-link{padding:3px;gap:5px;min-height:31px;white-space:normal}
+  #counter-link .counter-art{width:27px}
+  #counter-link div{font-size:10px}
+  #codex .attributes{font-size:10px;gap:3px}
+  body #codex #pose-controls{padding:3px;gap:3px}
+  body #codex #pose-controls button{min-height:29px}
+  body #codex #book-entry .skill-copy{padding:10px;gap:8px}
+  #codex .move-description{min-height:0}
+  #codex .move-description b{font-size:16px}
+  #codex .move-description small{font-size:10px;margin-left:4px}
+  #codex .move-text{font-size:12px}
+  body #codex #book-entry .book-spells button[data-hero-info]{font-size:12px;padding:6px}
+  #codex .book-spells{--move:clamp(29px,8.8vw,39px)}
+  #codex.lesson-preview .book-detail{grid-template-columns:1fr;grid-template-areas:"name" "scene" "moves"}
+  #codex.lesson-preview #figure{height:clamp(100px,26dvh,230px)}
+}
+@media(max-width:370px){
+  #codex .unit-identity small{display:block;margin-left:0}
+  #codex .attribute svg{width:11px}
+  #codex .attribute span{font-size:8px}
+  body #codex .book-body .attribute b{font-size:10px}
+  #counter-link svg[data-stat-icon=arrow],#book-trait svg:first-child{display:none}
+  #codex .book-spells{--gap:4px}
+}
+@media(min-width:761px) and (max-height:780px){
+  body #codex{--tile:clamp(42px,8.3dvh,64px);--move:clamp(37px,6.4dvh,48px)}
+  #codex .book-detail{gap:11px 15px}
+  #codex .unit-identity{padding:1px 0 9px}
+  body #codex #book-entry .skill-copy{padding:11px 14px;gap:9px}
+}
+@media(min-width:600px) and (max-height:540px){
+  body #codex:not(.lesson-preview){width:98vw;--tile:clamp(27px,8.5dvh,36px);--move:clamp(28px,8.5dvh,36px);--gap:5px;padding:12px 15px}
+  #codex:not(.lesson-preview) .book-body{grid-template-columns:minmax(0,34fr) minmax(0,66fr);gap:12px}
+  #codex #book-units{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+  body #codex #book-units button{gap:2px;padding:2px}
+  #codex #book-units b{font:650 9px/1.1 Inter,sans-serif}
+  #codex #book-units .role-badge{width:12px;padding:1px;bottom:0;left:0}
+  #codex:not(.lesson-preview) .book-heading{float:left;display:block;min-height:0;margin:0 9px 5px 0}
+  body #codex h2{font-size:16px}
+  body #codex #book-trait .house-trait{font-size:10px}
+  #codex #book-tabs{clear:none;margin:0 43px 6px auto}
+  #codex #book-tabs span,#codex #pose-controls b{display:none}
+  #codex .unit-identity strong{font-size:16px}
+  #codex .book-detail{gap:5px 10px}
+  #codex:not(.lesson-preview) .unit-identity{padding:0 0 4px}
+  #codex:not(.lesson-preview) #figure{height:clamp(82px,25dvh,120px)}
+  #codex:not(.lesson-preview) .book-spells{--move:clamp(26px,8dvh,36px)}
+  #codex:not(.lesson-preview) .book-combat{gap:3px}
+  body #codex:not(.lesson-preview) #book-entry .book-spells button[data-hero-info]{min-height:29px;padding:4px}
+  body #codex:not(.lesson-preview) .book-body .attributes .attribute{padding:2px 0}
+  body #codex:not(.lesson-preview) #book-tabs button{min-height:31px;padding:2px}
+  body #codex:not(.lesson-preview) #book-entry #counter-link{min-height:30px;padding:2px 4px}
+  body #codex:not(.lesson-preview) #book-entry .skill-copy{padding:6px;gap:8px;grid-template-columns:auto 1fr;align-items:center}
+  #codex .move-description{min-height:0}
+  #codex .move-description b{font-size:13px}
+  #codex .move-text{font-size:11px;line-height:1.25;margin-top:2px}
+  #codex .move-description small{font-size:10px}
+  #codex .book-body{clear:both}
+}
