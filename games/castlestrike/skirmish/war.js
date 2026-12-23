@@ -52,6 +52,7 @@ import { openingPlan } from './openings.js';
 import { CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, pointAt, YARD_WIDTH, YARD_DEPTH, ESTATE_X, ESTATE_WIDTH, ESTATE_DEPTH } from './board.js';
 import { WarField } from './theatre.js';
 import { skyClock } from './sky-clock.js';
+import { initPresses } from './press.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
 import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile, placementHint } from './armies.js';
@@ -117,7 +118,8 @@ const read = key => { try { return localStorage.getItem(key); } catch { return n
 let sound = read(SAVE_KEY+'-sound') !== 'off';
 const volume = Number(read(SAVE_KEY+'-volume') ?? 60);
 const musicVolume=Number(read(SAVE_KEY+'-music-volume')??42);
-const audio = new SkirmishAudio({sound,music:true,musicVolume:musicVolume/100,masterVolume:Number.isFinite(volume)?volume/100:.6});
+const audio = new SkirmishAudio({sound,music:true,musicVolume:musicVolume/100,ambienceVolume:Number(read(SAVE_KEY+'-nature-volume')??60)/100,masterVolume:Number.isFinite(volume)?volume/100:.6});
+initPresses(audio);
 let feedback=read(SAVE_KEY+'-feedback')!=='off';
 let blood = read(SAVE_KEY+'-blood') !== 'off';
 let game, field, faction='alliance', difficulty='normal', selected=null, recruit=null, inspected=null;
@@ -156,6 +158,13 @@ musicSlider.oninput=()=>{
   refreshEffects();
   try{localStorage.setItem(SAVE_KEY+'-music-volume',musicSlider.value);}catch{}
 };
+const natureSlider=$('nature-volume');
+natureSlider.value=Math.round(audio.settings.ambienceVolume*100);
+natureSlider.oninput=()=>{
+  audio.configure({ambienceVolume:natureSlider.valueAsNumber/100});
+  refreshEffects();
+  try{localStorage.setItem(SAVE_KEY+'-nature-volume',natureSlider.value);}catch{}
+};
 $('blood').checked=blood;
 $('feedback').checked=feedback;
 $('feedback').onchange=()=>{
@@ -166,6 +175,7 @@ $('feedback').onchange=()=>{
 function refreshEffects(){
   $('percent').textContent=loudness.value+'%';
   $('music-percent').textContent=musicSlider.valueAsNumber?musicSlider.value+'%':'Off';
+  $('nature-percent').textContent=natureSlider.valueAsNumber?natureSlider.value+'%':'Off';
   $('listen').disabled=!sound||loudness.valueAsNumber===0;
   $('listen').textContent=!sound?'Sound muted':'Preview sound';
 }
@@ -358,6 +368,7 @@ function menu() {
     modes.choose(ranked.solo?'ai':'online');
   }
   $('menu').hidden = false; $('arena').inert = true;
+  audio.weather(null);
   audio.setActivity({paused:true});
 }
 const me = ()=>game.state.muster.leaders[0].slots;
@@ -380,7 +391,7 @@ const edits=formationHistory();
 const mastery=frontier?createMastery({show,faction:()=>faction}):null;
 const duel=frontier?initBridgeDuel(()=>game,audio):null;
 const dayClock=frontier?skyClock($('day-clock')):null;
-const cinema=frontier?createPlayback({show,duel,prepare(s){prepareField(s);return field;}}):null;
+const cinema=frontier?createPlayback({show,duel,prepare(s){audio.weather(null);prepareField(s);return field;}}):null;
 const library=frontier?initFormationLibrary({
   show,match:()=>game,faction:()=>faction,save,notify,resetEdits:()=>edits.reset(),
   practice(match){
@@ -1603,6 +1614,7 @@ function frame(now) {
   if(!s.paused&&!covered&&!field.contextLost&&budget.observe(elapsed*1000))field.applyBudget();
   const phase=s.muster.interlude;
   audio.setActivity({paused:s.paused||!!phase,hidden:false,ended:false});
+  audio.weather(s.time,s.paused||!!phase);
   game.update(phase?elapsed:(opening(s)?elapsed:dt)*s.speed);
   if(duel&&s.muster.interlude?.kind==='duel'&&s.status==='playing'&&!game.result){
     if(!duel.active){

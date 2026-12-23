@@ -75,8 +75,8 @@ export function lightEstates(field,s,k){
   }
 }
 
-function rainfall(c,w,h,v,lean){
-  const t=v.time,tilt=.24+.24*v.gust;
+function rainfall(c,w,h,v,lean,t){
+  const tilt=.24+.24*v.gust;
   const count=lean?38:Math.min(240,Math.ceil(w*h/4800));
   c.lineWidth=lean?1:1.16;c.strokeStyle='#c6ddfe';
   c.globalAlpha=.34*v.rain;c.beginPath();
@@ -131,9 +131,10 @@ export function paintWeather(field,k){
       c.drawImage(fogBank(),x*w-r,y*h-r*.25,2*r,r*.5);
     }
   }
-  if(!still&&!field.overview){
-    if(v.rain>.02)rainfall(c,w,h,v,lean||field.baseOnly);
-    else if(!lean&&!field.baseOnly){
+  if(!field.overview){
+    // Rain can be heard, so a light version stays visible on reduced motion.
+    if(v.rain>.02)rainfall(c,w,h,v,lean||still||field.baseOnly,still?field.renderedState?.time||0:v.time);
+    else if(!still&&!lean&&!field.baseOnly){
       // Leaf litter and fireflies pick up gusts along the trees, clear of
       // the bridge emblem, unit silhouettes and health bars.
       for(let i=0;i<13;i++){

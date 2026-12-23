@@ -7,8 +7,13 @@ import { foleyLayers } from './foley.js';
 import { inSlices, yieldToBrowser } from './loading.js';
 import { BattleScore } from './battle-score.js';
 import { DuelScore, duelPhase } from './duel-score.js';
+import { Ambience, ambienceLayers } from './ambience.js';
 
 const signatureKey=(id,style,level)=>style?'lesson-'+id+'-'+level:'special-'+id;
+
+// Sounds that answer the player's own hand. They have their own bus and voices.
+const INTERFACE=new Set(['standard','place','swap','mine','pay','select','deny','recruit','upgrade',
+  'tap','confirm','tab','open','close','on','off']);
 
 // Layer short original cues over the battle recordings. Use the same mixer,
 // mute, voice limits and cleanup so a long skirmish cannot accumulate loops.
@@ -25,6 +30,7 @@ export class SkirmishAudio extends BattleAudio {
   }
   configure(settings){
     const result=super.configure(settings);
+    if(!result.sound||!result.masterVolume||!result.ambienceVolume)this.ambience?.stop();
     if(!result.sound||!result.music||!result.masterVolume||!result.musicVolume)this.silenceScore();
     return result;
   }
@@ -80,6 +86,14 @@ export class SkirmishAudio extends BattleAudio {
     this.duelScore??=new DuelScore(this.score,this.effectBuffers);
     this.duelScore.update(d,phase,phase!==previous);
   }
+  // Follow the sky on screen. Pass null when leaving the battlefield.
+  weather(time,paused=false){
+    if(time===null){this.ambience?.stop();return;}
+    if(!this.enabled||this.context?.state!=='running'||this.activity.hidden||
+      !this.settings.ambienceVolume||!this.settings.masterVolume)return;
+    this.ambience??=new Ambience(this.context,this.ambienceGain,this.effectBuffers);
+    this.ambience.update(time,{paused,crowd:this.combatEvents.size});
+  }
   preloadEffects(){
     const loading=super.preloadEffects();
     if(!this.context||!this.unlocked)return loading;
@@ -90,6 +104,10 @@ export class SkirmishAudio extends BattleAudio {
   }
   *loadLayers(){
     for(const [key,buf] of foleyLayers(this.context)){
+      this.effectBuffers.set(key,buf);
+      yield;
+    }
+    for(const [key,buf] of ambienceLayers(this.context)){
       this.effectBuffers.set(key,buf);
       yield;
     }
@@ -142,7 +160,33 @@ export class SkirmishAudio extends BattleAudio {
     this._playCombat('impact',{...details,unitId:id,signature:true,effectType:'special-'+id,pan:details.pan??0},preview);
   }
   play(kind,details={}){
+    // Wages arrive by themselves, so they never count as an answer.
+    if(INTERFACE.has(kind)&&kind!=='pay')this.presses=(this.presses||0)+1;
     if(!this.enabled||this.activity.hidden||this.context?.state!=='running')return;
+    if(INTERFACE.has(kind)&&!this.currentEvent&&this.interfaceGain){
+      // A press that also changes the view asks for the same cue twice.
+      const now=this.context.currentTime;
+      if(this.pressed===kind&&now-this.pressedAt<.05)return;
+      this.pressed=kind;this.pressedAt=now;
+      this._interface(()=>this.cue(kind,details));
+      return;
+    }
+    this.cue(kind,details);
+  }
+  // Browsers only start audio on the first press. Hold that press until the
+  // device is awake, and drop it if waking takes long enough to feel late.
+  press(kind){
+    if(this.context?.state==='running'||!this.settings.sound||!this.unlocked||!this.context){this.play(kind);return;}
+    this.presses=(this.presses||0)+1;
+    const at=performance.now(),context=this.context;
+    const wake=()=>{
+      if(context.state!=='running')return;
+      context.removeEventListener('statechange',wake);
+      if(performance.now()-at<700)this.play(kind);
+    };
+    context.addEventListener('statechange',wake);
+  }
+  cue(kind,details){
     if(kind==='signature')return this.signature(details.unitId,details);
     const bell=(f,t,g,d=0)=>{this.tone(f,t,'sine',g,d,f*.996);this.tone(f*2.014,t*.46,'sine',g*.29,d);};
     if(kind==='standard'){
@@ -171,6 +215,31 @@ export class SkirmishAudio extends BattleAudio {
       this._sample(RECORDINGS.clash,.12,{delay:.34,rate:.85,maxDuration:.72});
       bell(293.66,.62,.064);
       bell(440,.85,.07,.32);
+    }else if(kind==='decree'){
+      this.layer('fanfare',.15);
+      for(const d of [0,.4,1.02]){
+        this.layer('tabor',.13,.9,d);
+        this.tone(110,.4,'sine',.1,d,52,true);
+      }
+    }else if(kind==='tap'){
+      this._noise(.03,.05,2600,0,false,700);
+      this.tone(320,.06,'triangle',.062,0,205);
+    }else if(kind==='confirm'){
+      this._noise(.045,.06,2200,0,false,480);
+      this.tone(196,.15,'triangle',.115,0,120);
+      bell(587.33,.24,.034,.022);bell(880,.3,.028,.075);
+    }else if(kind==='tab'){
+      this._noise(.055,.045,1500,0,false,3300);
+      bell(740,.09,.022,.012);
+    }else if(kind==='open'||kind==='close'){
+      // A turning page, up on the way in and down on the way out.
+      const up=kind==='open';
+      this._noise(.15,.06,up?900:2900,0,false,up?3100:800);
+      this.tone(up?262:330,.13,'triangle',.05,.02,up?349:233);
+    }else if(kind==='on'||kind==='off'){
+      this._noise(.022,.05,3000,0,false,900);
+      this.tone(kind==='on'?392:330,.055,'triangle',.06);
+      this.tone(kind==='on'?523:247,.09,'triangle',.055,.05);
     }else if(kind==='wave'){
       this.layer('horn',.138);
       for(const d of [0,.16,.43]){

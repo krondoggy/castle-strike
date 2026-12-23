@@ -64,7 +64,7 @@ export function initRoyalDecree(audio){
         else if(step==='decree'){
           post(step,'<small>By royal decree</small><strong>A duel of champions</strong><p>'+decree(leaders,wave,seed)+'</p>'+
             '<div class="decree-duel">'+champions('west',leaders.slice(0,n))+'<i aria-hidden="true">vs</i>'+
-            champions('east',leaders.slice(3,3+n))+'</div><em>You take control on the bridge in <b class="decree-clock"></b></em>','duel-warning');
+            champions('east',leaders.slice(3,3+n))+'</div><em>You take control on the bridge in <b class="decree-clock"></b></em>','decree');
         }else post(step,'<strong>'+(n>1?'Champions':CARDS[leaders[0].heroChoice].name)+', to the bridge!</strong>'+
           '<p>The kings are watching.</p>','duel-warning');
       }

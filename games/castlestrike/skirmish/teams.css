@@ -203,9 +203,9 @@
 #effects-panel #graphics{background:#211508;border:1px solid #a48148;color:#ffe69c;font:650 14px Inter;padding:7px 10px;cursor:pointer}
 #effects-panel output{color:var(--gold);font-variant-numeric:tabular-nums}
 #effects-panel input{accent-color:#e9b75c;cursor:pointer}
-#loudness,#music-volume{width:100%;min-height:24px;margin:0}
-#effects-panel label[for="music-volume"]{margin-top:8px}
-#effects-panel #music-volume+p{margin:0 0 6px}
+#loudness,#music-volume,#nature-volume{width:100%;min-height:24px;margin:0}
+#effects-panel :is(label[for="music-volume"],label[for="nature-volume"]){margin-top:8px}
+#effects-panel :is(#music-volume,#nature-volume)+p{margin:0 0 6px}
 @media(max-height:690px){
   #effects-panel form label{margin:8px 0 3px}
   #effects-panel form p{margin:3px 0;font-size:12px}
