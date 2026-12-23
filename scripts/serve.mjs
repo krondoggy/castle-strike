@@ -7,7 +7,10 @@ import { PREGAME_MS } from '../games/castlestrike/skirmish/pregame.js';
 const published = process.argv.includes('--site');
 const root = path.resolve(published ? 'dist/site' : '.');
 const host = published ? process.env.HOST || '127.0.0.1' : '127.0.0.1';
-const arena = createArena({pregame:PREGAME_MS});
+const page = path.join(root, 'games/castlestrike/skirmish/index.html');
+// The bundle's name changes with the game's code, and with nothing else.
+const build = (await readFile(page, 'utf8').catch(() => '')).match(/\bwar[\w-]*\.js\b/)?.[0] || '';
+const arena = createArena({pregame:PREGAME_MS, build});
 const port = Number(process.env.PORT || 4173);
 const musicDirectory = path.join(root, 'assets', 'audio', 'music');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.webm': 'audio/webm', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
@@ -34,8 +37,8 @@ export const server = http.createServer(async (req, res) => {
     } else {
       if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html');
       data = await readFile(file);
-      if (file === path.join(root,'games/castlestrike/skirmish/index.html')) {
-        data = Buffer.from(data.toString().replace('<html lang="en"','<html lang="en" data-arena'));
+      if (file === page) {
+        data = Buffer.from(data.toString().replace('<html lang="en"','<html lang="en" data-arena data-build="'+build+'"'));
       }
     }
     const headers = { 'Content-Type': mime[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes' };
@@ -62,3 +65,14 @@ export const server = http.createServer(async (req, res) => {
   console.log(`Castle Strike  http://${host}:${this.address().port}/games/castlestrike/skirmish/`);
 });
 server.once('close', arena.close);
+// Hosts stop the old server before an update starts the new one. Save the
+// battles in progress so they continue there.
+for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => {
+  let code = 0;
+  try { arena.suspend(); }
+  catch (error) {
+    code = 1;
+    console.error('Could not save Castle Strike battles', error);
+  }
+  process.exit(code);
+});

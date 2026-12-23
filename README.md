@@ -26,7 +26,7 @@ Use Node 22 or newer and run `npm install` followed by `npm run start:arena`. Op
 
 The Node server runs both the built game and its same-origin `/api/arena` endpoint. It validates orders, advances the simulation in 100 ms ticks and awards Elo by format. Browsers replay accepted orders and show the local captain on the left. The server stores commander profiles, session hashes and ranked records in `~/.castle-strike/arena.json`. Set `ARENA_FILE` to a private, persistent file outside the served directory. Never serve that directory as public content.
 
-For a hosted alpha, build with `npm run build:site`, then start one Node process with `node scripts/serve.mjs --site`. It listens on `127.0.0.1:4173` by default. Configure `HOST` and `PORT` for the host and terminate HTTPS at a reverse proxy that preserves the original Host and sets X-Forwarded-Proto. Keep the same origin and process for both captains. Active battles and invites live in memory and end on restart. Signups are limited to 10 per minute per connecting address, including a shared proxy address. Challenges are limited to six per minute per profile.
+For a hosted alpha, build with `npm run build:site`, then start one Node process with `node scripts/serve.mjs --site`. It listens on `127.0.0.1:4173` by default. Configure `HOST` and `PORT` for the host and terminate HTTPS at a reverse proxy that preserves the original Host and sets X-Forwarded-Proto. Keep the same origin and process for both captains. Active battles live in memory. When the server receives SIGINT or SIGTERM it saves them, with friend lobbies and searches, next to `ARENA_FILE`, and the next start continues them. A crash still ends them, and pending challenges are always dropped. Signups are limited to 10 per minute per connecting address, including a shared proxy address. Challenges are limited to six per minute per profile.
 
 This version is for friendly matches. The browser cookie is the only credential and expires after a year. There is no recovery or cross-device login. The replay stream contains both players' inputs, so a modified client can inspect hidden formations. New accounts and arranged wins can distort the rankings.
 
@@ -35,6 +35,7 @@ This version is for friendly matches. The browser cookie is the only credential 
 Use Node 22 or newer. Run `npm install`, then `npm start`. The local game runs at [localhost:4173](http://localhost:4173/games/castlestrike/skirmish/).
 
 - `npm test` runs simulation, rendering and arena API tests.
+- `npm run test:restart` stops and restarts the built server during a battle, with the same code and with an update.
 - `npm run test:friends` checks two browsers on the static site with local signaling and a simulated relay.
 - `npm run test:arena` checks signup, matchmaking, a friend lobby, a challenge, shared orders, reconnect, resignation and ratings in two Chrome sessions with a temporary profile store.
 - `npm run test:frontier` exercises the offline game on desktop and mobile. `npm run test:skirmish` checks the archived rules in a private test fixture and the offline duel.
@@ -62,7 +63,7 @@ The arena is one Node process that serves its own copy of the site plus `/api/ar
 4. Open `https://<name>.fly.dev/games/castlestrike/skirmish/` to check the lobby works.
 5. Set the repository variable `ARENA_URL` to `https://<name>.fly.dev` (Settings → Secrets and variables → Actions → Variables) and re-run the Pages workflow.
 
-Each deploy restarts the server, which ends battles in progress. Profiles and ratings stay on the volume.
+Each deploy restarts the server. Battles pause for a few seconds and then continue. Open pages reload themselves first if the game's code changed. If a new version can't continue an old battle, it ends without a rating change. Profiles and ratings stay on the volume.
 
 **Admin page.** Add a repository secret `ARENA_ADMIN_TOKEN` (a long random password, 16 characters or more) and the next arena deploy passes it to Fly. Then open `https://<name>.fly.dev/admin` and sign in with it to list every commander and rename, reset or delete them, or reset a whole leaderboard. Without the secret the page and its API are off. Outside the workflow, `fly secrets set ARENA_ADMIN_TOKEN=...` does the same. `ARENA_CLIENT_IP_HEADER` names the header the proxy uses for the player's address (`Fly-Client-IP` on Fly) so signup limits apply per player; leave it unset when nothing sits in front of the server. **Online play** will take players to that server with their chosen faction and format. Solo play and **Invite a friend** work independently of the ranked server.
 

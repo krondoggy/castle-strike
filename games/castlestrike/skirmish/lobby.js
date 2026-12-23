@@ -16,6 +16,27 @@ function remember(id){
     else sessionStorage.removeItem(onlineKey);
   }catch{}
 }
+// An update replaced the server while this page was open. Both sides must
+// simulate with the same code, so load the new page. The tab rejoins its
+// battle by itself. Reload once per version, in case a cache serves the old one.
+const buildKey='frontier-arena-build';
+function outdated({build,phase}){
+  const mine=document.documentElement.dataset.build;
+  if(!build||!mine||build===mine||!['waiting','playing'].includes(phase))return false;
+  try{
+    if(sessionStorage.getItem(buildKey)===build)return false;
+    sessionStorage.setItem(buildKey,build);
+  }catch{return false;}
+  location.reload();
+  return true;
+}
+function justUpdated(){
+  try{
+    const updated=sessionStorage.getItem(buildKey)===document.documentElement.dataset.build;
+    sessionStorage.removeItem(buildKey);
+    return updated;
+  }catch{return false;}
+}
 // A numeric format reads that ranked ladder. 'ai' reads the vs AI ladder.
 export const statsFor=(p,board)=>board==='ai'?p.ai:p.stats[board];
 const minutes=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -274,13 +295,14 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
       const current=action;
       action='sync';
       let reply;
-      try{reply=await request(current,{id});}
+      try{reply=await request(current,{id,fresh:true});}
       catch(e){
         if(!waiting&&!screen.current())return;
         if(waiting)brief.close();
         screen.fail(issue(e));
         return;
       }finally{inFlight=false;}
+      if(outdated(reply))return;
       if(!waiting){
         if(!screen.current())return;
         screen.close();
@@ -306,8 +328,9 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
         screen.back(reply.reason);
         return;
       }
-      const match=liveMatch(reply,{fault,connection:lost=>{$('connection').hidden=!lost;},done});
+      const match=liveMatch(reply,{fault,connection:lost=>{$('connection').hidden=!lost;},done,outdated});
       start(match,username);
+      if(justUpdated())fault('The game was updated. Your battle continues.');
     }
     void check();
   }

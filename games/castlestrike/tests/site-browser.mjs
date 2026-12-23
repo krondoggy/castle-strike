@@ -36,6 +36,7 @@ try{
   phone.on('pageerror',e=>errors.push(e.message));
   await phone.route('**/*',serve);
   await checkTouchAudio(phone);
+  await checkMenuPull(phone);
   await phone.close();
 
   for(const alias of ['','games/clickstrike/','games/castlestrike/',game+'duel.html']){
@@ -229,4 +230,24 @@ async function checkTouchAudio(page){
   await page.waitForFunction(()=>castleStrike.audio.context.state==='running');
   assert.equal(await page.evaluate(()=>gate.contexts),1);
   console.log('Touch sound, live score, independent music volume, interrupted playback and mute passed.');
+}
+
+// Phones let the menu be pulled past its edges. The waiting battle must not
+// show through, but it has to come back for replays and once the menu closes.
+async function checkMenuPull(page){
+  const state=await page.evaluate(()=>{
+    const menu=document.getElementById('menu'),arena=document.getElementById('arena');
+    const seen=()=>[arena,...arena.querySelectorAll('*')].filter(e=>getComputedStyle(e).visibility==='visible').length;
+    const result={menu:seen(),pull:getComputedStyle(menu).overscrollBehaviorY,page:getComputedStyle(document.documentElement).overscrollBehaviorY};
+    document.body.classList.add('replaying');
+    result.replay=seen();
+    document.body.classList.remove('replaying');
+    menu.hidden=true;
+    result.battle=seen();
+    menu.hidden=false;
+    return result;
+  });
+  assert.equal(state.menu,0,'The battle shows behind the menu.');
+  assert.deepEqual([state.pull,state.page],['none','none']);
+  assert.ok(state.replay>0&&state.battle>0);
 }

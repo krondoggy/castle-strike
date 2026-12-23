@@ -41,10 +41,18 @@
 .crest.storm,[data-house=storm]{--mark:50% 49%;--homeland:.5% 99.75%}
 .crest.oath,[data-house=oath]{--mark:100% 49%;--homeland:99.5% 99.75%}
 
+/* The battle waits behind the menu. Keep it out of sight and the page still,
+   so pulling past the top or bottom never uncovers it. Replays play over an
+   open menu and need the field. */
+html,body{overscroll-behavior:none}
+html:has(#menu:not([hidden])){background:#0b1022}
+body:not(.replaying):has(#menu:not([hidden])){overflow:hidden}
+body:not(.replaying):has(#menu:not([hidden])) #arena{visibility:hidden}
+
 /* The illuminated council screen */
 #menu[aria-label]{
   background:#111d31 url(../assets/ui/gate-vista.webp) 66% 48% / cover no-repeat;
-  flex-direction:column;align-items:flex-start;overflow:auto;overscroll-behavior:contain;
+  flex-direction:column;align-items:flex-start;overflow:auto;overscroll-behavior:none;
   --space:clamp(10px,1.7vh,21px);
 }
 #menu:before{
