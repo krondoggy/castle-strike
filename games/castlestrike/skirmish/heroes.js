@@ -227,7 +227,7 @@ export const validTalents=t=>Array.isArray(t)&&t.length===2&&choice(t[0])&&choic
 export function validHeroLeader(l,allowed){
   if(l.heroTalents===undefined&&l.heroMarches===undefined)return true;
   return allowed&&(l.keep===3||!!l.heroChoice)&&(l.heroTalents===undefined||validTalents(l.heroTalents))&&
-    (l.heroMarches===undefined||Number.isInteger(l.heroMarches)&&l.heroMarches>=1&&l.heroMarches<=3&&l.sent>=l.heroMarches);
+    (l.heroMarches===undefined||Number.isInteger(l.heroMarches)&&l.heroMarches>=1&&l.heroMarches<=3&&l.sent>0);
 }
 export function validHeroUnit(u,l,m={}){
   if(training(m)&&u.hero&&!u.summonedBy&&u.hp>0&&
@@ -245,7 +245,7 @@ export function heroStats(stats,id,stage,talents){
 export function deployHero(u,l){
   const stage=nextHeroStage(l);
   l.heroMarches=u.heroStage=stage;
-  if(stage>=2&&l.heroTalents){
+  if(stage>=2&&l.heroTalents&&!u.heroTalents){
     u.heroTalents=l.heroTalents.slice();
     const {maxHp,damage,armor,range,attackSpeed}=heroStats(u,u.unitId,stage,u.heroTalents);
     Object.assign(u,{maxHp,damage,armor,range,attackSpeed});

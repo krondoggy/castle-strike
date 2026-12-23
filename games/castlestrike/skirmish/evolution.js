@@ -1,5 +1,5 @@
 import { DUEL_SKILLS } from './duel-skills.js';
-import { HEROES } from './heroes.js';
+import { HEROES, deployHero } from './heroes.js';
 import { ALTERNATES, describeUltimate } from './alternate-ultimates.js';
 import { training, points, study, studyBot, ULTIMATE_TIER, SPELL_TIER, ULTIMATE_LEVEL, heroLevel } from './lane-training.js';
 
@@ -52,6 +52,19 @@ export function learn(s,i,cmd){
   }
   (l.build??=emptyBuild())[tier]=choice;
   return {ok:true,message:options(l.heroChoice,tier,l.build)[choice-1].name+' · '+(!training(m)&&tier===4&&s.wave===29?'Ready for wave 30':'Learned')};
+}
+
+// A surviving hero gains only the talents chosen since its last march.
+// Keep its wounds, position and temporary buffs.
+export function refreshHero(u,l,build){
+  const hp=u.maxHp;
+  deployHero(u,l);
+  if(build){
+    trainHero(u,build.map((n,j)=>u.build?.[j]?0:n));
+    u.build=build;
+  }
+  u.hp+=u.maxHp-hp;
+  delete u.ultimateUsed;
 }
 
 // Archived matches use the original wave schedule.

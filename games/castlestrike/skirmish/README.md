@@ -260,13 +260,15 @@ When wave 5 marches, the battlefield freezes for up to **20 seconds**. Pick one 
 
 Your hero joins the next march for free, even if the formation is full. At level 1 the hero has basic attacks, passive traits and **one unspent spell point**. Tap the portrait on the left to spend it or save it. Lane movement and casting are automatic. Heroes cast only learned spells.
 
-Every enemy unit that dies within **14 meters** of your living hero grants 20 XP, or 50 for a legendary siege engine and 60 for a hero. Allied kills count. Summons and buildings give no XP. Two commanders near the same kill each get full credit. Copies of one hero share progress and count once per kill.
+Each commander has **one hero on the battlefield at a time**. While your hero is alive, your next waves march without another one. A surviving hero keeps its position and wounds, gains talents you chose since its last march and can cast its ultimate again when your wave marches. A fallen hero returns with your next march. Older saves and replays keep their original rules.
+
+Every enemy unit that dies within **14 meters** of your living hero grants 20 XP, or 50 for a legendary siege engine and 60 for a hero. Allied kills count. Summons and buildings give no XP. Two commanders near the same kill each get full credit.
 
 The violet bar under the portrait and the badge above your hero show progress to the next level. Each level grants one spell point, plus health and attack damage. The first level-up takes 80 XP. Level 5 takes 560 total XP and level 11 caps progress at 2,600 XP. A basic spell can reach rank 2 at level 3 and rank 3 at level 5, shortening its base cooldown by 12% per additional rank. The signature spell takes one point and enables Academy combos.
 
 Each of the 30 heroes has a **commander aura** for nearby allied troops in the lane. Cassian’s **Iron Ranks** protects infantry from physical damage, while Mogran’s **Molten Iron** helps infantry and siege engines break gates. Place the hero near the troops you want to strengthen. Only the strongest attacking aura and strongest defensive aura apply to each hit. Auras end when the hero falls.
 
-**Champion**, **Ascendant** and **Legendary** are the visual forms of the first three marches. At **level 5**, spend one spell point to choose an ultimate. The hero can then cast it once per deployment, normally after three basic attacks with an enemy troop in reach.
+**Champion**, **Ascendant** and **Legendary** are the visual forms of your first three waves with a hero. At **level 5**, spend one spell point to choose an ultimate. The hero can then cast it once each time your wave marches, normally after three basic attacks with an enemy troop in reach.
 
 Tap your hero card to preview talents while the battle continues. Each choice lasts the match. Only the ultimate costs a spell point. The other four talents are free and apply to future marches and duels.
 

@@ -7,7 +7,7 @@ import { ROSTERS, HERO_OPTIONS } from './armies.js';
 import { createDuel, stepDuel, duelOrder, validateDuel } from './duel-combat.js';
 import { draftHero, seatHero, validDraft } from './hero-draft.js';
 import { autoCast, castAlternate, validLaneSpells } from './lane-spells.js';
-import { learn, trainBot, validBuild, activeBuild, trainHero } from './evolution.js';
+import { learn, trainBot, validBuild, activeBuild, trainHero, refreshHero } from './evolution.js';
 import { training, validTraining, hasUltimate, awardExperience, heroLevel } from './lane-training.js';
 import { chooseReward, rewardTick, rotationReward, validRewards } from './duel-rewards.js';
 import { WAVE, BRIDGE_GUNS, bombard, validChallenge, validRequest, requestAlly } from './campaign.js';
@@ -126,7 +126,7 @@ export function factionsFor(faction,seed,allies=[],opponentFaction,rivals=[]){
   const friendly=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:pick());
   return [faction,...friendly,...east.map(f=>FACTION.includes(f)?f:pick())];
 }
-function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true) {
+function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,oneHero=laneTraining) {
   if(!validSeats(size,humans))throw Error('Choose valid teams and human seats.');
   if(opponentFaction!==undefined&&!FACTION.includes(opponentFaction))throw Error('Choose an opposing faction.');
   if(!EDGE_THINK[edge])throw Error('Choose a valid AI tier.');
@@ -153,6 +153,7 @@ function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDra
       if(objectives)s.muster.objectives=true;
     }
     if(heroDraft)s.muster.heroDraft=true;
+    if(heroDraft&&oneHero)s.muster.oneHero=true;
     if(heroDraft&&evolution)s.muster.evolution=true;
     if(battlePlans)s.muster.battlePlans=true;
     // The first 35 seconds are a live gathering and formation phase.
@@ -298,6 +299,11 @@ function validate(s) {
   for(const a of [...s.pendingAttacks,...s.projectiles])if(a.siegeKit!==undefined)check(m.strongholds&&validKit(a.unitId,a.siegeKit));
   check(validLibrary(m));
   check(m.heroDraft===undefined||m.frontier&&m.heroDraft===true);
+  check(m.oneHero===undefined||m.oneHero===true&&m.heroDraft);
+  if(m.oneHero){
+    const heroes=s.units.filter(u=>u.hero&&!u.summonedBy&&u.hp>0).map(u=>u.commander);
+    check(new Set(heroes).size===heroes.length);
+  }
   check(m.evolution===undefined||m.evolution===true&&m.heroDraft);
   check(m.battlePlans===undefined||m.battlePlans===true&&m.frontier);
   check(m.laneTraining===undefined||m.laneTraining===true&&m.frontier);
@@ -671,18 +677,22 @@ function attach({state:s,spawn,teamLimit}) {
       const troops=[];
       l.lastMarch={wave:s.wave,troops};
       if(l.tradition)l.lastMarch.tradition=l.tradition;
-      let remaining=teamLimit,deployed=false;
+      let remaining=teamLimit,deployed=false,champion;
       for(const u of s.units)if(u.team===team&&u.hp>0){
         remaining--;
         if(u.commander===i&&UNIT_MAP[u.unitId].legendary)deployed=true;
+        if(m.oneHero&&u.commander===i&&u.hero&&!u.summonedBy)champion=u;
       }
+      // A hero still on the road stays the only one. It picks up new talents
+      // and readies its ultimate when its wave marches.
+      if(champion)refreshHero(champion,l,m.evolution?activeBuild(l,s.wave):undefined);
       // Fill front ranks first if survivors leave only part of a wave free.
       const order=deploymentOrder(l.slots);
       for(const index of l.heroReserve?[-1,...order]:order){
         if(!remaining)break;
         const reserve=index===-1,slot=reserve?40:index;
         const p=reserve?l.heroReserve:l.slots[slot];
-        if(!p||deployed&&UNIT_MAP[p.id].legendary)continue;
+        if(!p||deployed&&UNIT_MAP[p.id].legendary||champion&&UNIT_MAP[p.id].hero)continue;
         const {x,z}=position(i,slot,p),u=spawn(p.id,team,x-(reserve?direction(i)*2:0),z);
         if(!u)continue;
         remaining--;l.sent++;
@@ -931,16 +941,16 @@ function wrap(game){
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};
 }
 export function teams({faction='alliance',difficulty='normal',seed=42,allies=[],frontier=false,
-  teamSize=3,humans=[0],opponentFaction,edge=0,rivals=[],heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true}={}){
-  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge,rivals,heroDraft,gates,strongholds,objectives,evolution,battlePlans,laneTraining)}));
+  teamSize=3,humans=[0],opponentFaction,edge=0,rivals=[],heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,oneHero=laneTraining}={}){
+  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge,rivals,heroDraft,gates,strongholds,objectives,evolution,battlePlans,laneTraining,oneHero)}));
 }
 export function resume(json){return wrap(restoreGame(json,rules));}
 
 // Offline tournament runner. Use the same wallets, workers, choices and
 // combat clock as a normal match. No player orders can be injected.
-export function autobattle({faction,opponentFaction,difficulty='normal',seed=42,edge=0,teamSize=1,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true}){
+export function autobattle({faction,opponentFaction,difficulty='normal',seed=42,edge=0,teamSize=1,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,oneHero=laneTraining}){
   return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>{
-    setup(s,[],true,teamSize,[0],opponentFaction,edge,[],true,true,true,objectives,evolution,battlePlans,laneTraining);
+    setup(s,[],true,teamSize,[0],opponentFaction,edge,[],true,true,true,objectives,evolution,battlePlans,laneTraining,oneHero);
     s.muster.humans=[];
   }}));
 }

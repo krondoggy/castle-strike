@@ -95,6 +95,9 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
   // Matching armies keep the lane intact. The break places a playback
   // checkpoint inside the duel while both move orders are pending.
   const b=battle('alliance'),delay=PICK_TICKS-20,bridge=20*WAVE+delay;
+  // Each hero marches once and holds the road. Give both sides troops to
+  // defeat, so the surviving heroes still earn XP.
+  for(const seat of [0,3])for(const slot of [44,45])b.order(seat,{type:'recruit',id:'footman',slot});
   b.advance(draft);b.order(0,pick('aurelia'));
   b.advance(draft+delay);b.order(3,pick('aurelia'));
   b.order(0,{type:'learn',tier:SPELL_TIER,choice:1});
