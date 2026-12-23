@@ -15,7 +15,7 @@
   text-shadow:var(--chisel);color:#f0e7c7;padding:5px 12px 5px 5px
 }
 #menu #commander-button{
-  position:absolute;left:max(21px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));z-index:3;
+  position:absolute;left:max(21px,env(safe-area-inset-left));top:calc(100% + 10px);z-index:3;
   min-height:0;font:650 12px/1.16 Inter,sans-serif
 }
 #menu #commander-button:hover,#result #mastery-award button:hover{border-color:#f7d081;filter:brightness(1.15)}
@@ -96,7 +96,7 @@ body dialog#mastery button:not(.close):disabled{opacity:.83;background:#14151c;b
   #commander-button .m-portrait{width:34px}
 }
 @media(max-width:680px){
-  #menu #commander-button{top:max(9px,env(safe-area-inset-top));left:max(11px,env(safe-area-inset-left));height:36px}
+  #menu #commander-button{left:max(11px,env(safe-area-inset-left));height:36px}
   #commander-button .m-portrait{width:28px}
   #commander-button .m-meter{display:none}
   #menu #commander-button b{font-size:10px}

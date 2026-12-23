@@ -38,6 +38,21 @@
    crest gives up some height to keep both setups above the fold. */
 @media(min-width:851px) and (min-aspect-ratio:1/1){#menu h1{width:min(99%,46vh)}}
 @media(max-width:490px){#menu #opponents button{gap:6px;font-size:13px}#online-count{padding-left:13px;font-size:10px}}
+/* The alpha notice spans the menu. The commander and corner
+   buttons hang below it, however
+   many lines it takes. */
+.menu-top{position:relative;z-index:2;flex:none;width:100%}
+#menu .menu-top .corner{top:calc(100% + 10px)}
+#alpha{
+  margin:0;padding:max(7px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 7px max(16px,env(safe-area-inset-left));
+  font:550 13px/1.45 Inter,sans-serif;color:#f7e9c7;text-align:center;text-wrap:balance;
+  background:#0b1022eb;border-bottom:1px solid #b89756
+}
+#alpha b{margin-right:.5em;font:800 14px var(--serif);letter-spacing:.04em;color:var(--gilt)}
+@media(max-width:490px){
+  #alpha{padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));padding-bottom:5px;font-size:12px}
+  #alpha b{font-size:13px}
+}
 #menu.with-hall #vow{display:none}
 #hall{
   --frame:url(../assets/ui/gate-frame.webp) 110 / var(--frame-width,30px) / 0 stretch;
