@@ -85,7 +85,7 @@ export function paintDuelGround(field,s){
   const m=s.muster;
   if(!m.heroDraft||m.practice||m.interlude||s.status!=='playing'||!isDuelWave(s.wave+1))return;
   const k=field.viewWidth/field.width,r=Math.min(7.5,FIELD.bridgeZ-1.5);
-  if(field.editing||Math.abs(field.center.x)>field.width/2+r)return;
+  if(Math.abs(field.center.x)>field.width/2+r)return;
   const y=field.groundHeight(0,0),p=field.project(0,0,y);
   const rx=Math.abs(field.project(r,0,y).x-p.x),ry=Math.abs(field.project(0,r,y).y-p.y);
   if(p.y+ry<0||p.y-ry>field.viewHeight)return;
