@@ -20,6 +20,7 @@
     "test:kingdoms": "node games/castlestrike/tests/kingdoms-browser.mjs",
     "test:heroes": "npm run build:castle && node games/castlestrike/tests/heroes-browser.mjs",
     "test:bridge": "npm run build:castle && node games/castlestrike/tests/bridge-browser.mjs",
+    "test:views": "npm run build:castle && node games/castlestrike/tests/views-browser.mjs",
     "test:rewards": "npm run build:castle && node games/castlestrike/tests/reward-browser.mjs",
     "test:evolution-balance": "node games/castlestrike/tests/evolution-balance.mjs",
     "test:orders": "npm run build:castle && node games/castlestrike/tests/orders-browser.mjs",

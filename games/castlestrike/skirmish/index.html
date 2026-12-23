@@ -61,8 +61,24 @@
           <button id="redo" aria-label="Redo" data-hint="Redo placement (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 3 7 7-7 7m6-7H10q-7 0-7 10"/></svg></button>
         </div>
       </div>
-      <button id="map-view">Full map</button>
-      <button id="base-view" hidden>My base</button>
+      <nav id="views" aria-label="Move around the battle">
+        <button id="go-town" type="button" aria-label="Town" aria-keyshortcuts="B" aria-pressed="false" data-hint="Town (B) · Mines, houses, Keep and upgrades.">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="nav-gold" x2="0" y2="1"><stop stop-color="#fff0ae"/><stop offset="1" stop-color="#a8651f"/></linearGradient><linearGradient id="nav-steel" x2="0" y2="1"><stop stop-color="#f6fbff"/><stop offset="1" stop-color="#6b7f93"/></linearGradient><linearGradient id="nav-blue" x2="0" y2="1"><stop stop-color="#6db4ff"/><stop offset="1" stop-color="#173c8e"/></linearGradient><linearGradient id="nav-stone" x2="0" y2="1"><stop stop-color="#d9cdb4"/><stop offset="1" stop-color="#6c6253"/></linearGradient><linearGradient id="nav-red" x2="0" y2="1"><stop stop-color="#ff8a5c"/><stop offset="1" stop-color="#8f1f1c"/></linearGradient><linearGradient id="nav-parch" x2="0" y2="1"><stop stop-color="#f8e3ae"/><stop offset="1" stop-color="#b98847"/></linearGradient></defs><g stroke="#160d09" stroke-width="1.6" stroke-linejoin="round"><path fill="url(#nav-stone)" d="M5 43V25h11v18zM32 43V25h11v18z"/><path fill="url(#nav-blue)" d="M3 26l7.5-12L18 26zM30 26l7.5-12L45 26z"/><path fill="url(#nav-stone)" d="M14 43V21h20v22z"/><path fill="url(#nav-blue)" d="M11 22L24 6l13 16z"/><path fill="#ffc45a" d="M19.5 43v-8a4.5 4.5 0 0 1 9 0v8z"/><path fill="url(#nav-gold)" d="M23 7V1h1.5l8 3-7.5 3z"/><path fill="#ffdc80" d="M8.5 31h4v5h-4zM35.5 31h4v5h-4zM22 25h4v5h-4z"/></g></svg>
+          <span>Town</span><kbd aria-hidden="true">B</kbd>
+        </button>
+        <button id="go-formation" type="button" aria-label="Formation" aria-keyshortcuts="F" aria-pressed="false" data-hint="Formation (F) · Recruit and place your army.">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="#160d09" stroke-width="1.6" stroke-linejoin="round"><path fill="url(#nav-gold)" d="M4 5h40v24c0 8-12 13-20 17C16 42 4 37 4 29z"/><path fill="url(#nav-blue)" d="M8 9h32v20c0 5-9 9-16 12.5C17 38 8 34 8 29z"/></g><path stroke="#cfe6ff" stroke-opacity=".35" d="M8 19h32M9 30h30M19 9v30M29 9v30"/><g fill="url(#nav-steel)" stroke="#0b1530" stroke-width="1.4" stroke-linejoin="round"><path d="M24 10l5 4v5l-5 3-5-3v-5z"/><path d="M14 20l5 4v5l-5 3-4-3v-5zM34 20l4 4v5l-4 3-5-3v-5z"/><path d="M24 26l5 4v4l-5 4-5-4v-4z" fill="url(#nav-gold)"/></g></svg>
+          <span>Formation</span><kbd aria-hidden="true">F</kbd>
+        </button>
+        <button id="go-battle" type="button" aria-label="Battlefield" aria-keyshortcuts="V" aria-pressed="false" data-hint="Battlefield (V) · Jump to the fighting and follow your army.">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="url(#nav-red)" opacity=".85" d="M24 2c2 8 11 11 12 21 4-2 4-6 4-9 5 9 6 29-16 31C2 43 3 23 8 14c0 4 1 7 4 9C13 13 22 10 24 2z"/><path fill="#ffce62" opacity=".8" d="M24 16c2 6 9 9 8 18s-15 9-16 0c-1-8 7-11 8-18z"/><g stroke="#160d09" stroke-width="1.6" stroke-linejoin="round"><path fill="url(#nav-steel)" d="M4 3l8 2 23 25-5 5L6 11z"/><path stroke-width="1" fill="none" d="M7 6l24 26"/><path fill="url(#nav-gold)" d="M26 37l11-11 3 3-4.5 4.5L42 40l-3 3-6.5-6.5L29 40z"/><circle fill="url(#nav-red)" cx="42" cy="43" r="3.2"/><g transform="matrix(-1 0 0 1 48 0)"><path fill="url(#nav-steel)" d="M4 3l8 2 23 25-5 5L6 11z"/><path stroke-width="1" fill="none" d="M7 6l24 26"/><path fill="url(#nav-gold)" d="M26 37l11-11 3 3-4.5 4.5L42 40l-3 3-6.5-6.5L29 40z"/><circle fill="url(#nav-red)" cx="42" cy="43" r="3.2"/></g></g></svg>
+          <span>Battlefield</span><kbd aria-hidden="true">V</kbd>
+        </button>
+        <button id="map-view" type="button" aria-label="Full map" aria-keyshortcuts="M" aria-pressed="false" data-hint="Full map (M) · See the whole road, castle to castle.">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="#160d09" stroke-width="1.6" stroke-linejoin="round"><path fill="url(#nav-parch)" d="M4 10l13-5 14 5 13-5v33l-13 5-14-5-13 5z"/><path fill="#7a4d1f" fill-opacity=".28" stroke-opacity=".5" d="M17 5l14 5v33l-14-5z"/></g><path fill="none" stroke="#a32c1c" stroke-width="2.6" stroke-dasharray="4 3" d="M9 32c6-9 11 2 16-6s6-7 10-9"/><path stroke="#a32c1c" stroke-width="3" stroke-linecap="round" d="M34 12l6 6m0-6l-6 6"/><circle cx="9.5" cy="33" r="3.2" fill="url(#nav-blue)" stroke="#160d09"/></svg>
+          <span>Map</span><kbd aria-hidden="true">M</kbd>
+        </button>
+      </nav>
       <button id="follow" hidden aria-pressed="false" data-hint="Keep the camera on the leading army.">Follow</button>
       <div id="map-summary" hidden>
         <div class="army-totals"><b id="west-count"></b><span>On the field</span><b id="east-count"></b></div>
@@ -559,7 +575,8 @@
           <p><b>Defenses.</b> Tap either castle’s health bar to visit it. When a tower or castle lights up, tap that side to jump to the attack.</p>
           <dl>
             <dt>Keep / upgrades</dt><dd>K / G</dd>
-            <dt>Base / formation</dt><dd>B / F</dd>
+            <dt>Town / formation</dt><dd>B / F</dd>
+            <dt>Battlefield / full map</dt><dd>V / M</dd>
             <dt>Recruit</dt><dd>1–9, 0</dd>
             <dt>Repeat</dt><dd>Shift</dd>
             <dt>Nudge troop</dt><dd>Arrow keys</dd>

@@ -475,7 +475,7 @@ try {
   await tap('#codex .close');
   await tap('#new');
   await checkField(phone);
-  await tap('#base-view');
+  await tap('#go-town');
   await phone.waitForFunction(()=>!castleStrike.battlefield.cameraTarget);
   assert.equal(await phone.locator('#sites button:visible').count(),5);
   await tap('[data-work=academy]');
@@ -483,7 +483,7 @@ try {
   assert.ok(await phone.isDisabled('#upgrade-keep'));
   await tap('#keep-panel .close');
   await tap('[data-site="1"]');
-  await tap('#base-view');
+  await tap('#go-formation');
   await checkField(phone);
   await tap('[data-unit=grunt]');
   const mobileYard=await phone.locator('#board').boundingBox();

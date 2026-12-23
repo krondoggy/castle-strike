@@ -421,13 +421,15 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 | Tokens | Switch between models and portrait markers |
 | Arrow keys | Nudge the selected troop. Shift increases the step size. |
 | Ctrl+Z / Ctrl+Y | Undo or redo a formation change |
-| Full map | See both castles and all friendly camps |
+| B or **Town** | Go to your town |
+| F or **Formation** | Go to your formation. Press F again to return to the battle. |
+| V or **Battlefield** | Go to the fighting and follow your army |
+| M or **Map** | See both castles and all friendly camps. Press again to return to the battle. |
 | Your camp banner | Return to your formation |
 | R | Open the Scout report |
 | Shift while placing | Repeat the selected recruit |
 | K | Inspect and upgrade your keep |
 | G | Open upgrades for your current tier |
-| F | Switch between formation and battle |
 | Space | Pause or resume after the first march |
 | Esc, right-click the board or tap Cancel | Clear selection or cancel a drag |
 | Click or tap a fighter in battle | Show live health and attack |
