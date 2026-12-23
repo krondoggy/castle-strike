@@ -188,6 +188,7 @@
             <h3 id="ladder-title">Ranked 1v1 · Random factions</h3>
             <ol id="menu-tiers" class="tier-ladder" aria-label="AI tiers"></ol>
             <p id="ladder-note"></p>
+            <ul id="menu-rivals" class="rivals"></ul>
           </section>
           <div class="commission" id="ai-start">
             <button id="continue" class="gold" hidden>Continue</button>
@@ -312,9 +313,10 @@
           <div id="presence"></div>
         </section>
         <section id="solo" hidden>
-          <p>Fight the AI in a ranked 1v1. Everyone starts at the Squire, and beating a tier unlocks the next. Stronger tiers pay more rating for a win. Both factions are drawn at random. Leaving a battle counts as a loss.</p>
+          <p>Fight the AI in a ranked 1v1. Everyone starts at the Squire, and beating a tier unlocks the next. Each tier has six rivals, and you meet the ones you have not beaten first. Both factions are drawn at random. Leaving a battle counts as a loss.</p>
           <ol id="tiers" class="tier-ladder" aria-label="AI tiers"></ol>
           <p id="tier-note"></p>
+          <ul id="tier-rivals" class="rivals"></ul>
           <button class="gold" id="solo-start">Battle the AI</button>
         </section>
         <section id="ladder" hidden>

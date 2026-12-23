@@ -2,7 +2,8 @@ import { ARMIES, FACTION, TROOPS } from './armies.js';
 import { portrait } from './cards.js';
 import { request, liveMatch } from './online.js';
 import { AI_TIERS } from './ai-tiers.js';
-import { ladderHTML, ladderNote, chosenTier, bindLadder } from './tier-ladder.js';
+import { opponentText } from './campaign.js';
+import { ladderHTML, ladderNote, rivalsHTML, rivalsNote, chosenTier, bindLadder } from './tier-ladder.js';
 
 const $=id=>document.getElementById(id);
 const format=n=>n+'v'+n;
@@ -208,6 +209,9 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
     const chosen=chosenTier(me.ai.top);
     render('tiers',ladderHTML(me.ai.top,chosen));
     $('tier-note').textContent=ladderNote(me.ai.top,chosen);
+    const mask=me.ai.beaten?.[chosen];
+    render('tier-rivals',rivalsHTML(chosen,mask));
+    $('tier-rivals').setAttribute('aria-label',rivalsNote(chosen,mask));
     $('solo-start').textContent='Battle the '+AI_TIERS[chosen].name+' AI';
   }
   bindLadder($('tiers'),()=>{if(commander)showTiers(commander);});
@@ -284,7 +288,7 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
       const {seat,opponent,phase,ready,players}=reply;
       if(phase==='waiting'){
         if(!waiting){
-          briefing({format:reply.teamSize,army:armyAt(reply,seat),opponent,solo:reply.solo,matched:reply.matched,
+          briefing({format:reply.teamSize,army:armyAt(reply,seat),opponent,solo:reply.solo&&AI_TIERS[reply.tier].name+' AI · '+opponentText(reply.tier,reply.opponentFaction),matched:reply.matched,
             begin:()=>choose('ready'),cancel:()=>choose('cancel')});
           waiting=true;
         }
@@ -326,7 +330,7 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
       me.name.replace(/[^a-zA-Z0-9_]/g,'')+'</b></div>'+
       '<div class="ratings">'+ratings+'</div>');
     $('online-note').textContent='Ranked battles draw a random faction for each side. Climb the ladder in 1v1, 2v2 or 3v3.';
-    document.dispatchEvent(new CustomEvent('ai-progress',{detail:{top:me.ai.top??-1,rating:me.ai.rating}}));
+    document.dispatchEvent(new CustomEvent('ai-progress',{detail:{top:me.ai.top??-1,rating:me.ai.rating,beaten:me.ai.beaten}}));
   }
   // pending is a lobby panel, or a function to run once the commander
   // exists (a friend invite, for example).

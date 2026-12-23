@@ -1,4 +1,6 @@
 import { AI_TIERS, unlockedTier } from './ai-tiers.js';
+import { ARMIES, FACTION } from './armies.js';
+import { encounter, rivalBeaten, rivalCount } from './campaign.js';
 
 // The ranked AI ladder, shared by the main menu and the arena lobby. top is
 // the strongest tier the player has beaten (-1 for none). The player picks
@@ -38,6 +40,16 @@ export function ladderNote(top,chosen){
     top>=AI_TIERS.length-1?' You have beaten every tier.':' Only the '+AI_TIERS[reach].name+' remains.';
   return t.name+': '+t.blurb+next;
 }
+
+// The six rivals of a tier. A battle draws one the player has not beaten yet.
+export function rivalsHTML(tier,mask){
+  return FACTION.map(f=>{
+    const foe=encounter(tier,f),beaten=rivalBeaten(mask,f);
+    return '<li data-beaten="'+beaten+'" title="'+foe.name+' · '+ARMIES[f].name+' '+foe.style.name+'"><i class="crest '+f+'" aria-hidden="true"></i>'+
+      '<span>'+foe.name+'</span>'+(beaten?'<b aria-label="Beaten">✓</b>':'')+'</li>';
+  }).join('');
+}
+export const rivalsNote=(tier,mask)=>rivalCount(mask)+' of '+FACTION.length+' '+AI_TIERS[tier].name+' rivals beaten';
 
 // Wires a list of tier buttons. pick runs with the new choice.
 export function bindLadder(list,pick){

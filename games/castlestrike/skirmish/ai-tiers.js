@@ -2,6 +2,8 @@
 // the highest unlocked tier opens the next one. Each tier counts as a rival
 // of its own rating, so a win against a stronger AI is worth more. edge
 // speeds up the AI's decisions and adds income.
+// To add a harder AI, append a tier here, an edge below if it needs one, and
+// its six named rivals in campaign.js. Saved progress stays valid.
 export const AI_TIERS = [
   {name:'Squire',    difficulty:'normal', edge:0, rating:850,  blurb:'Reacts to troops on the field.'},
   {name:'Knight',    difficulty:'hard',   edge:0, rating:1000, blurb:'Studies your last march and recruits counters.'},

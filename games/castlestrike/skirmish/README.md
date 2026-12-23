@@ -4,7 +4,7 @@
 
 ## Starting a match
 
-**VS AI → Local AI ladder** opens The Six Crowns. Each rank offers six named rivals, one from each faction. Beat any one of them to unlock the next rank. Pick a different rival to try another army or replay the same matchup to improve your best time. Earlier crowns retain credit for their original rivals. Local results, streaks and times stay in this browser. The online ranked ladder tracks its own progress and rating.
+**VS AI → Local AI ladder** opens The Six Crowns. Only copies of the site without a ranked arena show it. Everywhere else the ranked ladder below takes its place, with the same rivals. Local crowns keep their levels and honors but don't count toward the ranked ladder. Each rank offers six named rivals, one from each faction. Beat any one of them to unlock the next rank. Pick a different rival to try another army or replay the same matchup to improve your best time. Earlier crowns retain credit for their original rivals. Local results, streaks and times stay in this browser. The online ranked ladder tracks its own progress and rating.
 
 | Crown | Default rival | What changes |
 | --- | --- | --- |
@@ -133,7 +133,7 @@ One human leads each side. The server picks AI allies for larger games. Each cap
 
 Each format starts at 1,000 Elo. Two equally rated players exchange 16 points. Upsets earn more. After a ranked win or loss, the main menu shows the updated leaderboard for that format. The menu shows the top 10 and the lobby shows the top 100. A browser cookie provides access to your commander. Clearing cookies or closing a private browsing session loses access.
 
-The **Ranked AI ladder** has its own rating. Beat the Squire to unlock the Knight, then beat each new opponent to advance. The leaderboard sorts by the strongest AI you have beaten, then by rating. Custom battles and friend invites leave all four ratings unchanged.
+The **Ranked AI ladder** has its own rating. Beat the Squire to unlock the Knight, then beat each new opponent to advance. Each tier has six named rivals, one per faction. The arena draws one you have not beaten yet and keeps the ones you have beaten on your commander. The leaderboard sorts by the strongest AI you have beaten, then by rating. Custom battles and friend invites leave all four ratings unchanged.
 
 ## Your base
 

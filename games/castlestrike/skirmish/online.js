@@ -105,7 +105,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
   const pending=[];
   let running=false,timer,offline=false,leaving=false;
   const match={
-    online:true,friendly:!!initial.friendly,players:initial.players,solo:!!initial.solo,seat,opponent,state:game.state,update(){},
+    online:true,friendly:!!initial.friendly,players:initial.players,solo:!!initial.solo,tier:initial.tier,seat,opponent,state:game.state,update(){},
     drainAudioEvents:game.drainAudioEvents,
     command(cmd){
       if(offline||leaving||match.result||pending.length>=12)return {ok:false,message:'Waiting for the battle to sync.'};

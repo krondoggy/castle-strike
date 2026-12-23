@@ -9,6 +9,7 @@ import { FACTION, teams, matchTick } from '../skirmish/lineup.js';
 import { replica } from '../skirmish/online.js';
 import { writeFileSync } from 'node:fs';
 import { AI_TIERS, unlockedTier } from '../skirmish/ai-tiers.js';
+import { encounter, rivalBeaten, rivalCount, sameDoctrine } from '../skirmish/campaign.js';
 
 // Exercise the actual HTTP and cookie boundary with independent clients and a
 // controllable wall clock. No polling delays or privileged game-state edits.
@@ -303,7 +304,7 @@ test('ranked vs AI runs a server-side battle against the Squire with its own lad
   const {a,b,wait,restart} = await setup(t);
   const {match} = await a('solo',{faction:'alliance'});
   assert.equal(match.solo,true);
-  assert.equal(match.opponent,'Squire_AI');
+  assert.equal(match.opponent,encounter(0,'horde').name);
   await a('challenge',{name:'Bea',teamSize:1,faction:'alliance'},409);
   const waiting = await a('sync',{id:match.id});
   assert.equal(waiting.phase,'waiting');
@@ -329,7 +330,7 @@ test('ranked vs AI runs a server-side battle against the Squire with its own lad
   assert.deepEqual(resigned.hall.battles,{ranked:0,ai:0,friends:0});
   restart();
   const lobby = await a('lobby');
-  assert.deepEqual(lobby.me.ai,{rating:977,wins:0,losses:1,best:null,top:-1});
+  assert.deepEqual(lobby.me.ai,{rating:977,wins:0,losses:1,best:null,top:-1,beaten:[0,0,0,0,0,0]});
   assert.deepEqual(lobby.ai.map(p => [p.name,p.ai.rating]),[['Bea',1000],['Atlas',977]]);
   assert.deepEqual(lobby.boards[1].map(p => p.stats[1].rating),[1000,1000]);
 });
@@ -386,7 +387,7 @@ test('every commander starts at the Squire and unlocks each tier by beating the 
   assert.equal((await a('lobby')).me.ai.top,-1);
   assert.match((await a('solo',{tier:1},403)).error,/Beat the Squire AI first/);
   const first = await a('solo');
-  assert.equal(first.match.opponent,'Squire_AI');
+  assert.equal(first.match.opponent,encounter(0,'horde').name);
   await a('resign',{id:first.match.id});
   // Saved progress: the Knight is beaten, so the Warlord is open.
   const store = JSON.parse(readFileSync(file,'utf8'));
@@ -395,7 +396,7 @@ test('every commander starts at the Squire and unlocks each tier by beating the 
   restart();
   assert.match((await a('solo',{tier:3},403)).error,/Beat the Warlord AI first/);
   const {match:{id,opponent}} = await a('solo',{tier:2});
-  assert.equal(opponent,'Warlord_AI');
+  assert.equal(opponent,encounter(2,'horde').name);
   const ready = await a('ready',{id});
   assert.equal(ready.tier,2);
   assert.equal(ready.edge,AI_TIERS[2].edge);
@@ -759,4 +760,50 @@ test('friends can team up against the AI', async t => {
   await a('ready',{id:match.id});
   const live = await b('ready',{id:match.id});
   assert.deepEqual([live.humans,live.opponent,live.faction,live.allies[0]],[[0,1],'the AI','storm','grove']);
+});
+
+test('each ranked AI battle draws a named rival the commander has not beaten', async t => {
+  for (const [tier] of AI_TIERS.entries()) assert.equal(new Set(FACTION.map(f => encounter(tier,f).name)).size,6);
+  const {a,file,restart} = await setup(t);
+  const start = async beaten => {
+    const store = JSON.parse(readFileSync(file,'utf8'));
+    Object.assign(store.profiles.find(p => p.name === 'Atlas').ai,{top:0,beaten});
+    writeFileSync(file,JSON.stringify(store));
+    restart();
+    const {match} = await a('solo',{tier:0}), battle = await a('sync',{id:match.id});
+    await a('cancel',{id:match.id});
+    assert.equal(match.opponent,encounter(0,battle.opponentFaction).name);
+    assert.ok(sameDoctrine(battle.seed,encounter(0,battle.opponentFaction)));
+    assert.notEqual(battle.faction,battle.opponentFaction);
+    return battle.opponentFaction;
+  };
+  // Only one rival is left, whichever faction that is. Then all six return.
+  for (const [i,last] of FACTION.entries()) assert.equal(await start([63 & ~(1 << i)]),last);
+  assert.ok(FACTION.includes(await start([63])));
+});
+
+test('beating a rival records it, unlocks the next tier and survives a restart', async t => {
+  // Every battle ends in a win after forty seconds.
+  const simulate = options => {
+    const game = teams(options);
+    return {...game, update(seconds) { game.update(seconds); if (game.state.time >= 40) game.state.status = 'victory'; }};
+  };
+  const {a,wait,restart} = await setup(t,{simulate});
+  const beaten = new Set();
+  for (let i = 1; i <= 7; i++) {
+    wait(60000);
+    const {match:{id}} = await a('solo',{tier:0});
+    await a('ready',{id});
+    wait(45000);
+    const won = await a('sync',{id});
+    assert.equal(won.winner,0);
+    assert.deepEqual([won.first,won.sweep,won.unlocked],[i <= 6,i === 6,i === 1 ? 'Knight' : null]);
+    beaten.add(won.opponentFaction);
+    assert.ok(rivalBeaten(won.me.ai.beaten[0],won.opponentFaction));
+    assert.equal(rivalCount(won.me.ai.beaten[0]),Math.min(i,6));
+  }
+  assert.equal(beaten.size,6);
+  restart();
+  const {ai} = (await a('lobby')).me;
+  assert.deepEqual([ai.top,ai.beaten],[0,[63,0,0,0,0,0]]);
 });
