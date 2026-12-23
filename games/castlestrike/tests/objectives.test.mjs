@@ -23,7 +23,7 @@ function horn(g,wave){
 test('At least a rotation of warning in every format. Objectives alternate banks and skip duel waves',()=>{
   for(const size of [1,2,3]){
     const g=game(size),s=g.state,m=s.muster;
-    for(const [wave,kind,side] of [[10,'shrine','north'],[15,'camp','south'],[25,'outpost','north'],[35,'titan','south'],[45,'mine','north'],[55,'shrine','south']]){
+    for(const [wave,kind,side] of [[10,'shrine','north'],[15,'mine','south'],[25,'outpost','north'],[35,'titan','south'],[45,'shrine','north'],[55,'mine','south']]){
       const lead=Math.max(2,size);
       horn(g,wave-lead);
       const o=m.objective;
@@ -95,7 +95,8 @@ test('Opposing bodies freeze the meter, it reverses when cleared, and temporary 
 
 test('Neutral claims use total damage, resolve simultaneous blows together, and grant no prize on a tie',()=>{
   for(const [west,east,winner] of [[290,210,'player'],[250,250,'draw']]){
-    const g=game(),s=g.state,m=s.muster;
+    // Only older battles still meet the camp.
+    const g=game(1,{noCamps:false}),s=g.state,m=s.muster;
     horn(g,13);place(g,[98]);place(g,[98],3);g.update(35);g.update(35);
     const o=m.objective;
     for(const u of s.units){u.x=25;u.z=0;}
@@ -110,7 +111,7 @@ test('Neutral claims use total damage, resolve simultaneous blows together, and 
 });
 
 test('Mirrored unopposed armies get identical completion times and each reward once',()=>{
-  for(const [wave,prize,count] of [[10,null,0],[15,'camp',2],[25,'outpost',1],[35,'titan',1],[45,null,0]]){
+  for(const [wave,prize,count] of [[10,null,0],[15,null,0],[25,'outpost',1],[35,'titan',1]]){
     const times=[];
     for(const side of [0,3]){
       const g=game(),s=g.state,m=s.muster,team=side===0?'player':'enemy';
@@ -134,7 +135,7 @@ test('Mirrored unopposed armies get identical completion times and each reward o
         fake.units.find(u=>u.prize).maxHp++;
         assert.throws(()=>resume(JSON.stringify(fake)));
       }
-      if(wave===45){
+      if(wave===15){
         assert.equal(mineIncome(m,team),6);
         assert.equal(mineIncome(m,team==='player'?'enemy':'player'),0);
         g.update(45);
@@ -147,8 +148,8 @@ test('Mirrored unopposed armies get identical completion times and each reward o
 
 test('The mine pays each winning commander exactly six times despite a save, with no bonus for the other team',()=>{
   const g=game(3,{allies:['alliance']}),s=g.state,m=s.muster;
-  horn(g,42);
-  place(g,[9,18,28],1);
+  horn(g,12);
+  place(g,[79,88,98],1);
   g.update(35);g.update(35);g.update(35);
   for(let n=0;n<100&&!m.objectiveHistory?.length;n++)g.update(.1);
   assert.equal(m.objectiveHistory[0].winner,'player');
@@ -170,4 +171,23 @@ test('Malformed locations, progress, phases and unearned rewards cannot be resto
     Object.assign(copy.muster.objective,patch);
     assert.throws(()=>resume(JSON.stringify(copy)));
   }
+});
+
+test('New battles never open a mercenary camp, while an older battle keeps its original cycle',()=>{
+  const cycle=opts=>{
+    const g=game(1,opts),kinds=[];
+    for(const wave of [10,15,25,35,45,55,65]){horn(g,wave-2);kinds.push(g.state.muster.objective.kind);}
+    return {g,kinds};
+  };
+  assert.deepEqual(cycle().kinds,['shrine','mine','outpost','titan','shrine','mine','outpost']);
+  const old=cycle({noCamps:false});
+  assert.deepEqual(old.kinds,['shrine','camp','outpost','titan','mine','shrine','camp']);
+  // An older save has no flag. It resumes and keeps the announced site.
+  assert.equal(old.g.state.muster.noCamps,undefined);
+  const copy=resume(old.g.serialize());
+  assert.equal(copy.state.muster.objective.kind,'camp');
+  // A camp cannot be written into a new battle.
+  const forged=JSON.parse(old.g.serialize());
+  forged.muster.noCamps=true;
+  assert.throws(()=>resume(JSON.stringify(forged)));
 });

@@ -73,7 +73,7 @@ for(const [width,height,gl] of [[1366,800,true],[390,844,false]]){
     await page.waitForSelector('#objective-banner[data-phase=won]');
     await shot('win');
     assert.equal(await page.getAttribute('#board','data-flank'),null);
-    for(const [wave,kind] of [[15,'camp'],[25,'outpost'],[35,'titan'],[45,'mine']]){
+    for(const [wave,kind] of [[15,'mine'],[25,'outpost'],[35,'titan']]){
       await page.evaluate(w=>window.horn(w,36),wave);
       await page.waitForFunction(k=>castleStrike.battlefield.renderedState?.muster?.objective?.kind===k,kind);
       await shot(kind);
@@ -81,6 +81,6 @@ for(const [width,height,gl] of [[1366,800,true],[390,844,false]]){
       assert.ok(await banner.evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1));
     }
     assert.deepEqual(errors,[]);
-    console.log(width+'px '+(gl?'WebGL':'Canvas')+' objective preview, placement, actual shrine capture, rewards and five landmarks passed');
+    console.log(width+'px '+(gl?'WebGL':'Canvas')+' objective preview, placement, actual shrine capture, rewards and four landmarks passed');
   }finally{await browser.close();}
 }

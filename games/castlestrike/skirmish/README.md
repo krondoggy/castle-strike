@@ -59,14 +59,13 @@ Look for the first warning at wave 8 in 1v1 and 2v2, or wave 7 in 3v3. Tap or ho
 | Wave | Flank | Objective | Reward |
 | ---: | --- | --- | --- |
 | 10 | North | Ancient Shrine | 10% more attack damage for troops deployed over the next three waves |
-| 15 | South | Mercenary Camp | Two mercenaries join the attack for up to 55 seconds |
+| 15 | South | Abandoned Mine | Each allied commander gets 6 gold every 10 seconds for a minute |
 | 25 | North | Siege Outpost | One free faction siege engine for up to 60 seconds |
 | 35 | South | Ancient Titan | A Titan fights for your team for up to 65 seconds |
-| 45 | North | Abandoned Mine | Each allied commander gets 6 gold every 10 seconds for a minute |
 
-The cycle repeats from wave 55, alternating sides and leaving duel waves clear. For the shrine, outpost and mine, hold the ring uncontested. One troop needs eight seconds to claim a fresh site. Up to four speed the capture. Both sides in the ring freeze progress. Summons can contest but cannot claim a site.
+The cycle repeats from wave 45, alternating sides and leaving duel waves clear. For the shrine, outpost and mine, hold the ring uncontested. One troop needs eight seconds to claim a fresh site. Up to four speed the capture. Both sides in the ring freeze progress. Summons can contest but cannot claim a site.
 
-At the camp and Titan, troops automatically fight the neutral defenders, who strike back. Whichever team deals more damage when they fall wins the reward. A tie or timeout awards nothing. Check the battle report for each result. Practice and older saves keep their original rules.
+At the Titan, troops automatically fight the neutral defenders, who strike back. Whichever team deals more damage when they fall wins the reward. A tie or timeout awards nothing. Check the battle report for each result. Practice and older saves keep their original rules.
 
 ### Castle defenses
 
