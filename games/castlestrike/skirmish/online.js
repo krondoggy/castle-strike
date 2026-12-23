@@ -1,4 +1,4 @@
-import { teams, matchTick } from './lineup.js';
+import { teams, resume, matchTick } from './lineup.js';
 import { duelOrder } from './duel-combat.js';
 import { perspective, perspectiveAudio } from './perspective.js';
 
@@ -34,11 +34,12 @@ export async function request(action, payload={}, keepalive=false) {
 // orders. Replaying inputs keeps traffic independent of the unit count.
 export function replica(initial){
   // Ranked vs AI reports one human seat and the AI tier's difficulty and edge.
-  const {teamSize,faction,opponentFaction,allies,rivals,seed,seat,humans=[0,3],difficulty,edge=0}=initial;
-  const simulation=teams({frontier:true,teamSize,faction,opponentFaction,allies,rivals,seed,humans,difficulty,edge});
+  // After a server restart the battle starts from its saved state instead.
+  const {teamSize,faction,opponentFaction,allies,rivals,seed,seat,humans=[0,3],difficulty,edge=0,base}=initial;
+  const simulation=base?resume(base):teams({frontier:true,teamSize,faction,opponentFaction,allies,rivals,seed,humans,difficulty,edge});
   const source=simulation.state;
   const state=perspective(source,seat,true);
-  let offset=0;
+  let offset=base?initial.after:0;
   function advance(tick){
     while(matchTick(source.muster)<tick&&source.status==='playing'){
       simulation.update((tick-matchTick(source.muster))/10);
@@ -95,7 +96,9 @@ export function replica(initial){
     drainAudioEvents:()=>perspectiveAudio(simulation.drainAudioEvents(),seat)};
 }
 
-export function liveMatch(initial,{fault,connection,done,send=request}){
+// outdated(data) reports whether the server moved to other game code. It then
+// reloads the page, and the battle continues in the new version.
+export function liveMatch(initial,{fault,connection,done,send=request,outdated=()=>false}){
   const {seat,id,opponent}=initial;
   const game=replica(initial);
   // Only the detached view needs the poll cadence for interpolation.
@@ -146,7 +149,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
       data=await send(action,{id,after:game.offset,cmd:mirrored?{...cmd,x:-cmd.x}:cmd});
     }catch(error){
       if(error.status===401||error.status===404){
-        finish({winner:null,reason:match.friendly?'Friend disconnected.':'Battle unavailable. Check the leaderboard for your result.'});
+        finish({winner:null,reason:match.friendly?'Friend disconnected.':'The arena no longer has this battle. If it already ended, your result is on the leaderboard.'});
         return;
       }
       offline=!error.status||error.status>=500;
@@ -162,6 +165,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
     }finally{
       running=false;
     }
+    if(data&&outdated(data))return;
     if(data){
       if(offline){offline=false;connection(false);}
       if(action==='order')pending.shift();

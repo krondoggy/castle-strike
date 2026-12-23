@@ -1,7 +1,7 @@
 # Deploy the ranked arena (scripts/serve.mjs --site) to Fly.io.
 # Needs the repository secret FLY_API_TOKEN. Until it exists, this job skips.
-# Each deploy restarts the server, which ends battles in progress. Profiles
-# and ratings stay on the arena_data volume.
+# Each deploy restarts the server. Battles in progress are saved to the
+# arena_data volume with the profiles and ratings, and continue afterwards.
 name: Deploy arena to Fly.io
 
 on:
