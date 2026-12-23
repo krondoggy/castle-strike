@@ -30,6 +30,7 @@ for(const gpu of ['webgl','canvas']){
       const closed=new Promise(resolve=>document.getElementById('briefing').addEventListener('close',resolve,{once:true}));
       document.getElementById('begin').click();
       await closed;
+      document.getElementById('pregame-start').click();
       const {game:g,state:s,battlefield:b}=castleStrike;
       const l=s.muster.leaders[0];
       l.gold=s.gold=4000;l.lumber=2000;

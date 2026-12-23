@@ -33,7 +33,7 @@ try{
     if(await page.isHidden('#new'))await page.click('#custom summary');
     await page.click('#menu [data-size="1"]');
     await page.selectOption('#foe1','horde');
-    await page.click('#new');await page.click('#begin');
+    await page.click('#new');await page.click('#begin');await page.click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
     await page.evaluate(wave=>{
       const {game:g,state:s}=castleStrike;

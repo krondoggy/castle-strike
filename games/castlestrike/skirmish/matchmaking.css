@@ -125,30 +125,30 @@
   #menu #tip .starting-facts{font-size:10px;gap:6px}
 }
 
-#briefing,#lobby,#friendly,#party{width:min(95vw,500px);padding:22px 26px 26px;overscroll-behavior:contain}
-:is(#briefing,#lobby,#friendly,#party) header{
+#briefing,#pregame,#lobby,#friendly,#party{width:min(95vw,500px);padding:22px 26px 26px;overscroll-behavior:contain}
+:is(#briefing,#pregame,#lobby,#friendly,#party) header{
   padding:17px;box-shadow:inset 0 -1px #cca05b9c,inset 0 0 10px #070711;
   background:linear-gradient(95deg,#090712ed 0%,#08080ed6 35%,#0a08100a),var(--realms)
 }
-#briefing header{display:flex;align-items:center;gap:15px}
+:is(#briefing,#pregame) header{display:flex;align-items:center;gap:15px}
 #briefing .eyebrow{overflow-wrap:anywhere;color:#ffe7b3;line-height:1.45;text-shadow:var(--chisel)}
 #brief-format .art{display:inline-block;width:26px;aspect-ratio:1;margin-left:6px;vertical-align:middle;border:1px solid #c8954e}
-#briefing header .crest,#brief-unit .art,#lobby .art{
+#briefing header .crest,:is(#brief-unit,#pregame-unit) .art,#lobby .art{
   border:2px ridge #c8954e;box-shadow:0 0 0 1px #060606,0 2px 6px #02010a80
 }
-:is(#briefing,#lobby,#friendly,#party) h2{margin:3px 0 0;line-height:1.1}
-#briefing ol{padding:0;margin:10px 0;list-style:none}
-#briefing li{display:flex;align-items:center;gap:14px;padding:10px 6px;font-size:14px;line-height:1.48}
-#briefing li b{display:block;font:800 16px/1.4 var(--serif);color:var(--gilt);margin-bottom:1px}
-#briefing li+li{border-top:1px solid #af8c4e4f}
-#briefing li>i,#brief-unit{
+:is(#briefing,#pregame,#lobby,#friendly,#party) h2{margin:3px 0 0;line-height:1.1}
+:is(#briefing,#pregame) ol{padding:0;margin:10px 0;list-style:none}
+:is(#briefing,#pregame) li{display:flex;align-items:center;gap:14px;padding:10px 6px;font-size:14px;line-height:1.48}
+:is(#briefing,#pregame) li b{display:block;font:800 16px/1.4 var(--serif);color:var(--gilt);margin-bottom:1px}
+:is(#briefing,#pregame) li+li{border-top:1px solid #af8c4e4f}
+:is(#briefing,#pregame) li>i,#brief-unit,#pregame-unit{
   display:grid;place-items:center;width:54px;height:54px;flex:none;
 }
-#briefing li>i{
+:is(#briefing,#pregame) li>i{
   background:var(--seals) 50% 100% / 300% 300%;mask-image:radial-gradient(ellipse,black 55%,transparent 75%)
 }
-#briefing li .brief-keep{background-position:100% 100%}
-#brief-unit .art{width:44px;aspect-ratio:1}
+#pregame li .brief-keep{background-position:100% 100%}
+:is(#brief-unit,#pregame-unit) .art{width:44px;aspect-ratio:1}
 #brief-timing{
   padding:10px 3px;border-block:1px solid #976e3d88;text-align:center;line-height:1.4;
   background:#0b090e99;color:#ffe0a4;font-size:13px;font-weight:650;text-wrap:balance
@@ -216,14 +216,14 @@
   color:#ffda87;background:#120d0cee;border:1px solid #b69553;pointer-events:none
 }
 @media(max-width:490px){
-  #briefing,#lobby,#friendly,#party{padding:15px 17px 20px}
-  :is(#briefing,#lobby,#friendly,#party) header{padding:14px 10px}
-  :is(#briefing,#lobby,#friendly,#party) h2{font-size:23px}
+  #briefing,#pregame,#lobby,#friendly,#party{padding:15px 17px 20px}
+  :is(#briefing,#pregame,#lobby,#friendly,#party) header{padding:14px 10px}
+  :is(#briefing,#pregame,#lobby,#friendly,#party) h2{font-size:23px}
   #briefing .eyebrow{font-size:11px}
-  #briefing li{font-size:13px;padding:9px 0;gap:8px}
-  #briefing li b{font-size:14px}
-  #briefing li>i,#brief-unit{width:44px;height:44px}
-  #brief-unit .art{width:37px}
+  :is(#briefing,#pregame) li{font-size:13px;padding:9px 0;gap:8px}
+  :is(#briefing,#pregame) li b{font-size:14px}
+  :is(#briefing,#pregame) li>i,#brief-unit,#pregame-unit{width:44px;height:44px}
+  :is(#brief-unit,#pregame-unit) .art{width:37px}
   #brief-timing{font-size:12px}
   #briefing .brief-actions .gold{font-size:14px}
   #lobby nav{gap:4px}

@@ -78,7 +78,7 @@ try{
     assert.ok(await page.locator('#codex').evaluate(el=>el.scrollWidth<=el.clientWidth));
     await click('#codex .close');
     if(await page.isHidden('#new'))await click('#custom summary');
-    await click('#new');await click('[data-plan=strike]');await click('#begin');
+    await click('#new');await click('[data-plan=strike]');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.battlefield?.renderedState&&!castleStrike.battlefield.cameraTarget);
     if(!touch){
       await page.hover('[data-unit=footman]');

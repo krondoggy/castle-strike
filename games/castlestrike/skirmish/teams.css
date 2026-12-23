@@ -34,6 +34,7 @@
 @import './academy-icons.css';
 @import './rank-ui.css';
 @import './views.css';
+@import './pregame.css';
 :root{--line:#ad9057;--dim:#c9c6b7;--banner:#51b9ff}
 .side small span,.camp{color:#d8d8d2;font-weight:600;white-space:nowrap}
 .side small span{margin-left:7px}

@@ -97,6 +97,16 @@ try{
   await Promise.all([a,b].map(p=>p.waitForSelector('#briefing[open]')));
   await a.click('#begin');
   await b.click('#begin');
+  // The clock waits until both friends close the instructions.
+  await Promise.all([a,b].map(p=>p.waitForSelector('#pregame[open]')));
+  await a.click('#pregame-start');
+  await a.waitForFunction(()=>/Waiting for Briar/.test(document.querySelector('#pregame-names').textContent));
+  if(process.env.SHOTS)await a.screenshot({path:process.env.SHOTS+'/pregame-waiting.png'});
+  await a.click('#keep');
+  await a.click('[data-hire="gold"]');
+  assert.deepEqual(await a.evaluate(()=>[castleStrike.state.muster.tick,castleStrike.state.muster.leaders[0].peasants.length]),[0,0]);
+  await a.click('#keep-panel .close');
+  await b.click('#pregame-start');
   await Promise.all([a,b].map(p=>p.waitForFunction(()=>window.castleStrike?.game?.friendly&&castleStrike.state.muster.tick>0)));
   assert.equal(await b.evaluate(()=>castleStrike.state.faction),'undead');
   await b.reload();
@@ -126,6 +136,7 @@ try{
   await a.click('#party-start');
   for(const p of [a,b,c])await p.waitForSelector('#briefing[open]');
   for(const p of [a,b,c])await p.click('#begin');
+  for(const p of [a,b,c])await p.click('#pregame-start');
   await Promise.all([a,b,c].map(p=>p.waitForFunction(()=>window.castleStrike?.game?.friendly&&castleStrike.state.muster.tick>0)));
   assert.equal(await c.evaluate(()=>castleStrike.state.faction),'oath');
   assert.match(await c.textContent('#camps'),/Coral.*Briar/s);
@@ -171,6 +182,7 @@ try{
   await a.waitForFunction(()=>document.querySelector('#brief-status').textContent.includes('Waiting'));
   assert.equal(await a.evaluate(()=>!!castleStrike.state),false);
   await b.click('#briefing #begin');
+  for(const p of [a,b])await p.click('#pregame-start');
   const playing=p=>p.waitForFunction(()=>window.castleStrike?.game?.online&&castleStrike.state.muster.tick>0);
   await Promise.all([playing(a),playing(b)]);
   console.log('Both commanders joined the same ranked battle.');
@@ -238,6 +250,7 @@ try{
   await a.click('#ranked-ai');
   await a.click('#solo-start');
   await a.click('#briefing #begin');
+  await a.click('#pregame-start');
   await playing(a);
   await a.click('#home');
   await a.click('#accept');

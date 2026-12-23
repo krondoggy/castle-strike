@@ -4,6 +4,7 @@ import { initOnline } from './lobby.js';
 import { initFriends } from './friend-lobby.js';
 import { initParty } from './party.js';
 import { initHall, initModes, describeOnline, initLadder } from './hall.js';
+import { initPregame } from './pregame.js';
 import { initHints } from './hints.js';
 import { bindPlacement, bindRecruitDrag, formationHistory, locateMarker } from './placement.js';
 import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
@@ -231,7 +232,9 @@ function show(dialog) {
 }
 document.addEventListener('close',e=>{
   if(!activeDialog||e.target.tagName!=='DIALOG')return;
-  activeDialog = !!document.querySelector('dialog[open]'); previous = performance.now();
+  // The briefing closes as a battle opens its instructions. Like any dialog
+  // over a live battle, those keep it drawing.
+  activeDialog = (!frontier||menuOpen()||finished)&&!!document.querySelector('dialog[open]'); previous = performance.now();
 },true);
 function confirmAction(title, detail, label, callback) {
   const d = $('confirm');
@@ -294,6 +297,11 @@ const draft=frontier?initHeroChoice({show,
     return sworn;
   },
 }):null;
+const pregame=frontier?initPregame({show,portrait,onStart(){
+  // The first frame of the battle starts its clock at zero.
+  previous=performance.now();lastHud=0;
+  audio.play('wave');notify('The battle has begun · First wave in '+WAVE/10+'s');
+}}):null;
 const base=initBase({show,order,match:()=>game.state,openForge,workforce});
 $('refit-engine').onclick=()=>{const slot=selected;base.openKeep();workforce.refit(slot);};
 $('menu').querySelector('.standards').innerHTML=FACTION.map(factionButton).join('');
@@ -344,6 +352,7 @@ all('[data-faction]').forEach(b=>b.onclick=()=>{faction=b.dataset.faction; prefe
 all('[data-level]').forEach(b=>b.onclick=()=>{difficulty=b.dataset.level; preferences(); audio.play('select');});
 function menu() {
   draft?.reset();
+  pregame?.reset();
   clearHints();
   const ranked=game?.online&&!game.friendly&&game.result?.phase==='finished'?game.result:null;
   if(game?.online || (game?.state.muster.practice && soloSave)){
@@ -469,6 +478,8 @@ function enter(match){
   audio.warmSignatures(s.units);
   // Give the player the full countdown even on a cold WebGL start.
   previous=nextFrame=0;lastSave=performance.now();
+  pregame?.begin(game);
+  if(pregame?.active)updateHud();
 }
 function prepareField(s){
   if(!field){
@@ -521,6 +532,8 @@ function prepareField(s){
 function previewOrders(army,choice){
   const plan=openingPlan(army,choice);
   const {guard,ranged}=plan;
+  // Without an opening there is nothing to preview. The instructions come later.
+  $('opening-preview').hidden=!guard;
   for(const b of all('#opening-orders button'))b.setAttribute('aria-pressed',String(b.dataset.plan===choice));
   $('plan-cost').textContent=guard?'Spend '+plan.gold+' gold at the start.':
     'Start with your full treasury and give every order yourself.';
@@ -748,7 +761,7 @@ function order(type,params={},reversing=false){
   const cmd={type,...params},slots=me();
   const old=type==='move'&&pointOf(cmd.slot,slots[cmd.slot]);
   const swapped=type==='move'&&cmd.slot!==cmd.to&&!!slots[cmd.to];
-  const res=game.command(cmd);
+  const res=pregame?.active?{ok:false,message:'The battle starts in '+pregame.seconds+'s.'}:game.command(cmd);
   if(!res.ok){audio.play('deny');notify(res.message);return false;}
   if(!reversing)edits.record(cmd,old,swapped,beforeMarch(game.state));
   if(type==='start')watch();
@@ -1381,9 +1394,9 @@ function updateHud(){
   duel?.warn(m.heroDraft&&!m.practice&&!finished&&!m.interlude&&s.status==='playing'?s:null,eta);
   // The seal counts launched waves. While preparing, it previews wave one.
   changeText('wave-number',s.wave||1);
-  changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':first?'Starts in':
+  changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':pregame?.active?'Battle in':first?'Starts in':
     m.heroDraft&&!m.practice&&isDuelWave(s.wave+1)?'Duel in':'Next in');
-  changeText('clock',prep?'Ready':finished?clock(s.time):clock(eta));
+  changeText('clock',prep?'Ready':finished?clock(s.time):clock(pregame?.active?pregame.seconds:eta));
   changeText('elapsed',clock(s.time));
   dayClock?.(s.time);
   changeText('speed',s.speed+'×');
@@ -1509,6 +1522,7 @@ function updateHud(){
 let collapseUntil=0;
 function conclude() {
   draft?.reset();
+  pregame?.reset();
   duel?.close();
   finished=true;save();
   const s=game.state, victory=s.status==='victory';
@@ -1617,7 +1631,7 @@ function frame(now) {
   const phase=s.muster.interlude;
   audio.setActivity({paused:s.paused||!!phase,hidden:false,ended:false});
   audio.weather(s.time,s.paused||!!phase);
-  game.update(phase?elapsed:(opening(s)?elapsed:dt)*s.speed);
+  if(!pregame?.update(elapsed*1000))game.update(phase?elapsed:(opening(s)?elapsed:dt)*s.speed);
   if(duel&&s.muster.interlude?.kind==='duel'&&s.status==='playing'&&!game.result){
     if(!duel.active){
       clearDrag();clearHints();draft.reset();trainer.close();audio.setActivity({paused:true});
@@ -1654,7 +1668,7 @@ document.addEventListener('visibilitychange',()=>{
   if (document.hidden && game && !game.online && !menuOpen()) {
     if (game.state.status==='playing'&&!opening(game.state)&&!game.state.muster.interlude&&!game.state.paused) game.togglePause();
     save();updateHud();
-  }else if(!document.hidden&&game&&!game.online&&!menuOpen()&&opening(game.state)){
+  }else if(!document.hidden&&game&&!game.online&&!menuOpen()&&!pregame?.active&&opening(game.state)){
     // A hidden tab cannot postpone the opening. Catch up through the first
     // deployment only, keeping the usual background protection for combat.
     const s=game.state;

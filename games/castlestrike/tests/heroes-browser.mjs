@@ -85,7 +85,7 @@ try{
     await click('#hero-panel .close');
     if(await page.isHidden('#new'))await click('#custom summary');
     await click('#menu [data-size="1"]');
-    await click('#new');await click('#briefing [data-plan="strike"]');await click('#begin');
+    await click('#new');await click('#briefing [data-plan="strike"]');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
     await click('#roster [data-unit="tor"]');
     assert.ok(await page.isHidden('#hero-choice'));
@@ -188,7 +188,7 @@ try{
     // a different hero without confirming must still give the default.
     await click('#home');
     if(await page.isHidden('#new'))await click('#custom summary');
-    await click('#new');await click('#accept');await click('#begin');
+    await click('#new');await click('#accept');await click('#begin');await click('#pregame-start');
     await click('#score-toggle');
     await page.waitForSelector('#scores[open]');
     await reachDraft();

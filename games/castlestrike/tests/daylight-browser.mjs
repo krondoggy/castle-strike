@@ -23,6 +23,7 @@ for(const fallback of [false,true]){
       const opened=new Promise(ok=>document.getElementById('briefing').addEventListener('close',ok,{once:true}));
       document.getElementById('begin').click();
       await opened;
+      document.getElementById('pregame-start').click();
       const {game,battlefield:f,state:s}=castleStrike;
       if(!game.command({type:'recruit',id:'footman',slot:0}).ok)throw Error('Recruit');
       game.update(35.2);

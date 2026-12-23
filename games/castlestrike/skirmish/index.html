@@ -101,6 +101,7 @@
         <button data-nav="east" title="East castle" aria-label="East castle" data-icon="castle"></button>
       </div>
         <div id="wave-flash" role="status" hidden></div>
+      <div id="pregame-wait" hidden><small>Battle starts in</small><strong id="pregame-count" role="timer"></strong><span id="pregame-names" role="status"></span></div>
       <div id="message" role="status" hidden></div>
       <div id="connection" role="status" hidden>Reconnecting… The battle is still running.</div>
       <div class="tools">
@@ -265,7 +266,7 @@
   <dialog id="briefing" aria-labelledby="brief-title">
     <header>
       <i class="crest" aria-hidden="true"></i>
-      <div><div class="eyebrow" id="brief-format"></div><h2 id="brief-title">How to play</h2></div>
+      <div><div class="eyebrow" id="brief-format"></div><h2 id="brief-title">Prepare for battle</h2></div>
     </header>
     <section id="opening-orders" hidden>
       <h3>Opening orders</h3>
@@ -276,14 +277,27 @@
       </div>
       <p id="plan-cost" aria-live="polite"></p>
     </section>
-    <ol>
+    <ol id="opening-preview" hidden>
       <li><i class="brief-mine" aria-hidden="true"></i><div><b id="brief-crew"></b><span id="crew-orders"></span></div></li>
       <li><span id="brief-unit"></span><div><b id="brief-line"></b><span id="troop-orders"></span></div></li>
-          <li><i class="brief-keep" aria-hidden="true"></i><div><b>Destroy their castle</b>Troops march through allied gates. Hold the bridge for gold and bring siege to break enemy gates.</div></li>
     </ol>
     <p id="brief-timing"></p>
     <p id="brief-status" role="status"></p>
     <div class="brief-actions"><button id="brief-back">Back</button><button id="begin" class="gold" autofocus>Begin battle</button></div>
+  </dialog>
+  <dialog id="pregame" aria-labelledby="pregame-title">
+    <header>
+      <h2 id="pregame-title">How to play</h2>
+      <div class="pregame-timer"><small>Battle starts in</small><strong id="pregame-clock" role="timer">20</strong></div>
+    </header>
+    <ol>
+      <li><i class="brief-mine" aria-hidden="true"></i><div><b id="pregame-crew"></b><span id="pregame-crew-note"></span></div></li>
+      <li><span id="pregame-unit" aria-hidden="true"></span><div><b id="pregame-line"></b>Pick a troop card and place it. Put guards in front and ranged troops behind them.</div></li>
+      <li><i class="pregame-flag" aria-hidden="true" data-icon="march"></i><div><b>Your army marches on its own</b><span id="pregame-march-note"></span></div></li>
+      <li><i class="brief-keep" aria-hidden="true"></i><div><b>Destroy their castle</b>Hold the bridge for extra gold and bring siege to break enemy gates.</div></li>
+    </ol>
+    <p id="pregame-status"></p>
+    <button id="pregame-start" class="gold" autofocus>Start now</button>
   </dialog>
   <dialog id="lobby" aria-labelledby="lobby-title">
     <header>

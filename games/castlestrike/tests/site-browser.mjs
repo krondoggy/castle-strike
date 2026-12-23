@@ -74,7 +74,7 @@ try{
   // legitimately load a new Keep and two building sites into the shadow map.
   await page.selectOption('#foe1','horde');
   await page.click('#new');
-  await page.click('#briefing[open] #begin');
+  await page.click('#briefing[open] #begin');await page.click('#pregame-start');
   await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.teamSize),2);
   assert.equal(await page.evaluate(()=>castleStrike.battlefield.camps.filter(c=>c.visible).length),4);
@@ -119,7 +119,7 @@ try{
       document.querySelector('#menu [data-size="1"]').click();
       for(const id of ['new','accept'])document.getElementById(id).click();
     });
-    await page.click('#briefing[open] #begin');
+    await page.click('#briefing[open] #begin');await page.click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.state!==oldMatches.at(-1).deref()&&
       castleStrike.battlefield.lastState===castleStrike.state);
     assert.equal(await page.evaluate(()=>castleStrike.state.muster.teamSize),1);

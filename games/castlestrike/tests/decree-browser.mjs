@@ -34,7 +34,7 @@ async function run([width,height,size,battle,faction,pick]){
   await click('#menu [data-faction='+faction+']');
   if(await page.isHidden('#new'))await click('#custom summary');
   await click('#menu [data-size="'+size+'"]');
-  await click('#new');await click('[data-plan=strike]');await click('#begin');
+  await click('#new');await click('[data-plan=strike]');await click('#begin');await click('#pregame-start');
   await page.waitForFunction(()=>castleStrike.state?.muster);
   const until=tick=>page.evaluate(to=>{
     const {state:s,game:g}=castleStrike;

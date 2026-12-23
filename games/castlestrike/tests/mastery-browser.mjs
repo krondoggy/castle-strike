@@ -68,7 +68,7 @@ try{
     await tab('colors');
     assert.equal(await page.getAttribute(choice('castle','iris'),'aria-pressed'),'true');
     await click('#mastery .close');
-    await click('#local-ladder');await click('#climb-play');await click('#begin');
+    await click('#local-ladder');await click('#climb-play');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.state?.muster.campaign===0);
     await page.evaluate(()=>{castleStrike.state.structures.find(t=>t.kind==='castle'&&t.team==='enemy').hp=0;});
     await page.waitForSelector('#result[open] #mastery-award button');

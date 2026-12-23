@@ -58,7 +58,6 @@ async function check(width,height,touch){
   }),[true,false,false]);
   await click('#new');
   assert.ok(await page.isVisible('#briefing[open]'));
-  assert.match(await page.innerText('#briefing'),/miner[\s\S]*formation[\s\S]*castle/i);
   assert.match(await page.innerText('#brief-timing'),/35/);
   assert.ok(await page.locator('#briefing').evaluate(el=>el.scrollWidth<=el.clientWidth));
   await shot('briefing');
@@ -73,6 +72,8 @@ async function check(width,height,touch){
   assert.ok(await page.isHidden('#continue'));
   await click('#new');
   await click('#begin');
+  assert.match(await page.innerText('#pregame'),/miner[\s\S]*formation[\s\S]*castle/i);
+  await click('#pregame-start');
   await ready();
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.teamSize),3);
   assert.equal(await page.textContent('#clock-label'),'Starts in');
@@ -210,7 +211,7 @@ async function check(width,height,touch){
   // The keep stays open when a player skips the entire first formation.
   await click('#new');
   await click('#accept');
-  await click('#begin');
+  await click('#begin');await click('#pregame-start');
   await ready();
   // Wait past a full trip. Without a purchase neither resource increases.
   await advance(26);
@@ -306,7 +307,7 @@ async function check(width,height,touch){
   // Both locked buildings stay in their own view through Keep upgrades.
   await click('#new');
   await click('#accept');
-  await click('#begin');
+  await click('#begin');await click('#pregame-start');
   await ready();
   for(const [building,tier] of [['Armory','II'],['Academy','III']]){
     const key=building.toLowerCase();
@@ -479,7 +480,7 @@ async function check(width,height,touch){
   await click('[data-plan=strike]');
   assert.equal(await page.textContent('#plan-cost'),'Spend 285 gold at the start.');
   assert.ok(await page.evaluate(([key,save])=>localStorage.getItem(key)===save,[FRONTIER_KEY,stored]));
-  await click('#begin');
+  await click('#begin');await click('#pregame-start');
   await ready();
   assert.deepEqual(await crew(),['gold']);
   assert.equal(await page.locator('#board .occupied').count(),2);

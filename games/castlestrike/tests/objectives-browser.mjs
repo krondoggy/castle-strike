@@ -26,7 +26,7 @@ for(const [width,height,gl] of [[1366,800,true],[390,844,false]]){
     if(await page.isHidden('#new'))await click('#custom summary');
     await click('#menu [data-size="1"]');
     await page.selectOption('#foe1','horde');
-    await click('#new');await click('#begin');
+    await click('#new');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.battlefield?.renderedState&&!castleStrike.battlefield.cameraTarget);
     // Advance to a horn with no previous armies on the field. Use the
     // actual unit placement, deployment, movement and capture mechanics.

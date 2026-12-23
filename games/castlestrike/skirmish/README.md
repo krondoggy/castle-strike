@@ -107,6 +107,8 @@ Select **New battle** and choose your opening orders. The briefing shows the cos
 
 In Vanguard, Sunward starts with Sunwall protection and Cinderclan pairs its troops on a flank for Pack Hunt. Drag the troops to adjust their positions. Ranked and friend matches use manual orders.
 
+Every new battle opens with a 20-second countdown and short instructions. The battle clock stays at zero and nobody can buy anything until it ends. Against the AI, closing the instructions starts the battle right away. Online, it starts for everyone once all players have closed them or the countdown ends. Practice, replays and battles already under way skip it.
+
 The first wave marches automatically after **35 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. One commander per side marches each wave.
 
 | Format | AI allies | Your first three marches |

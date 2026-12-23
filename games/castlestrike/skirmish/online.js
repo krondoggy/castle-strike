@@ -103,11 +103,23 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
   const interval=send.interval||100;
   game.state.syncInterval=interval/1000;
   const pending=[];
-  let running=false,timer,offline=false,leaving=false;
+  let running=false,timer,offline=false,leaving=false,closing=false;
+  // The referee holds the clock while the players read the instructions.
+  // Count down from its last report between replies.
+  let startsAt=0,closed=false,waiting=[];
+  function holdUntil({pregame}){
+    startsAt=pregame?performance.now()+pregame.left:0;
+    closed=closing||!!pregame?.closed;
+    waiting=pregame?.waiting||[];
+  }
+  holdUntil(initial);
   const match={
     online:true,friendly:!!initial.friendly,players:initial.players,solo:!!initial.solo,tier:initial.tier,seat,opponent,state:game.state,update(){},
     drainAudioEvents:game.drainAudioEvents,
+    get pregame(){return {left:Math.max(0,startsAt-performance.now()),closed,waiting};},
+    closePregame(){closing=closed=true;void pump();},
     command(cmd){
+      if(startsAt>performance.now())return {ok:false,message:'The battle has not started yet.'};
       if(offline||leaving||match.result||pending.length>=12)return {ok:false,message:'Waiting for the battle to sync.'};
       const result=game.preview(cmd);
       if(result.ok){pending.push(cmd);void pump();}
@@ -126,7 +138,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
     running=true;
     clearTimeout(timer);
     const start=performance.now();
-    const action=leaving?'resign':pending.length?'order':'sync';
+    const action=leaving?'resign':closing?'begin':pending.length?'order':'sync';
     let data;
     try{
       const cmd=action==='order'?pending[0]:undefined;
@@ -138,6 +150,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
         return;
       }
       offline=!error.status||error.status>=500;
+      if(!offline&&action==='begin')closing=false;
       connection(offline);
       // An interrupted POST may already have succeeded. Reconcile from
       // the last known offset instead of paying for the same hire twice.
@@ -152,6 +165,8 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
     if(data){
       if(offline){offline=false;connection(false);}
       if(action==='order')pending.shift();
+      if(action==='begin')closing=false;
+      holdUntil(data);
       try{game.sync(data);}
       catch{
         finish({winner:null,reason:match.friendly?'Battle out of sync. Create a new invite.':'Battle out of sync. Reopen Online play to reconnect.'});
@@ -168,7 +183,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
         fault('Your camp changed. Check the formation and try again.');
       }
     }
-    const delay=offline?1200:pending.length||leaving?0:Math.max(0,interval-(performance.now()-start));
+    const delay=offline?1200:pending.length||leaving||closing?0:Math.max(0,interval-(performance.now()-start));
     timer=setTimeout(pump,delay);
   }
   // Let the initial WebGL scene finish building before starting the

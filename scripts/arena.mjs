@@ -5,6 +5,7 @@ import path from 'node:path';
 import { FACTION, teams, matchTick } from '../games/castlestrike/skirmish/lineup.js';
 import { ONLINE_ORDERS, TEXT_FIELDS } from '../games/castlestrike/skirmish/online-orders.js';
 import { AI_TIERS, unlockedTier } from '../games/castlestrike/skirmish/ai-tiers.js';
+import { createHold } from '../games/castlestrike/skirmish/pregame.js';
 import { addRival, encounter, rivalBeaten, rivalCount, sameDoctrine } from '../games/castlestrike/skirmish/campaign.js';
 
 const FORMATS = [1, 2, 3];
@@ -84,6 +85,8 @@ function validateOrder(cmd) {
 export function createArena({
   file = process.env.ARENA_FILE || path.join(homedir(), '.castle-strike', 'arena.json'),
   now = Date.now,
+  // How long a battle waits at zero while the players read the instructions.
+  pregame = 0,
   // Ranked battles draw both factions. Tests pass a fixed picker.
   pick = list => list[randomBytes(1)[0] % list.length],
   // Runs a battle. Tests pass one with a known ending.
@@ -433,6 +436,11 @@ export function createArena({
   const hasTeammate = (m, i, time) => !!m.party &&
     present(m).some(j => j !== i && sideOf(m, j) === sideOf(m, i) && time - m.seen[j] < DISCONNECT_MS);
 
+  function openGates(m, time, index) {
+    m.hold.close(index, time, present(m));
+    m.started = m.hold.start;
+  }
+
   function advance(m, time) {
     if (!active(m)) {
       if (time - m.finished >= RETAIN_MS) matches.delete(m.id);
@@ -508,10 +516,13 @@ export function createArena({
         const {teamSize,faction,opponentFaction,allies,rivals,seed,humans,difficulty,edge} = m;
         m.game = simulate({frontier:true, humans, difficulty, edge, teamSize, faction, opponentFaction, allies, rivals, seed});
         m.phase = 'playing';
-        m.started = time;
+        m.hold = createHold(pregame, m.players, time);
+        m.started = m.hold.start;
         m.seen.fill(time);
       }
     }
+    // The clock starts early once every player has closed the instructions.
+    if (action === 'begin' && m.phase === 'playing' && !left()) openGates(m, time, index);
     // A late cancel from the briefing must never forfeit a live match.
     if ((action === 'cancel' || action === 'resign') && m.phase === 'waiting') {
       m.quit = index;
@@ -522,11 +533,13 @@ export function createArena({
         m.gone[index] = 'left';
         deputize(m, index, true);
         playing.delete(p);
+        openGates(m, time);
       } else finish(m, seat < 3 ? 3 : 0, 'Commander resigned.', time);
     }
     if (action === 'order' && active(m)) {
       check(m.phase === 'playing', 'Wait for both commanders.', 409);
       check(!left(), 'You left this battle.', 409);
+      check(!m.hold.active(time), 'The battle has not started yet.', 409);
       // Bound replay size without letting one captain eat the other's budget.
       check(m.counts[index] < 12500, 'Order limit reached.', 429);
       validateOrder(cmd);
@@ -544,6 +557,7 @@ export function createArena({
       players:m.players.map((v, i) => ({name:v.name, seat:humans[i], ready:m.ready[i]})),
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,
       delta:m.delta[index], unlocked:m.unlocked ?? null, first:!!m.first, sweep:!!m.sweep, rating:m.party ? null : m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
+      ...(phase === 'playing' && m.hold.report(index, time, m.players.map((v, i) => m.gone[i] ? null : v.name))),
       // Deliver the committed rating and standings together, even for a
       // commander outside the top ten. Keep regular simulation ticks small.
       ...(phase === 'finished' && {me:publicProfile(p), hall:headlines(time)}),
@@ -555,7 +569,7 @@ export function createArena({
     const token = req.headers.cookie?.match(/(?:^|;\s*)frontier_session=([a-f0-9]{64})(?:;|$)/)?.[1];
     const p = token && sessions.get(digest(token));
     const time = now();
-    if (['ready','sync','order','resign','cancel'].includes(action)) {
+    if (['ready','begin','sync','order','resign','cancel'].includes(action)) {
       check(p, 'Create a commander first.', 401);
       const m = matches.get(id);
       if (m) advance(m, time);

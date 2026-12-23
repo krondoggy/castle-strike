@@ -25,7 +25,7 @@ try{
     await click('#menu [data-faction='+faction+']');
     if(await page.isHidden('#new'))await click('#custom summary');
     await click('#menu [data-size="'+size+'"]');
-    await click('#new');await click('[data-plan=strike]');await click('#begin');
+    await click('#new');await click('[data-plan=strike]');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.state?.muster);
     // Sustain both castles to isolate the UI regardless of formation and seed.
     const advance=async to=>page.evaluate(([to,wave])=>{

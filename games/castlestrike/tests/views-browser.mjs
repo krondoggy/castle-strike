@@ -20,7 +20,7 @@ async function check(width,height,touch){
   await page.waitForFunction(()=>window.castleStrike);
   await page.evaluate(()=>document.getElementById('new').click());
   await page.waitForSelector('#briefing[open]');
-  await page.click('#begin');
+  await page.click('#begin');await page.click('#pregame-start');
   await page.waitForFunction(()=>window.castleStrike?.battlefield?.renderedState&&!castleStrike.battlefield.cameraTarget);
   const at=id=>page.waitForFunction(id=>{
     const {editing,baseOnly,overview}=castleStrike.battlefield;

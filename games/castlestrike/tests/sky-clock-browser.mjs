@@ -17,6 +17,7 @@ try{
     const started=new Promise(resolve=>document.getElementById('briefing').addEventListener('close',resolve,{once:true}));
     document.getElementById('begin').click();
     await started;
+      document.getElementById('pregame-start').click();
     // Unlock pause after the first march, then stage only the battlefield time.
     castleStrike.game.update(35.2);
     castleStrike.game.togglePause();

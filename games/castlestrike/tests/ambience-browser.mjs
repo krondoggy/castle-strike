@@ -53,6 +53,7 @@ try{
       const started=new Promise(resolve=>document.getElementById('briefing').addEventListener('close',resolve,{once:true}));
       document.getElementById('begin').click();
       await started;
+      document.getElementById('pregame-start').click();
       castleStrike.game.command({type:'recruit',id:'footman',slot:0});
       castleStrike.game.update(35.2);
     });

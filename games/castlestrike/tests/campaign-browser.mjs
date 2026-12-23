@@ -23,7 +23,7 @@ try{
     await click('#local-ladder');
     assert.equal(await page.locator('#climb-tiers button:disabled').count(),5);
     await snap('ladder');
-    await click('#climb-play');await click('#begin');
+    await click('#climb-play');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.state?.muster.campaign===0);
     assert.equal(await page.evaluate(()=>castleStrike.state.faction),'undead');
     await click('#home');
@@ -34,7 +34,7 @@ try{
     await page.evaluate(()=>{castleStrike.state.structures.find(t=>t.kind==='castle'&&t.team==='enemy').hp=0;});
     await page.waitForSelector('#result[open]');
     assert.match(await page.textContent('#reason'),/Knight unlocked/);
-    await click('#rematch');await click('#begin');
+    await click('#rematch');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.state?.muster.campaign===1);
     await page.evaluate(()=>{castleStrike.state.structures.find(t=>t.kind==='castle'&&t.team==='player').hp=0;});
     await click('#result[open] #back');
@@ -42,7 +42,7 @@ try{
     assert.equal(await page.locator('#climb-tiers button:disabled').count(),4);
     await click('#climb .close');
     if(await page.isHidden('#new'))await click('#custom summary');
-    await click('#menu [data-size="3"]');await click('#new');await click('#begin');
+    await click('#menu [data-size="3"]');await click('#new');await click('#begin');await click('#pregame-start');
     await click('#score-toggle');
     await page.selectOption('#war-council [data-ally="1"]','siege');
     await page.selectOption('#war-council [data-ally="2"]','guard');
