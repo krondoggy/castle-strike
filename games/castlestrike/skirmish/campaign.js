@@ -73,6 +73,14 @@ export function encounter(tier,house=RIVALS[tier]){
   return {tier,house,seed,name,lore,key:tier+'/'+house,trial:tier===5?trials[house][0]:null,
     style:commandStyle({muster:{seed}},3)};
 }
+// The ranked ladder keeps one number per tier for each commander, with a bit
+// for each rival beaten. Never reorder FACTION, or old records would move.
+const rivalBit=house=>1<<FACTION.indexOf(house);
+export const rivalBeaten=(mask,house)=>!!((mask||0)&rivalBit(house));
+export const addRival=(mask,house)=>(mask||0)|rivalBit(house);
+export const rivalCount=mask=>FACTION.filter(f=>rivalBeaten(mask,f)).length;
+export const sameDoctrine=(seed,rival)=>commandStyle({muster:{seed}},3)===rival.style;
+export const trialMet=(s,tier)=>tier===5&&s.status==='victory'&&trials[s.enemyFaction][1](s);
 export function emperorFeat(s){
   return s.muster.campaign===5&&s.status==='victory'&&validChallenge(s)&&trials[s.enemyFaction][1](s);
 }

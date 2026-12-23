@@ -59,7 +59,8 @@ export function createClimb({show,choose,faction}){
       'First win '+first+'  ·  All six '+sweep;
     $('climb-play').textContent='Fight as '+ARMIES[faction()].name;
   };
-  button.hidden=false;
+  // The ranked ladder replaces this one wherever it can be reached.
+  button.hidden=!$('ranked-ai').hidden;
   button.onclick=()=>{
     if(!book.temporary)book=duelRecords();
     selectTier(unlockedTier(book.top));render();show(panel);panel.scrollTop=0;

@@ -413,3 +413,11 @@
 #party-formats button:disabled{opacity:.6}
 #party .gold{width:100%;min-height:47px;margin:4px 0 0;font-size:16px}
 #party #party-wait,#party #party-rule{text-align:center;text-wrap:balance}
+
+/* The six named rivals of the chosen AI tier. */
+.rivals{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.rivals li{position:relative;display:grid;justify-items:center;align-content:start;gap:4px;min-width:0;text-align:center}
+.rivals .crest{width:min(9vw,38px);height:auto;aspect-ratio:1}
+.rivals span{font:600 11px/1.2 Inter,sans-serif;color:#d5c6ad}
+.rivals b{position:absolute;top:-3px;right:calc(50% - 24px);width:16px;border:1px solid #cdb46e;border-radius:50%;background:#1c4d2c;color:#d8ffd9;font:800 10px/14px Inter,sans-serif}
+.rivals [data-beaten=false] .crest{filter:saturate(.45) brightness(.75)}
