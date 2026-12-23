@@ -8,6 +8,7 @@
     "start": "node scripts/serve.mjs",
     "start:arena": "npm run build:site && node scripts/serve.mjs --site",
     "test:arena": "npm run build:site && node games/castlestrike/tests/arena-browser.mjs",
+    "test:restart": "npm run build:site && node games/castlestrike/tests/restart-browser.mjs",
     "test:friends": "npm run build:site && node games/castlestrike/tests/friend-browser.mjs",
     "build:site": "node scripts/build-site.mjs",
     "build:castle": "node scripts/build-castle.mjs",
