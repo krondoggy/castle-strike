@@ -92,7 +92,7 @@ export function createMastery({show,faction}){
     '<header></header><nav aria-label="Commander records">'+Object.entries(pages).map(([id,label])=>
       '<button type="button" data-page="'+id+'">'+label+'</button>').join('')+'</nav>'+
     '<div class="m-pages"></div><footer aria-live="polite"></footer>';
-  document.getElementById('menu').append(button);
+  document.querySelector('#menu .menu-top').append(button);
   document.body.append(dialog);
   const body=dialog.querySelector('.m-pages');
   let page='houses',temporary=false;
