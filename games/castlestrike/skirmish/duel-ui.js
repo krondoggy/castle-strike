@@ -15,7 +15,7 @@ import { KINGS, verdict } from './lore.js';
 const keys={KeyQ:'q',KeyE:'e',KeyR:'r',KeyC:'guard',Space:'dash'};
 const motion={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 // Hold a press made this many ticks before the spell is ready. In a stance
-// duel that covers the whole recovery, so no press between spells is lost.
+// duel that covers the whole recovery and the end of a stun or root, so no press is lost.
 const early=f=>f.stance?recoveryOf(f):3;
 const label=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 const stamp=ticks=>(ticks/10).toFixed(1);
@@ -131,13 +131,14 @@ export function initBridgeDuel(match,audio){
     }
     direction=dir;
   }
+  const stuck=action=>Math.max(me.stun,action==='dash'?me.root:0);
   function cast(action,target){
     armed=null;drag=null;queued=null;
     if(!interactive())return;
     if(action==='r'&&me.ultimateLocked){say('Learn an ultimate at level 5 in the lane');return;}
     if(action==='guard'&&!me.stance)return;
     const free=action==='dash'||action==='guard';
-    const wait=Math.max(me.cd[action],free?0:me.recovery||0);
+    const wait=Math.max(me.cd[action],free?0:me.recovery||0,me.stance?stuck(action):0);
     if(wait&&wait<=early(me)){queued={action,target};return;}
     if(me.cd[action]){say(kit[action].name+' · '+stamp(me.cd[action])+'s');return;}
     if(me.recovery&&!free){say('Recovering · '+stamp(me.recovery)+'s');return;}
@@ -293,7 +294,7 @@ export function initBridgeDuel(match,audio){
     if(queued){
       const {action,target}=queued;
       if(!interactive())queued=null;
-      else if(!me.stun&&!me.cd[action]&&(action==='dash'||action==='guard'||!me.recovery))cast(action,target);
+      else if(!stuck(action)&&!me.cd[action]&&(action==='dash'||action==='guard'||!me.recovery))cast(action,target);
     }
     const before=d.tick<d.start,locked=before||!!d.winner||!me.hp;
     for(const f of d.fighters){

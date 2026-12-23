@@ -85,7 +85,10 @@ try{
     assert.ok(await page.locator('.duel-tools').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await snap('fight');
     const portrait=height>width;
-    const recovered=()=>page.waitForFunction(()=>!castleStrike.state.muster.interlude.fighters[0].recovery);
+    const recovered=()=>page.waitForFunction(()=>{
+      const {recovery,stun}=castleStrike.state.muster.interlude.fighters[0];
+      return !recovery&&!stun;
+    });
     if(!touch){
       assert.match(await page.locator('#duel-field canvas').first().evaluate(el=>getComputedStyle(el).cursor),/^url\(.*\) 16 16, crosshair$/);
       await page.keyboard.down('d');
@@ -114,8 +117,13 @@ try{
         await page.mouse.move(Math.round(width*.78),Math.round(height*.45));
         await page.keyboard.press('w');
       }else await page.keyboard.press('f');
+      await page.waitForFunction(()=>castleStrike.state.muster.log.some(c=>c.action==='w'));
+      await recovered();
+      // A press at the end of a stun waits for the hero to come round.
+      await page.evaluate(()=>Object.assign(castleStrike.state.muster.interlude.fighters[0],{stun:4,root:5}));
       await page.mouse.move(Math.round(width*.13),Math.round(height*.37));
       await page.keyboard.press('Space');
+      await page.waitForFunction(()=>castleStrike.state.muster.log.some(c=>c.action==='dash'));
     }else{
       await tap(width*.5,height*.5);
       for(const action of ['q','w','e','dash']){
