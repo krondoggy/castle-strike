@@ -17,7 +17,11 @@ const prizes={
   outpost:{count:1,troop:{maxHp:490,armor:2,range:16,damage:98,attackSpeed:3.4,speed:2.35,lifespan:60}},
   titan:{count:1,troop:{maxHp:2100,armor:6,range:2.65,damage:112,attackSpeed:2.1,speed:2.25,lifespan:65}},
 };
-const rotation=['shrine','camp','outpost','titan','mine'];
+// New battles have no mercenary camp. The mine takes its wave so the Outpost
+// and Titan keep theirs. Older saves and replays finish the original cycle.
+const rotation=['shrine','mine','outpost','titan'];
+const campRotation=['shrine','camp','outpost','titan','mine'];
+const kindAt=(m,n)=>{const cycle=m.noCamps?rotation:campRotation;return cycle[n%cycle.length];};
 const lane=(wave)=>wave===10?0:wave>=15&&wave%10===5?(wave-5)/10:-1;
 const close=wave=>(wave+2)*WAVE-60;
 // A march takes about a horn to reach the bridge. Even in 1v1 the notice
@@ -40,7 +44,7 @@ export function scheduleObjective(s){
   if(t%WAVE)return;
   const wave=t/WAVE+lead(m),n=lane(wave);
   if(n<0)return;
-  const kind=rotation[n%rotation.length];
+  const kind=kindAt(m,n);
   m.objective={kind,wave,side:flank(n),x:0,z:n%2?11:-11,radius:3.8,
     phase:'warning',ends:wave*WAVE,progress:0,contested:false,
     ...(OBJECTIVES[kind].health?{hp:1,playerDamage:0,enemyDamage:0}:{})};
@@ -179,20 +183,21 @@ export function resolveObjective(s,tools){
 }
 
 const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
-function scheduled(o){
+function scheduled(m,o){
   const n=lane(o?.wave);
-  return Number.isInteger(o?.wave)&&n>=0&&o.kind===rotation[n%rotation.length]&&o.side===flank(n);
+  return Number.isInteger(o?.wave)&&n>=0&&o.kind===kindAt(m,n)&&o.side===flank(n);
 }
 export function validObjectives(s){
   const m=s.muster,o=m.objective,t=m.tick,history=m.objectiveHistory??[];
   if(m.objectives!==undefined&&(m.objectives!==true||!m.strongholds))return false;
+  if(m.noCamps!==undefined&&(m.noCamps!==true||!m.objectives))return false;
   if(!m.objectives||m.practice)return o===undefined&&m.objectiveHistory===undefined&&
     s.units.every(u=>u.prize===undefined&&u.prizeWave===undefined&&u.blessed===undefined);
   if(!Array.isArray(history)||history.length>Math.floor(t/WAVE/5))return false;
   let prev=0;
   const rewards=new Map();
   for(const e of history){
-    if(!scheduled(e)||e.wave<=prev||!['player','enemy','draw'].includes(e.winner)||
+    if(!scheduled(m,e)||e.wave<=prev||!['player','enemy','draw'].includes(e.winner)||
        !integer(e.at,e.wave*WAVE,Math.min(t,close(e.wave))))return false;
     prev=e.wave;
     if(prizes[e.kind]&&e.winner!=='draw'){
@@ -201,7 +206,7 @@ export function validObjectives(s){
     }else if(e.remaining!==undefined)return false;
   }
   if(o!==undefined){
-    if(!scheduled(o)||o.x!==0||o.z!==(o.side==='north'?-11:11)||o.radius!==3.8||
+    if(!scheduled(m,o)||o.x!==0||o.z!==(o.side==='north'?-11:11)||o.radius!==3.8||
       typeof o.contested!=='boolean'||!Number.isFinite(o.progress)||Math.abs(o.progress)>1)return false;
     const start=o.wave*WAVE,health=OBJECTIVES[o.kind].health;
     if(health){
