@@ -262,7 +262,7 @@ const R={
     b.disc(q,.36*b.pop(),b.hold(.5),'#5e2a86',1);foes.forEach((a,i)=>b.rise(a,5,'drop',{seed:i,size:.19}));}},
   raider:{e:'jawTop',m:'bone',mark:['tracks',2.4],hit:({q,side},b)=>{
     const gap=.95*(1-clamp(b.u/.11)),k=b.hold(.4);b.glow(q,1.7,.6-b.u);
-    b.art('jawTop',b.at(q,0,-.5-gap),1.35,{flip:side,k,fill:'#ffd2a8'});b.art('jawBottom',b.at(q,0,.42+gap),1.3,{flip:side,k,fill:'#ff995d'});
+    b.art('jawTop',b.at(q,0,-.4-gap),1.4,{flip:side,k,fill:'#e8b48a'});b.art('jawBottom',b.at(q,0,.3+gap),1.35,{flip:side,k,fill:'#c97a4c'});
     if(b.u>.1)b.bits(q,7,1.6,'fang',{size:.17,color:white});}},
   shaman:{e:'flame',m:'fire',mark:['scorch',2,'ally'],hit:({friends,p},b)=>{
     for(const a of friends){for(let i=0;i<6;i++){const v=i*tau/6+b.u*7;b.art('flame',b.at(a,Math.cos(v)*1.05,Math.sin(v)*.6+.3),.36*b.pop(i*.02),{fill:i%2?'#ffcf4a':'#ff7426',k:b.hold()});}
