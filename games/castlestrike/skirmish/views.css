@@ -53,5 +53,7 @@
   #arena #views button{flex:1;min-width:0;height:39px;font-size:11px}
   #arena #field :is(#crossing,#follow){top:50px}
   #arena #field #wave-flash{top:84px}
+  /* The duel countdown takes the slot of the formation heading. */
+  #arena #field.editing #duel-call{top:50px}
   #arena #field:not(.editing) #objective-banner{top:88px}
 }

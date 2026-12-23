@@ -1052,7 +1052,7 @@ function layout(){
     for(const node of [$('board'),$('formation-trim')]){
       at(node,p.x,p.y);node.style.width=YARD_WIDTH*scale+'px';node.style.height=depth+'px';
     }
-    const headroom=p.y-depth/2-(field.viewWidth<560?74:44);
+    const headroom=p.y-depth/2-(field.viewWidth<560?84:44);
     $('field').style.setProperty('--yard-top',Math.round(p.y-depth/2)+'px');
     $('formation-trim').style.setProperty('--lift',Math.max(0,Math.min(17,headroom))+'px');
     $('formation-trim').classList.toggle('compact',YARD_WIDTH*scale<390);

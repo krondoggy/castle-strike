@@ -56,6 +56,19 @@ async function check(width,height,touch){
       assert.deepEqual(await overlaps(),[],width+'x'+height+' '+to);
     }
   }
+  // The countdown to a duel shares the top of the yard.
+  await page.evaluate(()=>{
+    document.getElementById('go-formation').click();
+    window.duelCall=document.getElementById('duel-call');
+    duelCall.hidden=false;
+    if(!duelCall.querySelector('.challenge'))duelCall.innerHTML='<div class="challenge"><small>Hero duel</small><b>00:34</b></div>';
+  });
+  await at('go-formation');
+  assert.ok(await page.evaluate(()=>{
+    duelCall.hidden=false;
+    const a=duelCall.getBoundingClientRect(),b=document.getElementById('views').getBoundingClientRect();
+    return a.width&&(a.left>=b.right||a.top>=b.bottom);
+  }),'duel countdown clears the bar at '+width);
   assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#views button')].every(b=>b.scrollWidth<=b.clientWidth)),'labels fit at '+width);
   if(!touch){
     await page.click('#go-battle');await at('go-battle');
