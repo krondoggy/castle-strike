@@ -468,8 +468,9 @@ export class Battlefield {
     const budget = this.quality === 'low' ? 42 : MAX_EFFECTS;
     // Prioritize visible contact over faint windups when a whole army fires.
     const visible = effects.filter(effect => effect.life > 0 && this._effectInView(effect));
-    if (visible.length > budget) visible.sort((a,b) =>
-      (a.phase === 'windup' ? 1 : 0) - (b.phase === 'windup' ? 1 : 0));
+    // Arrows already lodged in a target are the first thing to drop.
+    const rank = e => e.stuck !== undefined ? 2 : e.phase === 'windup' ? 1 : 0;
+    if (visible.length > budget) visible.sort((a,b) => rank(a) - rank(b));
     this.impactBatches?.begin();
     for (const effect of visible) {
       if (seen.size === budget) break;

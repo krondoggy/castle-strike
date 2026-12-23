@@ -30,21 +30,56 @@ function bearing(e) {
 const weight=d=>d?.legendary?1.62:wide.has(d?.model)||d?.hero?1.22:d?.role==='cavalry'?1.1:1;
 const travel=t=>1-(1-t)**3;
 const traceAlpha=(t,reduced)=>reduced?.52*(1-t):.94*(1-t*t)*(1-t);
-const flightArc=kind=>kind==='siege'?4:kind==='arrow'?1.15:kind==='meteor'?0:.25;
+// Each shooter looses its own weapon. Anything unlisted fires a plain arrow.
+const missiles={quarrel:'bolt',headhunter:'javelin',dryad:'javelin',harpoon:'javelin',skadi:'javelin',
+  razka:'axe',engineer:'rivet',drummer:'wave'};
+const missileTint={headhunter:'#a9e13b',dryad:'#ffcf56',harpoon:'#a6e9ff',skadi:'#a6f0ff'};
+const missileOf=d=>Object.hasOwn(missiles,d?.id)?missiles[d.id]:'arrow';
+// Longer shots climb higher. Point-blank shots and drumbeats fly flat.
+function flightArc(kind,e){
+  if(kind==='siege')return 4;
+  if(kind==='meteor')return 0;
+  if(kind!=='arrow')return .25;
+  const type=missileOf(combatant(e));
+  if(type==='wave'||type==='rivet')return .12;
+  const distance=Math.hypot((e.tx??e.x)-e.x,(e.tz??e.z)-e.z);
+  return Math.min(1.5,.35*distance,.75+.07*distance)*(type==='bolt'?.45:type==='axe'?.8:1);
+}
 const bank=style=>style===2?.21:style===0?1.28:-style*1.36;
 
 // A fletched arrow needs a single draw and a single immutable mesh shape
 // shared across volleys. Its material still belongs to the individual shot.
-let arrowShape;
-function arrowGeometry(){
-  if(!arrowShape){
+const missileShapes=new Map();
+function missileGeometry(type,tint='#fffdf3'){
+  const key=type+tint;
+  if(!missileShapes.has(key)){
     const parts=[];
+    if(type==='javelin'){
+      part(parts,'cylinder','#7a4526',0,0,-.15,.1,2.1,.1,PI/2);
+      part(parts,'rock',tint,0,0,1.12,.3,.2,.95);
+      part(parts,'cylinder','#f3d08a',0,0,.68,.17,.14,.17,PI/2);
+      part(parts,'pyramid',tint,0,0,-1.15,.2,.3,.2,PI/2);
+    }else if(type==='bolt'){
+      part(parts,'cylinder','#6b3a35',0,0,-.1,.12,.82,.12,PI/2);
+      part(parts,'pyramid','#f4f8ff',0,0,.44,.3,.4,.3,PI/2);
+      part(parts,'pyramid','#d8394b',0,0,-.42,.28,.3,.28,PI/2);
+    }else if(type==='axe'){
+      part(parts,'cylinder','#573126',0,-.1,0,.13,1.25,.13);
+      part(parts,'axe','#d4edf9',0,.42,.12,1.15,1.2,.14,0,-PI/2);
+      part(parts,'axe','#a51827',0,.42,.06,.85,.8,.19,0,-PI/2);
+    }else if(type==='rivet'){
+      part(parts,'cylinder','#ff8a2b',0,0,-.05,.17,.5,.17,PI/2);
+      part(parts,'rock','#ffe9a6',0,0,.26,.38,.38,.24);
+    }else if(type==='wave'){
+      for(const [z,size] of [[0,1.5],[-.42,1.1],[-.8,.74]])part(parts,'torus','#ffd08a',0,0,z,size,size,size);
+    }else{
     part(parts,'cylinder','#f3c994',0,0,-.19,.092,1.22,.092,PI/2);
     part(parts,'pyramid','#fffdf3',0,0,.6,.29,.42,.29,PI/2);
     part(parts,'pyramid','#ffedbf',0,0,-.65,.22,.38,.22,PI/2);
-    arrowShape=bake(parts);
+    }
+    missileShapes.set(key,bake(parts));
   }
-  return arrowShape;
+  return missileShapes.get(key);
 }
 
 // Each ribbon tapers at both ends. Changing the transform, rather than
@@ -117,8 +152,19 @@ export function createCombatEffect(effect, quality='high', groundHeight=bridgeHe
       if(quality==='high')for(const d of [-1,1])add('rock',[.14,.14,.85],[d*.156,0,-.418]);
     }else if(kind==='arrow'){
       material.vertexColors=true;
-      material.color.lerp(new THREE.Color(0xffffff),.64);
-      group.add(new THREE.Mesh(arrowGeometry(),material));
+      const type=missileOf(def);
+      group.userData.missile=type;
+      material.color.lerp(new THREE.Color(0xffffff),type==='arrow'?.64:.9);
+      group.add(new THREE.Mesh(missileGeometry(type,missileTint[def?.id]),material));
+      if(quality!=='low'&&type!=='wave'){
+        // A soft streak keeps a small missile readable from the full view.
+        const trail=new THREE.MeshBasicMaterial({color:missileTint[def?.id]||color,transparent:true,depthWrite:false});
+        const length=type==='axe'?1.7:2.6;
+        const wake=add('cone',[.15,length,.15],[0,0,-length/2],trail);
+        wake.rotation.x=-PI/2;
+        wake.userData.wake=length;
+        wake.userData.fade=.42;
+      }
     } else {
       const size=kind==='meteor'?.95:kind==='siege'?.48:.29;
       add(kind==='siege'?'rock':'sphere',[size*2,size*2,size*2]);
@@ -170,7 +216,7 @@ export function updateCombatEffect(group,effect,time,reducedMotion=false,groundH
   const tx=effect.tx??effect.x,tz=effect.tz??effect.z;
   let opacity=Math.min(.9,effect.life/Math.min(.24,effect.maxLife||1));
   if(mode==='projectile'){
-    const arc=flightArc(kind);
+    const arc=flightArc(kind,effect);
     const sy=(effect.sourceY||1.5)+groundHeight(effect.x,effect.z),ty=(effect.targetY||1.5)+groundHeight(tx,tz);
     // A constant downward acceleration gives the projectile the same apex
     // and arrival time. Aim along its tangent so bolts rise nose-first.
@@ -181,10 +227,19 @@ export function updateCombatEffect(group,effect,time,reducedMotion=false,groundH
     // Stay visible right up to the impact frame. A short flight may be
     // just one simulation tick, shorter than the old generic fade.
     opacity=.98;
+    const {missile}=group.userData,lodged=effect.stuck;
+    if(missile==='axe')group.children[0].rotation.x=progress*effect.maxLife*21;
+    else if(missile==='wave')group.scale.setScalar(.55+.75*progress);
+    if(lodged!==undefined){
+      // The shaft shivers once in the wound, then fades.
+      group.translateZ(-.22);
+      if(!reducedMotion)group.rotateX(.13*sin(lodged*34)*(1-lodged)**2);
+      opacity*=1-lodged**3;
+    }
     for(const child of group.children)if(child.userData.wake){
       const reach=child.userData.wake*clamp(progress*effect.maxLife/.075);
       child.position.z=-reach/2;child.scale.y=reach;
-      child.visible=reach>0&&!reducedMotion;
+      child.visible=reach>0&&!reducedMotion&&lodged===undefined;
     }
   }else if(mode==='sweep'){
     group.position.set(tx,groundHeight(tx,tz)+(effect.targetY||1.5),tz);
@@ -245,7 +300,7 @@ export function updateCombatEffect(group,effect,time,reducedMotion=false,groundH
     }
     if(burst)opacity=.84*(1-progress)**2;
   }
-  for(const child of group.children)if(child.material?.transparent)child.material.opacity=opacity;
+  for(const child of group.children)if(child.material?.transparent)child.material.opacity=opacity*(child.userData.fade??1);
 }
 
 export function disposeCombatEffect(group) {
@@ -265,14 +320,26 @@ export function drawFallbackStrike(c,e,p,s,reduced){
   c.save();
   c.fillStyle=effectColor(e,kind,d);
   if(flight){
-    const sy=e.sourceY||(e.sourceKind==='gate'?3.1:1.5),arc=flightArc(kind);
+    const sy=e.sourceY||(e.sourceKind==='gate'?3.1:1.5),arc=flightArc(kind,e);
     const lift=sy+(ty-sy)*t+4*arc*t*(1-t),dy=(ty-sy)+4*arc*(1-2*t);
     c.translate(p.x,p.y-.64*s*lift);
     c.rotate(Math.atan2(.75*((e.tz??e.z)-e.z)-.64*dy,(e.tx??e.x)-e.x));
     c.scale(Math.max(s,5),Math.max(s,5));
     if(kind==='arrow'){
-      c.fillRect(-.86,-.06,1.28,.12);
-      c.fillStyle='#fff5d4';c.beginPath();c.moveTo(.78,0);c.lineTo(.29,-.17);c.lineTo(.29,.17);c.fill();
+      const type=missileOf(d),long=type==='javelin'?1.5:type==='bolt'?.72:1;
+      if(e.stuck!==undefined)c.globalAlpha=1-e.stuck**3;
+      if(type==='wave'){
+        c.lineWidth=.14;c.strokeStyle='#ffd08a';
+        for(let i=0;i<3;i++){c.beginPath();c.arc(-.4-i*.35,0,.85-i*.2,-.9,.9);c.stroke();}
+      }else{
+        if(type==='axe')c.rotate(t*e.maxLife*21);
+        if(missileTint[d?.id])c.fillStyle=missileTint[d.id];
+        c.fillRect(-.86*long,-.06,1.28*long,.12);
+        c.fillStyle='#fff5d4';c.beginPath();
+        if(type==='axe')c.arc(.42,.12,.42,-.4,PI+.4);
+        else{c.moveTo(.78*long,0);c.lineTo(.29*long,-.17);c.lineTo(.29*long,.17);}
+        c.fill();
+      }
     }else{
       const length=reduced?0:1.65*clamp(t*e.maxLife/.075);
       c.beginPath();c.moveTo(-length,0);c.arc(0,0,.31,-PI/2,PI/2);c.fill();

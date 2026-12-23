@@ -61,7 +61,13 @@ test('Short-range missiles stay bright until impact and a midair target sheds sp
     const e=event(id,kind,{phase:'release',x:0,z:0,life:.1,maxLife:.1,targetY:5.5});
     const shot=createCombatEffect(e);
     assert.ok(sample(shot,e,.95).material.opacity>.9);
-    if(kind==='arrow')assert.equal(shot.children.length,1);
+    if(kind==='arrow'){
+      // The missile and its streak. Low quality keeps the single draw.
+      assert.equal(shot.children.length,2);
+      const plain=createCombatEffect(e,'low');
+      assert.equal(plain.children.length,1);
+      disposeCombatEffect(plain);
+    }
     sample(shot,e,1);
     const hit=event(id,kind,{targetY:5.5}),burst=createCombatEffect(hit);
     sample(burst,hit,0);

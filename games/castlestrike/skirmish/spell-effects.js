@@ -54,6 +54,31 @@ export function paintCast(c,spell,age,scale,project,reduced=false,compact=false)
       stroke(.086);flare(head,.42);
     }
   }
+  // A volley of real shafts on a shallow arc. Paint them solid, so several
+  // archers casting together never wash the fight out in light.
+  function arrows(a,b,n=1,bow=1){
+    c.save();c.globalCompositeOperation='source-over';
+    const flight=clamp(u/.52);
+    c.globalAlpha=1-clamp((u-.6)/.4)**2;
+    for(let i=0;i<n;i++){
+      const shift=(i-(n-1)/2)*.62*s;
+      const point=v=>({x:mix(a.x,b.x,v),y:mix(a.y,b.y,v)+shift*v-4*v*(1-v)*bow*s});
+      const tip=point(flight),behind=point(Math.max(0,flight-.03)),ahead=point(Math.min(1,flight+.03));
+      const angle=Math.atan2(ahead.y-behind.y,ahead.x-behind.x);
+      if(!reduced&&flight<1){
+        const tail=point(Math.max(0,flight-.2)),fade=c.createLinearGradient(tail.x,tail.y,tip.x,tip.y);
+        fade.addColorStop(0,ink+'00');fade.addColorStop(1,ink+'9c');
+        c.beginPath();c.moveTo(tail.x,tail.y);c.lineTo(tip.x,tip.y);stroke(.1,fade);
+      }
+      c.save();c.translate(tip.x,tip.y);c.rotate(angle);c.scale(s*.84,s*.84);
+      c.fillStyle='#6d4025';c.fillRect(-1.15,-.045,1.05,.09);
+      c.fillStyle='#f6f3e4';c.beginPath();c.moveTo(.14,0);c.lineTo(-.24,-.14);c.lineTo(-.24,.14);c.fill();
+      c.fillStyle=ink;
+      for(const d of [-1,1]){c.beginPath();c.moveTo(-.84,0);c.lineTo(-1.24,d*.17);c.lineTo(-1.1,0);c.fill();}
+      c.restore();
+    }
+    c.restore();
+  }
   function slash(a,angle,r=1.38){
     const x=r*Math.cos(angle),y=r*Math.sin(angle);
     c.beginPath();c.moveTo(a.x-x*s,a.y-y*s);
@@ -198,7 +223,7 @@ export function paintCast(c,spell,age,scale,project,reduced=false,compact=false)
       beam(p,q,2,.92);
       friends.forEach(a=>{beam(at(a,0,-4),a);ward(a);arc(at(a,0,-2*t),.88,.38);});break;
     case 'footman':arc(q,.28+1.1*t);burst(q,8,1.7);break;
-    case 'archer':foes.forEach(a=>beam(p,a,foes.length===1?3:1,.54));break;
+    case 'archer':foes.forEach(a=>arrows(p,a,foes.length===1?3:1));break;
     case 'spearman':beam(p,at(q,side*1.25,0));foes.forEach(a=>slash(a,-1.12,.62));break;
     case 'knight':for(const d of [-1,1])beam(at(p,0,d*.45),at(q,side*.91,d*t),1,.16);burst(q,5,1.3);break;
     case 'priest':beam(p,q,1,1.6);ward(q);arc(q,1.35,.94,-u*5,3.2);break;
