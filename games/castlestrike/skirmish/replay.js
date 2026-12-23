@@ -19,6 +19,7 @@ export function recording(match){
   if(m.battlePlans)setup.battlePlans=true;
   if(m.laneTraining)setup.laneTraining=true;
   if(m.duelPacing)setup.duelPacing=true;
+  if(m.swordplay)setup.swordplay=true;
   if(m.oneHero)setup.oneHero=true;
   if(m.noCamps)setup.noCamps=true;
   if(m.quickStart)setup.quickStart=true;
@@ -43,6 +44,7 @@ export function validRecording(r){
      (o.battlePlans!==undefined&&typeof o.battlePlans!=='boolean')||
      (o.laneTraining!==undefined&&typeof o.laneTraining!=='boolean')||
      (o.duelPacing!==undefined&&typeof o.duelPacing!=='boolean')||
+     (o.swordplay!==undefined&&typeof o.swordplay!=='boolean')||(o.swordplay&&!o.duelPacing)||
      (o.oneHero!==undefined&&typeof o.oneHero!=='boolean')||(o.oneHero&&!o.heroDraft)||
      (o.noCamps!==undefined&&typeof o.noCamps!=='boolean')||(o.noCamps&&!o.objectives)||
      (o.quickStart!==undefined&&typeof o.quickStart!=='boolean')||
@@ -73,7 +75,7 @@ export function playback(r){
   const fail=()=>{throw Error('The recorded orders no longer match this version of the game.');};
   if(!validRecording(r))fail();
   // Replays saved before the draft used paid Keep III heroes.
-  const create=()=>teams({...r.setup,heroDraft:r.setup.heroDraft===true,gates:r.setup.gates===true,strongholds:r.setup.strongholds===true,objectives:r.setup.objectives===true,evolution:r.setup.evolution===true,battlePlans:r.setup.battlePlans===true,laneTraining:r.setup.laneTraining===true,duelPacing:r.setup.duelPacing===true,oneHero:r.setup.oneHero===true,noCamps:r.setup.noCamps===true,quickStart:r.setup.quickStart===true});
+  const create=()=>teams({...r.setup,heroDraft:r.setup.heroDraft===true,gates:r.setup.gates===true,strongholds:r.setup.strongholds===true,objectives:r.setup.objectives===true,evolution:r.setup.evolution===true,battlePlans:r.setup.battlePlans===true,laneTraining:r.setup.laneTraining===true,duelPacing:r.setup.duelPacing===true,oneHero:r.setup.oneHero===true,noCamps:r.setup.noCamps===true,quickStart:r.setup.quickStart===true,swordplay:r.setup.swordplay===true});
   let game=create(),pos=0,view;
   const seat=r.seat??(r.east?3:0);
   const tick=()=>matchTick(game.state.muster);

@@ -1,4 +1,4 @@
-import { DUEL_SKILLS, PACE } from './duel-skills.js';
+import { DUEL_SKILLS, GUARD, PACE } from './duel-skills.js';
 import { HEROES, deployHero } from './heroes.js';
 import { ALTERNATES, describeUltimate } from './alternate-ultimates.js';
 import { training, points, study, studyBot, ULTIMATE_TIER, SPELL_TIER, ULTIMATE_LEVEL, heroLevel } from './lane-training.js';
@@ -114,13 +114,19 @@ const pacedHealth={paladin:-70,aurelia:-70,cassian:105,bryn:-25,lucan:-140,blade
   razka:-55,mogran:105,deathknight:-75,nyxara:40,vargul:-5,vesper:-25,ossian:-90,sylva:-130,faelan:45,linnet:-65,
   mira:-110,rowth:10,tor:70,orrin:140,skadi:70,fenrik:-5,iselle:-135,sera:20,cael:115,ilyra:90,garron:55};
 const stride={faelan:.43,drogan:.43,tor:.445,iselle:.435,blademaster:.47,ossian:.43,mogran:.40,garron:.42,rowth:.42};
+// Windups, parries and dodges changed how long each hero survives. Fitted
+// with the same bot tournament as pacedHealth.
+const stanceHealth={paladin:45,aurelia:370,cassian:85,bryn:145,lucan:330,blademaster:130,varka:160,drogan:180,
+  razka:225,mogran:160,deathknight:215,nyxara:290,vargul:155,vesper:375,ossian:115,sylva:415,
+  faelan:95,linnet:265,mira:270,rowth:120,tor:90,astrid:215,orrin:95,skadi:345,
+  fenrik:125,iselle:210,sera:115,cael:250,ilyra:300,garron:110};
 export function fighterKit(f){
   const id=f.unitId,original=DUEL_SKILLS[id],b=f.build||(f.paced?emptyBuild():undefined);
   if(!b||!original)return original;
-  const key=id+'/'+b.join('')+(f.paced?'/paced':'');
+  const key=id+'/'+b.join('')+(f.stance?'/stance':f.paced?'/paced':'');
   if(kits.has(key))return kits.get(key);
   const k={...original};
-  const stats=trainHero({maxHp:k.maxHp+(health[id]||0)+(f.paced&&pacedHealth[id]||0),damage:k.attackDamage+(power[id]||0),
+  const stats=trainHero({maxHp:k.maxHp+(health[id]||0)+(f.paced&&pacedHealth[id]||0)+(f.stance&&stanceHealth[id]||0),damage:k.attackDamage+(power[id]||0),
     attackSpeed:k.interval,range:k.range,speed:stride[id]||k.speed},b);
   Object.assign(k,{maxHp:stats.maxHp,attackDamage:stats.damage,interval:Math.round(stats.attackSpeed),range:stats.range,speed:stats.speed});
   for(const [j,action] of basics.entries()){
@@ -146,6 +152,7 @@ export function fighterKit(f){
   if(b[4])k.r.text+=' '+legendary[b[4]-1].name+'.';
   if(f.paced)for(const [action,pace] of Object.entries(PACE))
     k[action]={...k[action],cooldown:Math.round(k[action].cooldown*pace)};
+  if(f.stance)k.guard=GUARD;
   kits.set(key,k);
   return k;
 }

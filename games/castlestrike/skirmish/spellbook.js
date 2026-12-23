@@ -4,7 +4,7 @@ import { rune } from './spell-art.js';
 // Both key layouts issue the same orders in recordings and network play.
 // The third basic moves to F when W is reserved for walking.
 export const spellOrder=walk=>walk?['q','e','w','r']:['q','w','e','r'];
-export const keyLabel=(key,walk)=>key==='dash'?'Space':key==='w'&&walk?'F':key.toUpperCase();
+export const keyLabel=(key,walk)=>key==='dash'?'Space':key==='guard'?'C':key==='w'&&walk?'F':key.toUpperCase();
 export function walkKeys(){
   try{return localStorage.getItem('frontier-keys')!=='qwer';}catch{return true;}
 }

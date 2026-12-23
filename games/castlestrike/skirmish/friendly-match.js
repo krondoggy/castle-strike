@@ -1,5 +1,6 @@
 import { FACTION, teams, matchTick } from './lineup.js';
 import { createHold } from './pregame.js';
+import { createInputs, deliver, inputReport, nextInput, receive, validInputs } from './duel-inputs.js';
 import { ONLINE_ORDERS, TEXT_FIELDS } from './online-orders.js';
 
 const DISCONNECT_MS = 60_000;
@@ -46,6 +47,7 @@ export function createReferee({teamSize, faction, opponentFaction, seed, id, hos
   const game = teams({frontier:true, humans:[0,3], teamSize, faction, opponentFaction, seed});
   const opened = now(), seen = [opened,opened], hold = createHold(pregame, seen, opened), counts = [0,0], orders = [];
   const {muster} = game.state;
+  const inputs = createInputs(2);
   let phase = 'playing', winner = null, reason = '';
 
   function finish(seat, message) {
@@ -54,12 +56,29 @@ export function createReferee({teamSize, faction, opponentFaction, seed, id, hos
     reason = message;
   }
 
+  function record(index, cmd) {
+    const seat = 3 * index, result = game.command(cmd, seat);
+    if (result.ok) {
+      counts[index]++;
+      orders.push(Object.freeze({tick:matchTick(muster), seat, cmd}));
+    }
+    return result;
+  }
+  // Stop on the way for duel orders that wait for a certain tick.
+  function playTo(target) {
+    while (matchTick(muster) < target && game.state.status === 'playing') {
+      const next = Math.max(matchTick(muster) + 1, Math.min(target, nextInput(inputs)));
+      game.update((next - matchTick(muster)) / 10);
+      deliver(inputs, matchTick(muster), record);
+    }
+  }
+
   function advance(time) {
     const drop = Math.min(...seen) + DISCONNECT_MS;
     const {start} = hold, end = start + GAME_MS;
     const target = Math.floor((Math.min(time, drop, end) - start) / 100);
     if (target > matchTick(muster)) {
-      game.update((target - matchTick(muster)) / 10);
+      playTo(target);
       game.drainAudioEvents();
       if (game.state.status !== 'playing') {
         return finish(game.state.status === 'victory' ? 0 : 3, 'Castle destroyed.');
@@ -74,7 +93,7 @@ export function createReferee({teamSize, faction, opponentFaction, seed, id, hos
 
   return function handle(seat, action, payload = {}) {
     check(seat === 0 || seat === 3, 'Invalid captain.');
-    check(['sync','order','resign','begin'].includes(action), 'Unknown action.');
+    check(['sync','order','duel','resign','begin'].includes(action), 'Unknown action.');
     check(payload && (payload.id === undefined || payload.id === id), 'Battle unavailable.', 404);
     const {after = 0} = payload;
     check(Number.isInteger(after) && after >= 0 && after <= orders.length, 'Invalid order offset.');
@@ -87,17 +106,21 @@ export function createReferee({teamSize, faction, opponentFaction, seed, id, hos
       if (action === 'order') {
         check(!hold.active(time), 'The battle has not started yet.', 409);
         check(counts[index] < 12500, 'Order limit reached.', 429);
-        const cmd = copyOrder(payload.cmd);
-        const result = game.command(cmd, seat);
+        const result = record(index, copyOrder(payload.cmd));
         check(result.ok, result.message);
-        counts[index]++;
-        orders.push(Object.freeze({tick:matchTick(muster), seat, cmd}));
+      }
+      if (action === 'duel') {
+        check(!hold.active(time), 'The battle has not started yet.', 409);
+        check(counts[index] < 12500, 'Order limit reached.', 429);
+        check(validInputs(payload.inputs), 'Invalid duel order.');
+        receive(inputs, index, payload.inputs.map(v => ({...v, cmd:copyOrder(v.cmd)})), matchTick(muster));
+        deliver(inputs, matchTick(muster), record);
       }
     }
     return {
       id, teamSize, seat, opponent:seat === 0 ? guestName : hostName, faction, opponentFaction, seed,
       tick:matchTick(muster), phase, ready:true, after, orders:orders.slice(after), winner, reason,
-      friendly:true, delta:0, rating:null,
+      inputs:inputReport(inputs, index), friendly:true, delta:0, rating:null,
       ...(phase === 'playing' && hold.report(index, time, [hostName, guestName])),
     };
   };

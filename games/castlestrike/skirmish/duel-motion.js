@@ -1,45 +1,49 @@
 import {clamp01,ease,faceToward,lerp} from '../src/render-motion.js';
 import {fighterKit} from './evolution.js';
 
-// Fresh shots have not moved yet, including the second arrow of a twin
-// volley. Keep both the head and the tail on the correct side of the bow.
-export function duelShot(shot, caster, partial) {
+const contact=['hit','parry','miss','chip','shatter'];
+// Draw a shot between this step and the next. One that lands during the step
+// stops at whatever it hits.
+export function duelShot(shot,caster,partial,next) {
   if(shot.wait)return null;
-  const range=fighterKit(caster)[shot.action].range;
-  const reach=Math.max(0,range-shot.left);
-  const retreat=Math.min(1-partial,reach/Math.hypot(shot.vx,shot.vz));
-  return {x:shot.x-retreat*shot.vx,z:shot.z-retreat*shot.vz,
-    trail:Math.max(0,reach-retreat*Math.hypot(shot.vx,shot.vz))};
+  const range=fighterKit(caster)[shot.action].range,speed=Math.hypot(shot.vx,shot.vz);
+  let travel=Math.min(speed*partial,shot.left);
+  if(next&&!next.shots.some(s=>s.id===shot.id)){
+    for(const e of next.effects)if(e.life===e.maxLife&&contact.includes(e.kind)){
+      const dx=e.tx-shot.x,dz=e.tz-shot.z,along=(dx*shot.vx+dz*shot.vz)/speed;
+      if(along>=0&&along<speed+2&&Math.abs(dx*shot.vz-dz*shot.vx)/speed<2)travel=Math.min(travel,Math.max(0,along-.4));
+    }
+  }
+  return {x:shot.x+travel*shot.vx/speed,z:shot.z+travel*shot.vz/speed,trail:Math.max(0,range-shot.left)+travel};
 }
 
-// A duelist advances one confirmed step every 100 ms. Interpolate across
-// the whole step so that their speed does not surge on each new tick.
-export function duelPose(actors,d,f,partial,dt,size,reduced=false,interval=0){
+// Draw each duelist on the way to the next step, so an order shows on the
+// same frame. When an order or a remote rival changes that path, glide to the
+// new one instead of jumping. The same glide carries a dash.
+const GLIDE=17,FAST=1.3;
+export function duelPose(actors,d,f,next,partial,dt,size,reduced=false){
   let p=actors.get(f.seat);
   if(!p){
-    p={x:f.x,z:f.z,tx:f.x,tz:f.z,tick:-1,hp:f.hp,shield:f.shield,death:0,hit:0,swings:0,travel:0};
+    p={x:f.x,z:f.z,tick:d.tick,hp:f.hp,shield:f.shield,death:0,hit:0,swings:0,travel:0,ox:0,oz:0,vx:0,vz:0,dash:0};
     actors.set(f.seat,p);
   }
-  const prevX=p.x,prevZ=p.z;
-  const tick=d.tick!==p.tick;
-  const change=f.x!==p.tx||f.z!==p.tz;
-  const elapsedTicks=d.tick-p.tick;
-  const jump=elapsedTicks<0||elapsedTicks>(interval?Math.ceil(interval*10)+1:1);
-  const dash=change&&(!tick||Math.hypot(f.x-p.tx,f.z-p.tz)>Math.max(1.35,elapsedTicks*.85)||
-    d.effects.some(e=>e.kind==='dash'&&e.seat===f.seat&&e.maxLife-e.life<Math.max(1,elapsedTicks)));
-  const snap=jump||dash||reduced||!f.hp;
-  if(tick||change){
-    p.ax=snap?f.x:interval?p.x:p.tx;p.az=snap?f.z:interval?p.z:p.tz;
-    p.tx=f.x;p.tz=f.z;p.tick=d.tick;
-    p.blend=0;
+  const prevX=p.x,prevZ=p.z,to=f.hp&&next?.fighters.find(t=>t.seat===f.seat)||f;
+  const tick=d.tick!==p.tick,jump=d.tick<p.tick-12||d.tick-p.tick>12;
+  const x=lerp(f.x,to.x,partial),z=lerp(f.z,to.z,partial),snap=jump||reduced||p.rx===undefined;
+  if(snap)p.ox=p.oz=0;
+  else if(tick||next!==p.next||f.x!==p.fx||f.z!==p.fz){
+    p.ox+=p.rx+p.vx*dt-x;p.oz+=p.rz+p.vz*dt-z;
   }
-  // Remote batches can span three or four steps. Continue from the last
-  // rendered position when a reply arrives early. Never predict past a wall.
-  p.blend=interval?clamp01(p.blend+dt/interval):partial;
-  p.x=lerp(p.ax,p.tx,p.blend);p.z=lerp(p.az,p.tz,p.blend);
-  const distance=snap?0:Math.hypot(p.x-prevX,p.z-prevZ)/size;
+  const step=Math.hypot(to.x-f.x,to.z-f.z);
+  if(dt>0){p.vx=(to.x-f.x)*10;p.vz=(to.z-f.z)*10;}
+  p.rx=x;p.rz=z;p.fx=f.x;p.fz=f.z;p.next=next;p.tick=d.tick;
+  const settle=Math.exp(-GLIDE*dt);
+  p.ox*=settle;p.oz*=settle;
+  p.dash=step>FAST||Math.hypot(p.ox,p.oz)>FAST?1:Math.max(0,p.dash-dt*7);
+  p.x=x+p.ox;p.z=z+p.oz;
+  const moved=Math.hypot(p.x-prevX,p.z-prevZ),distance=snap||p.dash===1?0:moved/size;
   p.travel+=distance;
-  const turn=faceToward(p,f.heading,dt,f.attack?54:38,snap);
+  const turn=faceToward(p,to.heading,dt,f.attack||f.swing?54:38,snap);
   p.heading=p.facing;
   const loss=p.hp-f.hp,blocked=loss===0&&p.shield>f.shield;
   const flash=(loss>0||blocked)&&d.effects.find(e=>e.kind==='hit'&&e.life===e.maxLife&&
@@ -51,10 +55,11 @@ export function duelPose(actors,d,f,partial,dt,size,reduced=false,interval=0){
     p.impact={front:Math.cos(angle),side:Math.sin(angle),blocked,
       force:.56+ease(loss/(f.maxHp*.16))};
   }else p.hit=Math.max(0,p.hit-4*dt);
-  p.death=f.hp?0:Math.min(1,p.death+dt*1.58);
+  p.death=f.hp?0:Math.min(1,p.death+dt*(d.winner&&!reduced?.95:1.58));
   p.hp=f.hp;p.shield=f.shield;p.f=f;p.size=size;
 
-  // Basic attacks resolve instantly in a duel. Raise the weapon in range
+  // A stance duel shows the real windup. In older recordings basic attacks
+  // resolve instantly. Raise the weapon in range
   // during the last two cooldown ticks and meet the confirmed hit at .44.
   // An aimed cast uses a quick release, never a speculative attack.
   const kit=fighterKit(f);
@@ -64,23 +69,26 @@ export function duelPose(actors,d,f,partial,dt,size,reduced=false,interval=0){
   const fighting=f.hp>0&&!f.stun&&!d.winner&&d.tick>=d.start;
   const ready=fighting&&(nearest<kit.range+1.5||f.attack);
   const fresh=f.attack&&(f.attack>p.lastAttack||p.lastAttack===undefined||
-    tick&&f.cd.basic>p.basic);
+    !f.stance&&tick&&f.cd.basic>p.basic);
   if(fresh){
     p.swings++;
-    p.strike=d.effects.some(e=>e.seat===f.seat&&e.kind==='strike'&&e.life===e.maxLife);
+    p.strike=d.effects.some(e=>e.seat===f.seat&&(e.kind==='strike'||e.kind==='miss')&&e.life===e.maxLife);
   }
   let attack=Infinity;
-  if(fighting&&f.attack){
+  if(fighting&&f.swing){
+    attack=.44*clamp01((f.swing.from-f.swing.left+partial)/f.swing.from);
+  }else if(fighting&&f.attack){
     const t=clamp01((4-f.attack+partial)*.25);
-    attack=p.strike?.44+.56*t:t<.18?.44*t/.18:.44+.56*(t-.18)/.82;
-  }else if(fighting&&nearest<=kit.range&&f.cd.basic>0&&f.cd.basic<=2){
+    // Hold the moment of contact for an instant.
+    attack=p.strike?.44+.56*clamp01((t-.14)/.86):t<.18?.44*t/.18:.44+.56*(t-.18)/.82;
+  }else if(fighting&&!f.stance&&nearest<=kit.range&&f.cd.basic>0&&f.cd.basic<=2){
     attack=.44*clamp01((2-f.cd.basic+partial)/2);
   }
   p.basic=f.cd.basic;p.lastAttack=f.attack;
   p.motion={delta:dt,distance,travel:p.travel,speed:kit.speed*10/size,turn,
-    walk:!snap&&fighting&&(!interval||distance>0)?clamp01(Math.hypot(p.tx-p.ax,p.tz-p.az)/kit.speed):0,
+    walk:!snap&&!p.dash&&fighting?clamp01(step/kit.speed):0,
     ready:lerp(p.motion?.ready||0,ready?1:0,1-Math.exp(-dt*18)),
     tight:ease((2-nearest)/.9),attack,attackIndex:p.swings+Number(!f.attack),
-    death:p.death,fall:p.death?p.impact:undefined,spawn:1,hit:p.hit,impact:p.hit?p.impact:undefined,guard:f.shield?.789:0};
+    death:p.death,fall:p.death?p.impact:undefined,spawn:1,hit:p.hit,impact:p.hit?p.impact:undefined,guard:f.guard?1:f.shield?.789:0};
   return p;
 }

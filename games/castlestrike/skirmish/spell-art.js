@@ -11,6 +11,14 @@ const dash=['tide',
   'M22 32 29 27 36 34 28 41ZM24 10 47 5 45 12 24 17Z',
   'M0 39 25 38 15 42ZM1 53 30 48 22 54ZM18 60 57 52 45 58Z'];
 
+// Parry belongs to every hero too: a shield that turns a blade aside.
+const guard=['sun',
+  'M14 12 32 6 50 12V31Q49 48 32 58 15 48 14 31Z',
+  'M32 11 45 16V31Q44 44 32 52Z',
+  'M19 16 30 12V17L20 21ZM19 26 23 24V36Z',
+  'M26 27 32 18 38 27 47 32 38 37 32 46 26 37 17 32Z',
+  'M44 4 60 20 57 23 41 7ZM50 0 64 14 62 16 48 2Z'];
+
 // Backlight, shadow plane, polished midtone, edge light and inlay.
 // Distinct materials let each kit mix metal, fire, frost and other magic.
 const pigments={
@@ -70,7 +78,7 @@ function paint([palette,shape,shade,glint,accent,trail]){
 export function rune({icon}){
   if(!cache.has(icon)){
     const [hero,key]=icon.split('-');
-    const art=icon==='dash'?dash:heroes[hero][key];
+    const art=icon==='dash'?dash:icon==='guard'?guard:heroes[hero][key];
     cache.set(icon,'<i class="spell-rune" aria-hidden="true" data-spell-icon="'+icon+'">'+
       '<img alt="" draggable="false" src="'+paint(art)+'"></i>');
   }
