@@ -1583,6 +1583,7 @@ function conclude() {
   collapseUntil=performance.now()+1350;
 }
 let nextFrame=0;
+const dialogs=document.getElementsByTagName('dialog'); // stays current, without a search every frame
 function frame(now) {
   requestAnimationFrame(frame);
   if(cinema?.active)return;
@@ -1603,7 +1604,8 @@ function frame(now) {
   const s=game.state;
   // Interpolated movement and camera input follow the display refresh rate.
   // Only throttle when the player is looking at a dialog over the match.
-  const covered=!!document.querySelector('dialog[open]');
+  let covered=false;
+  for(const dialog of dialogs)if(dialog.open){covered=true;break;}
   if(covered&&now+.8<nextFrame)return;
   nextFrame=covered?now+1000/30:0;
   const elapsed=previous?Math.max(0,(now-previous)/1000):0,dt=Math.min(.25,elapsed);

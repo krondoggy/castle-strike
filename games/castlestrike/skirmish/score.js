@@ -1,4 +1,4 @@
-import { signatureBuffer } from './signatures.js';
+import { signatureBuffer, signatureSteps } from './signatures.js';
 import { BattleAudio, RECORDINGS } from '../src/audio.js';
 import { CARDS } from './armies.js';
 import { LESSONS } from './specials.js';
@@ -129,18 +129,25 @@ export class SkirmishAudio extends BattleAudio {
       for(let level=1;level<=specialLevel;level++)add(id,LESSONS[id][level-1].style,level);
     }
     if(scheduled||!queue.size)return;
-    let misses=0;
+    // A 240 Hz display leaves only a millisecond or two of each frame idle.
+    // Bake in small steps, and give up only when there is no idle time at all.
+    let misses=0,baking=null;
     const next=deadline=>{
-      if(!audible()||misses>=12){queue.clear();return;}
-      if(deadline.timeRemaining()<6)misses++;
-      else{
-        misses=0;
-        for(const [key,args] of queue){
-          queue.delete(key);
-          if(this.effectBuffers.has(key))continue;
-          this.effectBuffers.set(key,signatureBuffer(this.context,...args));
-          break;
+      if(!audible()||misses>=24){queue.clear();return;}
+      if(deadline.timeRemaining()<=1)misses++;
+      else misses=0;
+      while(queue.size&&deadline.timeRemaining()>1){
+        if(!baking){
+          const [key,args]=queue.entries().next().value;
+          if(this.effectBuffers.has(key)){queue.delete(key);continue;}
+          baking={key,steps:signatureSteps(this.context,...args)};
         }
+        const {key,steps}=baking,{done,value}=steps.next();
+        if(!done&&!this.effectBuffers.has(key))continue;
+        // A cast that could not wait has already made its own copy.
+        if(done&&!this.effectBuffers.has(key))this.effectBuffers.set(key,value);
+        queue.delete(key);baking=null;
+        if(done)break;
       }
       if(queue.size)requestIdleCallback(next);
     };

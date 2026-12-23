@@ -29,10 +29,10 @@ import { Aftermath } from './aftermath.js';
 import { paintDuelGround } from './royal-decree.js';
 import { Clashes } from './clashes.js';
 import { Battlefield } from '../src/battlefield.js';
-import { ImpactBatches } from '../src/combat-effects.js';
+import { ImpactBatches, createCombatEffect, disposeCombatEffect } from '../src/combat-effects.js';
 import { getAttackReach } from '../src/tactics.js';
 import { ease, lerp } from '../src/render-motion.js';
-import { part, bakedMesh } from '../src/unit-models.js';
+import { part, bakedMesh, createUnitModel } from '../src/unit-models.js';
 import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, bridgeState, teamSize } from './lineup.js';
 
 import { FIELD,RANKS,FILES,CAPACITY,TEAM_LIMIT,YARD_WIDTH,YARD_DEPTH,works,estate,estates,ESTATE_X,ESTATE_WIDTH,ESTATE_DEPTH } from './board.js';
@@ -485,6 +485,11 @@ export class WarField extends Battlefield {
     }
     this.troopBatches.sync();
   }
+  _flagInView(group){
+    const {12:x,14:z}=group.matrixWorld.elements;
+    return Math.abs(x-this.center.x)<this.width/2+12&&
+      Math.abs(z-this.center.z)<this.width*this.viewHeight/this.viewWidth*.8+24;
+  }
   _effectInView(f){
     // Don't allocate spell meshes for a fight across the map. Check the
     // whole path so incoming shots and beams can start outside the camera.
@@ -655,7 +660,7 @@ export class WarField extends Battlefield {
   }
   heroLevels(s){
     const c=this.ink,now=performance.now();
-    const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm=this.reducedMotion;
     // Remember each commander's last level. A lower one means a new match.
     const rises=this.heroRises??=new Map();
     for(const [i,l] of s.muster.leaders.entries()){
@@ -753,13 +758,33 @@ export class WarField extends Battlefield {
     this.sizePerSide=size;
     this.sun.shadow.needsUpdate=true;
   }
+  // The first arrow or lightning bolt used to stop the battle while its shader
+  // compiled, and the last one to fade threw the shader away again. Keep one
+  // of each kind for as long as the battlefield exists.
+  rehearse(){
+    if(this.rehearsal)return;
+    const kit=this.rehearsal=new THREE.Group();
+    const shot={team:'player',x:0,z:0,tx:4,tz:0,life:.5,maxLife:1,radius:0,startedAt:0};
+    for(const [unitId,phase,semanticKind] of [['archer','release','arrow'],['mage','release','bolt'],['ballista','release','siege'],
+      ['mage','ability','chain'],['druid','ability','heal'],['oak','ability','root'],['shaman','ability','rally']])
+      kit.add(createCombatEffect({...shot,unitId,phase,semanticKind},'high',this.groundHeight));
+    for(const semanticKind of ['melee','arrow','siege'])
+      this.impactBatches.add({...shot,unitId:'footman',phase:'impact',semanticKind},'high',0,false,this.groundHeight);
+    this.impactBatches.begin();
+    const soldier=createUnitModel('footman');
+    this.troopBatches.sample(soldier);
+    kit.add(soldier);
+  }
   async warm(preview,current){
     let shaders;
     if(this.renderer){
       // Start shader compilation before the road so the driver and CPU can
       // work in parallel. The normal first render also covers older drivers.
       this._syncStructures(preview,true);
-      shaders=this.renderer.compileAsync(this.scene,this.camera).catch(()=>{});
+      this.rehearse();
+      shaders=Promise.all([this.renderer.compileAsync(this.scene,this.camera),
+        this.renderer.compileAsync(this.rehearsal,this.camera,this.scene),
+        this.renderer.compileAsync(this.troopBatches.draws,this.camera,this.scene)]).catch(()=>{});
     }
     if(!await inSlices(this.prepareGround(teamSize(preview)),current))return;
     if(this.renderer){
@@ -873,6 +898,7 @@ export class WarField extends Battlefield {
     this.objectiveArt?.destroy();
     this.townWorks?.destroy();
     this.aftermath.scars.destroy();
+    this.rehearsal?.children.forEach(item=>{if(item.userData.mode)disposeCombatEffect(item);});
     this.impactBatches?.destroy();
     this.troopBatches?.destroy();
     this.fx.remove();

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SkirmishAudio } from '../skirmish/score.js';
+import { signatureBuffer } from '../skirmish/signatures.js';
 
 function setup(t){
   const idle=[],original=globalThis.requestIdleCallback;
@@ -70,4 +71,20 @@ test('busy devices never force a bake or poll forever when idle time is scarce',
   delete globalThis.requestIdleCallback;
   audio.warmSignatures(troops);
   assert.equal(audio.effectBuffers.size,0);
+});
+
+test('a 240 Hz display bakes in small steps between frames and gets the same sound',t=>{
+  const {audio,idle}=setup(t);
+  audio.warmSignatures([{unitId:'mage'}]);
+  let turns=0;
+  while(idle.length){
+    // Two steps fit in each idle gap.
+    let asked=0;
+    idle.shift()({timeRemaining:()=>asked++<3?2:0});
+    assert.ok(++turns<2000);
+  }
+  assert.ok(turns>10,'the work is spread over many frames');
+  const warmed=audio.effectBuffers.get('special-mage').getChannelData(0);
+  const direct=signatureBuffer(audio.context,'mage').getChannelData(0);
+  assert.deepEqual(warmed,direct);
 });

@@ -77,6 +77,7 @@ export function createDisplay(dialog,canvas,buttons,listen){
       // Blend articulated poses and framing, keeping drag rotation live.
       const remaining=1-ease(elapsed/.18);
       for(const {joint,rotation,position} of transition.joints){
+        joint.updateMatrix();
         joint.quaternion.slerp(rotation,remaining);
         joint.position.lerp(position,remaining);
       }
@@ -101,7 +102,7 @@ export function createDisplay(dialog,canvas,buttons,listen){
   function play(mode){
     transition=scale&&!reduce.matches?{
       y:figure.position.y,scale,
-      joints:figure.userData.joints.map(joint=>({
+      joints:figure.userData.joints.map(joint=>(joint.updateMatrix(),{
         joint,rotation:joint.quaternion.clone(),position:joint.position.clone(),
       })),
     }:null;

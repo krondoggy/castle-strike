@@ -140,11 +140,20 @@ const accents={
   pollen:({bell,flap},f)=>{bell(.08,f*8,.25);flap(0,6,.05,f*12,.4);},brass:({metal,horn},f)=>{metal(.03,f*3,.4);horn(.07,.26,f*2,1,.3);},
 };
 const order=Object.keys(LOOKS);
-export function signatureBuffer(context,id,style,lesson=1){
+export function signatureBuffer(...args){
+  const steps=signatureSteps(...args);
+  for(;;){const {done,value}=steps.next();if(done)return value;}
+}
+// The same work in pieces well under a millisecond long, so a fast display
+// never waits for a sound. Returns the finished buffer.
+const SLICE=3000;
+export function* signatureSteps(context,id,style,lesson=1){
   const rate=24000,buffer=context.createBuffer(1,style?17600:Math.round(rate*1.2),rate),out=buffer.getChannelData(0);
   let seed=7193;
   const rand=()=> (seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296;
-  function sound(at,duration,hz,end,volume,shape='tone',fade=.003,decay=shape==='throat'?1.6:3.4){
+  const score=[];
+  const sound=(...part)=>{score.push(part);};
+  function* render(at,duration,hz,end,volume,shape='tone',fade=.003,decay=shape==='throat'?1.6:3.4){
     let phi=0,lo=0,dc=0;
     const offset=Math.floor(at*rate);
     for(let j=0;j<duration*rate&&j+offset<out.length;j++){
@@ -160,6 +169,7 @@ export function signatureBuffer(context,id,style,lesson=1){
       }else value=Math.sin(phi);
       const envelope=Math.min(1,t/fade)*(1-u)**decay;
       out[offset+j]+=volume*value*envelope;
+      if(j%SLICE===SLICE-1)yield;
     }
   }
   const wind=(at,d,f,g,k=1)=>sound(at,d,f,g,.67*k,'wind',.017);
@@ -198,6 +208,10 @@ export function signatureBuffer(context,id,style,lesson=1){
       metal:(t,a,v)=>metal(t,a*k,v),pluck:(t,a)=>pluck(t,a*k),bell:(t,a,v)=>bell(t,a*k,v),spray:(t,n,l,a)=>spray(t,n,l,a*k)},lesson);
     accents[LOOKS[id].m](kit,f);
   }else tracks[id](kit);
+  for(const part of score){
+    yield* render(...part);
+    yield;
+  }
   // Two quiet early reflections, normalized with the direct sound.
   for(let j=out.length-1;j>=0;j--)out[j]+=(out[j-853]||0)*.15+(out[j-2139]||0)*.087;
   let peak=.001;

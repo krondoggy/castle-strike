@@ -248,8 +248,9 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, {
   } };
 }
 
-export function animateFlags(flags, time) {
+export function animateFlags(flags, time, seen) {
   for (let n = 0; n < flags.length; n++) {
+    if (seen && !seen(flags[n])) continue;
     const group = flags[n], mesh = group.userData.flag, base = group.userData.original, attr = mesh.geometry.attributes.position;
     for (let i = 0; i < attr.count; i++) {
       const x = base[i * 3], y = base[i * 3 + 1];

@@ -510,7 +510,7 @@ export class Battlefield {
     if (this.fallback) { this._renderFallback(this.renderedState); this._refreshHover(); return; }
     if (this.contextLost) return;
     this._syncStructures(this.renderedState,newMatch); this._syncUnits(frame.units); this._syncEffects(frame.effects);
-    this.world.animate(this.time, state.control || 0); animateFlags(this.flags, this.time);
+    this.world.animate(this.time, state.control || 0); animateFlags(this.flags, this.time, this._flagInView && (group => this._flagInView(group)));
     if (this.targeting) { this.targetEdge.material.opacity = .77 + Math.sin(this.time * 5) * .15; this.targetReticle.rotation.y = this.time * .4; }
     this.renderer.render(this.scene, this.camera);
     this._refreshHover();

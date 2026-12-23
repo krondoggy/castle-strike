@@ -385,6 +385,16 @@ export function setHeroStage(root,stage=1){
   if(d.heroStage!==stage)refit(root,d.compact,stage);
 }
 
+// A pose turns each joint many times before it is drawn. Work out the final
+// rotation once, when the joint's matrix is built.
+function settle(){
+  if(this.userData.turned){
+    this.quaternion.setFromEuler(this.rotation,false);
+    this.userData.turned=false;
+  }
+  THREE.Object3D.prototype.updateMatrix.call(this);
+}
+
 export function createUnitModel(model,team='player',compact=false,siegeKit){
   const {chunks,scale,...spec}=template(model,team,compact,1,siegeKit),root=new THREE.Group(),limbs={};
   for(const {name,parent,geometry,offset} of chunks){
@@ -393,6 +403,8 @@ export function createUnitModel(model,team='player',compact=false,siegeKit){
     if(name==='wingL')mesh.scale.x=-1;
     mesh.position.fromArray(offset);
     mesh.userData.restPosition=mesh.position.clone();
+    mesh.rotation._onChange(()=>{mesh.userData.turned=true;});
+    mesh.updateMatrix=settle;
     mesh.castShadow=mesh.receiveShadow=true;
     (parent?limbs[parent]:root).add(mesh);
     limbs[name]=mesh;
