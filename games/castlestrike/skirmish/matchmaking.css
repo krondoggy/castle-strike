@@ -110,8 +110,8 @@
   #menu #tip .starting-facts{font-size:10px;gap:6px}
 }
 
-#briefing,#lobby,#friendly{width:min(95vw,500px);padding:22px 26px 26px;overscroll-behavior:contain}
-:is(#briefing,#lobby,#friendly) header{
+#briefing,#lobby,#friendly,#party{width:min(95vw,500px);padding:22px 26px 26px;overscroll-behavior:contain}
+:is(#briefing,#lobby,#friendly,#party) header{
   padding:17px;box-shadow:inset 0 -1px #cca05b9c,inset 0 0 10px #070711;
   background:linear-gradient(95deg,#090712ed 0%,#08080ed6 35%,#0a08100a),var(--realms)
 }
@@ -121,7 +121,7 @@
 #briefing header .crest,#brief-unit .art,#lobby .art{
   border:2px ridge #c8954e;box-shadow:0 0 0 1px #060606,0 2px 6px #02010a80
 }
-:is(#briefing,#lobby,#friendly) h2{margin:3px 0 0;line-height:1.1}
+:is(#briefing,#lobby,#friendly,#party) h2{margin:3px 0 0;line-height:1.1}
 #briefing ol{padding:0;margin:10px 0;list-style:none}
 #briefing li{display:flex;align-items:center;gap:14px;padding:10px 6px;font-size:14px;line-height:1.48}
 #briefing li b{display:block;font:800 16px/1.4 var(--serif);color:var(--gilt);margin-bottom:1px}
@@ -138,34 +138,34 @@
   padding:10px 3px;border-block:1px solid #976e3d88;text-align:center;line-height:1.4;
   background:#0b090e99;color:#ffe0a4;font-size:13px;font-weight:650;text-wrap:balance
 }
-:is(#brief-status,#lobby-status,#friend-status):not(:empty){margin:12px auto 0;text-align:center;color:#f2dbb2;font-size:13px}
+:is(#brief-status,#lobby-status,#friend-status,#party-status):not(:empty){margin:12px auto 0;text-align:center;color:#f2dbb2;font-size:13px}
 #briefing .brief-actions{display:grid;grid-template-columns:1fr 2.2fr;gap:12px;margin-top:15px}
 #briefing .brief-actions button{margin:0;min-height:46px;letter-spacing:.01em}
 #briefing .brief-actions .gold{font-size:16px}
 
 #lobby{width:min(95vw,535px)}
-:is(#lobby,#friendly) header{background:linear-gradient(90deg,#0b0912f5,#111021a6,transparent),url(../assets/ui/gate-vista.webp) 85% 35% / cover}
+:is(#lobby,#friendly,#party) header{background:linear-gradient(90deg,#0b0912f5,#111021a6,transparent),url(../assets/ui/gate-vista.webp) 85% 35% / cover}
 #lobby :is(nav,#formats,#challenge-form),#friend-formats{display:flex;gap:7px;margin:15px 0}
-:is(#lobby,#friendly) button:not(.gold,.close){min-height:37px;padding:5px 12px;margin:0;width:auto}
+:is(#lobby,#friendly,#party) button:not(.gold,.close){min-height:37px;padding:5px 12px;margin:0;width:auto}
 #lobby :is(nav,#formats) button,#friend-formats button{flex:1}
 #lobby nav button{font:750 15px var(--serif)}
 #lobby #formats button{min-height:32px}
-:is(#lobby,#friendly) :is(input,select){
+:is(#lobby,#friendly,#party) :is(input,select){
   min-width:0;border:1px solid #9b794b;border-radius:2px;background:#0c0c12;color:#fff3d5;
   padding:9px 10px;font:500 15px Inter,sans-serif;user-select:text;-webkit-user-select:text;
 }
-:is(#lobby,#friendly) :is(input,select):focus{outline:2px solid #ffd27e;outline-offset:1px}
-:is(#lobby,#friendly) input,#friend-faction{width:100%}
-:is(#lobby,#friendly) input::placeholder{color:#aaa596}
-:is(#lobby,#friendly) p{color:#d2c6ad;font-size:13px;line-height:1.5;margin:10px 0;text-wrap:pretty}
-:is(#lobby,#friendly) :is(label,legend){display:block;font-weight:700;font-size:14px;color:#f6d996;margin-bottom:7px}
-:is(#lobby,#friendly) fieldset{border:none;padding:0;min-width:0;margin:16px 0}
+:is(#lobby,#friendly,#party) :is(input,select):focus{outline:2px solid #ffd27e;outline-offset:1px}
+:is(#lobby,#friendly,#party) input,#friend-faction{width:100%}
+:is(#lobby,#friendly,#party) input::placeholder{color:#aaa596}
+:is(#lobby,#friendly,#party) p{color:#d2c6ad;font-size:13px;line-height:1.5;margin:10px 0;text-wrap:pretty}
+:is(#lobby,#friendly,#party) :is(label,legend){display:block;font-weight:700;font-size:14px;color:#f6d996;margin-bottom:7px}
+:is(#lobby,#friendly,#party) fieldset{border:none;padding:0;min-width:0;margin:16px 0}
 #avatars,#friend-avatars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
-:is(#lobby,#friendly) :is(#avatars,#friend-avatars) button{padding:3px}
-:is(#lobby,#friendly) fieldset button[aria-pressed=true]{box-shadow:0 0 7px #ffcb6699,inset 0 0 0 2px #ffd27e}
-:is(#lobby,#friendly) fieldset button[aria-pressed=false]{filter:saturate(.75) brightness(.85)}
-:is(#lobby,#friendly) fieldset button:hover{filter:brightness(1.15)}
-:is(#lobby,#friendly) .art{display:block;aspect-ratio:1;flex:none}
+:is(#lobby,#friendly,#party) :is(#avatars,#friend-avatars) button{padding:3px}
+:is(#lobby,#friendly,#party) fieldset button[aria-pressed=true]{box-shadow:0 0 7px #ffcb6699,inset 0 0 0 2px #ffd27e}
+:is(#lobby,#friendly,#party) fieldset button[aria-pressed=false]{filter:saturate(.75) brightness(.85)}
+:is(#lobby,#friendly,#party) fieldset button:hover{filter:brightness(1.15)}
+:is(#lobby,#friendly,#party) .art{display:block;aspect-ratio:1;flex:none}
 :is(#avatars,#friend-avatars) .art{width:100%;border:0}
 .friend-profile{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .friend-profile>div{min-width:0}
@@ -201,9 +201,9 @@
   color:#ffda87;background:#120d0cee;border:1px solid #b69553;pointer-events:none
 }
 @media(max-width:490px){
-  #briefing,#lobby,#friendly{padding:15px 17px 20px}
-  :is(#briefing,#lobby,#friendly) header{padding:14px 10px}
-  :is(#briefing,#lobby,#friendly) h2{font-size:23px}
+  #briefing,#lobby,#friendly,#party{padding:15px 17px 20px}
+  :is(#briefing,#lobby,#friendly,#party) header{padding:14px 10px}
+  :is(#briefing,#lobby,#friendly,#party) h2{font-size:23px}
   #briefing .eyebrow{font-size:11px}
   #briefing li{font-size:13px;padding:9px 0;gap:8px}
   #briefing li b{font-size:14px}
@@ -218,7 +218,7 @@
   #lobby strong{font-size:13px}
   #lobby #rivals button:not(.close){padding:4px 7px;font-size:12px}
   #lobby #identity>span,#lobby .commander>span{font-size:13px}
-  :is(#lobby,#friendly) input,#friend-faction{font-size:16px}
+  :is(#lobby,#friendly,#party) input,#friend-faction{font-size:16px}
   #lobby #ranked-options label{font-size:12px}
   #lobby #ranked-options select{padding:8px 2px}
   #avatars,#friend-avatars{gap:4px}
@@ -385,3 +385,25 @@
 #friend-as img,#friend-as canvas,#friend-as>:first-child{width:44px;height:44px;flex:none}
 #friend-as small{display:block;font:700 10px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#bfae8e}
 #friend-as b{font:800 17px var(--serif);color:var(--gilt)}
+/* A friend lobby: two seats, one link. */
+#party [hidden]{display:none}
+#party-seats{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:7px}
+#party-seats li{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 10px;border:1px solid #9b794b;background:linear-gradient(110deg,#202f4f,#070917bb)}
+#party-seats .art,#party-seats .empty i{width:40px;aspect-ratio:1;flex:none;border:2px ridge #c8954e}
+#party-seats .empty i{display:grid;place-items:center;font:800 18px var(--serif);color:#b9a888;background:#0c0c12}
+#party-seats .empty{border-style:dashed;background:#0b0c14}
+#party-seats div{flex:1;min-width:0}
+#party-seats b{display:block;overflow-wrap:anywhere}
+#party-seats small{display:block;margin-top:3px;font-size:12px;color:#d5c6ad}
+#party-seats span{font:600 12px Inter,sans-serif;color:#ffdc8b}
+#party-share{margin-top:14px}
+.party-send{display:flex;gap:8px}
+#party .party-send button{flex:none;background:linear-gradient(#364c6e,#101a2e);color:#ffecc3}
+.party-setup{display:flex;align-items:center;gap:12px;margin-top:14px}
+#party .party-setup label{margin:0}
+.party-setup select{flex:1}
+#party-formats{display:flex;gap:7px;margin-top:10px}
+#party-formats button{flex:1}
+#party-formats button:disabled{opacity:.6}
+#party .gold{width:100%;min-height:47px;margin:4px 0 0;font-size:16px}
+#party #party-wait,#party #party-rule{text-align:center;text-wrap:balance}

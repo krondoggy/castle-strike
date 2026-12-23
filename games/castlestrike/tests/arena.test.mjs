@@ -20,6 +20,8 @@ async function setup(t, options = {}) {
   const start = () => createArena({file, now:() => time, pick:list => list[0], ...options});
   let arena = start();
   const server = createServer((req,res) => arena(req,res));
+  // A long replay blocks this process. Don't drop the idle connection meanwhile.
+  server.keepAliveTimeout = 0;
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => {
     arena.close();
@@ -324,7 +326,7 @@ test('ranked vs AI runs a server-side battle against the Squire with its own lad
   assert.equal(resigned.delta,-23);
   assert.equal(resigned.me.ai.rating,977);
   assert.deepEqual(resigned.hall.ai.map(p=>p.ai.rating),[1000,977]);
-  assert.deepEqual(resigned.hall.battles,{ranked:0,ai:0});
+  assert.deepEqual(resigned.hall.battles,{ranked:0,ai:0,friends:0});
   restart();
   const lobby = await a('lobby');
   assert.deepEqual(lobby.me.ai,{rating:977,wins:0,losses:1,best:null,top:-1});
@@ -361,7 +363,7 @@ test('the public summary counts visitors and battles without a session', async t
   await fight(1);
   const {match:{id}} = await a('lobby');
   const busy = await look();
-  assert.deepEqual(busy.battles,{ranked:1, ai:0});
+  assert.deepEqual(busy.battles,{ranked:1, ai:0, friends:0});
   assert.ok(busy.online >= 2);
   const result = await a('resign',{id});
   // A public poll just before the result must not leave a cached pre-match board.
@@ -613,4 +615,59 @@ test('a search ends when the player leaves, stops, or starts another battle', as
   await b('accept',{id:await invite(1)});
   assert.equal((await b('unqueue')).queue,null);
   assert.ok((await b('lobby')).match);
+});
+
+test('a friend lobby seats two players, keeps their factions and never touches ratings', async t => {
+  const {a,b,other,wait} = await setup(t);
+  await other('host',{teamSize:1,faction:'storm'},401);
+  await a('host',{teamSize:1,faction:'fake'},400);
+  const {party:{id}} = await a('host',{teamSize:1,faction:'storm'});
+  await a('launch',{id},409);
+  const joined = await b('join',{id,faction:'storm'});
+  assert.deepEqual(joined.party.members.map(m => [m.name,m.faction]),[['Atlas','storm'],['Bea','storm']]);
+  await other('signup',{name:'Cee',avatar:'oath'});
+  await other('join',{id,faction:'oath'},409);
+  await other('party',{id},404);
+  await b('arrange',{id,teamSize:2},403);
+  await b('launch',{id},403);
+  await b('arrange',{id,faction:'grove'});
+  await a('arrange',{id,teamSize:2});
+  const {match} = await a('launch',{id});
+  assert.equal((await b('party',{id})).match.id,match.id);
+  await a('ready',{id:match.id});
+  const live = await b('ready',{id:match.id});
+  assert.deepEqual([live.friendly,live.teamSize,live.faction,live.opponentFaction,live.rating],[true,2,'storm','grove',null]);
+  await a('launch',{id},409);
+  await b('resign',{id:match.id});
+  const over = await a('sync',{id:match.id});
+  assert.deepEqual([over.winner,over.delta,over.rating],[0,0,null]);
+  assert.equal(over.me.stats[2].wins,0);
+  assert.deepEqual(over.hall.battles,{ranked:0,ai:0,friends:0});
+  // The lobby is still there for another battle.
+  assert.equal((await a('party',{id})).match,null);
+  await b('party',{id});
+  const again = await a('launch',{id});
+  assert.notEqual(again.match.id,match.id);
+  await a('cancel',{id:again.match.id});
+  wait(21000);
+  await a('party',{id});
+  assert.equal((await a('party',{id})).party.members[1].away,true);
+  await a('launch',{id},409);
+});
+
+test('a friend lobby waits ten minutes, passes to the next host and closes when empty', async t => {
+  const {a,b,wait} = await setup(t);
+  const {party:{id}} = await a('host',{teamSize:1,faction:'storm'});
+  // Sending the link from another app must not close the lobby.
+  for (let i = 0; i < 9; i++) { wait(60000); await b('lobby'); }
+  await b('join',{id,faction:'oath'});
+  await a('leave',{id});
+  assert.equal((await b('party',{id})).party.host,'Bea');
+  await a('party',{id},404);
+  const second = await a('host',{teamSize:1,faction:'storm'});
+  await b('join',{id:second.party.id,faction:'oath'});
+  await a('join',{id,faction:'storm'},404);
+  wait(600000);
+  await b('lobby');
+  await b('party',{id:second.party.id},404);
 });

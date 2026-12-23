@@ -16,6 +16,29 @@ export const isPreview = unit => unit.rosterId === 'plan' || unit.id?.startsWith
 const heading = unit => Number.isFinite(unit.heading) ? unit.heading : unit.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
 const contactHeight = unit => unit?.flying || UNIT_MAP[unit?.unitId]?.role === 'flying' ? 5.5 : 1.5;
 
+// Missiles leave from the bow, the hand or the head of the staff, measured
+// forward and up from the shooter's feet at the moment of release.
+const muzzles={archer:[1.35,1.95],headhunter:[1.1,2.1],shaman:[1.6,1.7],mage:[1.7,1.7],priest:[1.7,1.7],
+  necromancer:[1.7,1.7],banshee:[.9,1.9],grunt:[.95,1.2],cryptfiend:[1.1,1.2],
+  gryphon:[1.5,4.1],wyvern:[1.5,4.1],frostwyrm:[1.6,4.1],
+  ballista:[1.6,1.9],demolisher:[.6,3.2],graveengine:[0,2.4]};
+for (const [rig, ids] of Object.entries({archer:['aurelia','linnet','astrid'],headhunter:['razka','skadi'],
+  shaman:['varka'],mage:['nyxara','ilyra'],priest:['cael','lucan','mira'],banshee:['vesper']}))
+  for (const id of ids) muzzles[id] = muzzles[rig];
+// Everything in the arrow family except spinning axes and drumbeats sticks.
+const lodges=id=>!!id&&!['razka','drummer','engineer','cryptfiend','wyvern'].includes(id);
+const lodging=.3; // seconds an arrow stays in whatever it struck
+export function launchPoint(unit, tx, tz) {
+  const def = UNIT_MAP[unit?.unitId];
+  const point = !unit?.siegeKit && (muzzles[def?.id] || muzzles[def?.rig]);
+  if (!point) return null;
+  const dx = tx - unit.x, dz = tz - unit.z, distance = Math.hypot(dx, dz);
+  if (!distance) return null;
+  // Never start past the target when a fight closes to arm's length.
+  const reach = Math.min(point[0], distance * .4) / distance;
+  return { x: unit.x + dx * reach, z: unit.z + dz * reach, y: point[1] };
+}
+
 // Advance a critically damped turn analytically. Feeding the target yaw straight
 // to the spring avoids first waiting for a linear blend of two simulation poses.
 export function faceToward(record, target, dt, rate, snap = false) {
@@ -229,7 +252,9 @@ export class BattleMotion {
         // adding another cosmetic delay would separate a hit from its damage.
         const source = displayed.get(effect.sourceId || effect.sourceUnitId), target = displayed.get(effect.targetId || effect.targetUnitId);
         const sourceY = source?.kind === 'gate' && effect.semanticKind === 'arrow' ? 3.1 : contactHeight(source);
-        this.effects.set(effect.id, { ...effect, sourceY, sourceX:source?.x, sourceZ:source?.z,
+        const launch = effect.phase === 'release' && ['arrow','bolt','siege'].includes(effect.semanticKind) && source?.unitId
+          ? launchPoint(source, effect.tx ?? effect.x, effect.tz ?? effect.z) : null;
+        this.effects.set(effect.id, { ...effect, ...(launch && { x:launch.x, z:launch.z }), sourceY:launch?.y ?? sourceY, sourceX:source?.x, sourceZ:source?.z,
           attackIndex:source?.motion?.attackIndex ?? source?.attacks, targetY: contactHeight(target),
           startedAt: Number.isFinite(effect.startedAt) ? effect.startedAt : tick - ((effect.maxLife || 1) - effect.life) });
       } else {
@@ -246,7 +271,15 @@ export class BattleMotion {
         if (target && target.kind !== 'gate') { effect.tx = target.x; effect.tz = target.z; effect.targetY = contactHeight(target); }
       }
       const elapsed = this.time - effect.startedAt;
-      if (elapsed >= (effect.maxLife || 1)) { this.effects.delete(id); continue; }
+      if (elapsed >= (effect.maxLife || 1)) {
+        // An arrow that found its mark stays lodged for a moment and moves
+        // with the target. The damage has already landed on its own tick.
+        const stuck = (elapsed - (effect.maxLife || 1)) / lodging;
+        const victim = effect.phase === 'release' && lodges(effect.unitId) && effect.semanticKind === 'arrow' && displayed.get(effect.targetId);
+        if (victim && stuck < 1) effects.push({ ...effect, life:.001, stuck });
+        else this.effects.delete(id);
+        continue;
+      }
       if (elapsed < 0) continue;
       effects.push({ ...effect, life: (effect.maxLife || 1) - elapsed });
       // Match ability gestures to the frame where combat actually emits the

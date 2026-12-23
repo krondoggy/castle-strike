@@ -192,7 +192,7 @@
           <p id="online-note"></p>
           <div class="commission">
             <button id="online" class="gold" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span>Find a match</span></button>
-            <button id="invite" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2M19 6v8m-4-4h8"/></svg><span>Invite a friend</span></button>
+            <button id="invite" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2M19 6v8m-4-4h8"/></svg><span>Play with a friend</span></button>
           </div>
         </div>
         <div id="ai-mode" role="tabpanel" aria-labelledby="mode-ai" hidden>
@@ -337,6 +337,30 @@
       </div>
     </div>
     <button id="retry" hidden>Reconnect</button>
+  </dialog>
+  <dialog id="party" aria-labelledby="party-title">
+    <header>
+      <button class="icon close" aria-label="Leave lobby">×</button>
+      <div class="eyebrow" id="party-mode">Unranked</div><h2 id="party-title">Play with a friend</h2>
+    </header>
+    <div id="party-content" hidden>
+      <ul id="party-seats" aria-live="polite"></ul>
+      <div id="party-share">
+        <label for="party-link">Send this link to your friend</label>
+        <div class="party-send"><input id="party-link" readonly><button id="party-copy">Copy link</button></div>
+      </div>
+      <div class="party-setup">
+        <label for="party-faction">Your faction</label><select id="party-faction"></select>
+      </div>
+      <div id="party-formats" role="group" aria-label="Battle size">
+        <button data-format="1">1v1</button><button data-format="2">2v2</button><button data-format="3">3v3</button>
+      </div>
+      <p id="party-rule"></p>
+      <button class="gold" id="party-start">Start battle</button>
+      <p id="party-wait" role="status"></p>
+    </div>
+    <div id="party-status" role="status"></div>
+    <button class="gold" id="party-new" hidden>Start a new lobby</button>
   </dialog>
   <dialog id="friendly" aria-labelledby="friend-title">
     <header>
