@@ -92,7 +92,7 @@ try{
     // Use actual Vanguard purchases at Keep I. Only accelerate the simulation.
     const reachDraft=()=>page.evaluate(wave=>{
       const {game:g,state:s}=castleStrike;
-      for(let n=0;n<5&&!s.muster.interlude;n++)g.update(Math.min(wave/10,(5*wave-s.muster.tick)/10));
+      for(let n=0;n<5&&!s.muster.interlude;n++)g.update(Math.min(wave/10,(5*wave-50-s.muster.tick)/10));
       return s.muster.ledger.rows[0].spent;
     },WAVE);
     const spent=await reachDraft();
@@ -114,7 +114,7 @@ try{
     assert.ok(initial>0&&initial<=Math.ceil(PICK_TICKS/10));
     await page.evaluate(()=>castleStrike.game.update(1.5));
     await page.waitForFunction(n=>parseInt(document.getElementById('hero-countdown').textContent)<n,initial);
-    assert.equal(await page.evaluate(()=>castleStrike.state.muster.tick),5*WAVE);
+    assert.equal(await page.evaluate(()=>castleStrike.state.muster.tick),5*WAVE-50);
     await click('#hero-claim');
     await page.waitForSelector('#hero-choice',{state:'hidden'});
     assert.deepEqual(await page.evaluate(()=>{

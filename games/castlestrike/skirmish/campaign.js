@@ -169,6 +169,13 @@ export function recordDuel(s,book,storage){
   return {firstClear,emperorFeat:feat,allFactions,personalBest,unlocked:promotion.unlocked};
 }
 export const WAVE=350; // tenths of a second per opposing pair
+// New battles send the first wave after 30 seconds. Later waves keep the full
+// interval. Saves and replays without the flag keep their first 35 seconds.
+export const QUICK_START=50;
+const head=m=>m.quickStart?QUICK_START:0;
+export const waveAt=(m,wave)=>wave*WAVE-head(m);
+export const waveOf=(m,tick=m.tick)=>Math.floor((tick+head(m))/WAVE);
+export const ticksToWave=m=>WAVE-(m.tick+head(m))%WAVE;
 export const BRIDGE_GUNS=20*60*10;
 // The guns use the same owner and payday as bridge income. Contested
 // ground or an enemy stepping onto an owned bridge cancels the shot.

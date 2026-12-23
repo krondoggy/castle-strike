@@ -8,6 +8,7 @@ import { createArena } from '../../../scripts/arena.mjs';
 import { FACTION, teams, matchTick } from '../skirmish/lineup.js';
 import { replica } from '../skirmish/online.js';
 import { writeFileSync } from 'node:fs';
+import { waveAt } from '../skirmish/campaign.js';
 import { AI_TIERS, unlockedTier } from '../skirmish/ai-tiers.js';
 import { encounter, rivalBeaten, rivalCount, sameDoctrine } from '../skirmish/campaign.js';
 
@@ -335,6 +336,45 @@ test('ranked vs AI runs a server-side battle against the Squire with its own lad
   assert.deepEqual(lobby.me.ai,{rating:977,wins:0,losses:1,best:null,top:-1,beaten:[0,0,0,0,0,0]});
   assert.deepEqual(lobby.ai.map(p => [p.name,p.ai.rating]),[['Bea',1000],['Atlas',977]]);
   assert.deepEqual(lobby.boards[1].map(p => p.stats[1].rating),[1000,1000]);
+});
+
+test('duel orders wait for the tick they name, count once and survive a deploy', async t => {
+  const {a,b,fight,wait,deploy} = await setup(t);
+  const id = await fight(1);
+  // Both captains stay connected while the battle moves on.
+  const pass = async ticks => {
+    for (let left = ticks; left > 0; left -= 400) {
+      wait(100 * Math.min(left,400));
+      await b('sync',{id});
+      await a('sync',{id});
+    }
+    return a('sync',{id});
+  };
+  const now = (await a('sync',{id})).tick;
+  const cmd = {type:'duel',action:'move',x:2,z:1};
+  await a('duel',{id,inputs:[]},400);
+  await a('duel',{id,inputs:[{n:1,at:now,cmd:{type:'hire',job:'gold'}}]},400);
+  // No duel is being fought: the order is refused, finished and not recorded.
+  const early = await a('duel',{id,inputs:[{n:1,at:now,cmd}]});
+  assert.deepEqual(early.inputs,{got:1,done:1});
+  assert.deepEqual(early.orders,[]);
+  const draft = await pass(waveAt({quickStart:true},5) + 1);
+  assert.equal(replica(draft).state.muster.interlude.kind,'pick');
+  for (const send of [a,b]) await send('order',{id,cmd:{type:'hero',id:send === a ? 'aurelia' : 'blademaster'}});
+  const live = await pass(waveAt({quickStart:true},20) - waveAt({quickStart:true},5) + 60);
+  const {interlude} = replica(live).state.muster;
+  assert.equal(interlude?.kind,'duel');
+  assert.ok(interlude.tick > 31);
+  const send = {id,inputs:[{n:2,at:live.tick + 6,cmd}],after:live.orders.length};
+  assert.deepEqual((await a('duel',send)).inputs,{got:2,done:1});
+  assert.deepEqual((await a('duel',send)).inputs,{got:2,done:1});
+  deploy();
+  wait(1500);
+  const after = await a('sync',{id,after:live.orders.length});
+  assert.deepEqual(after.inputs,{got:2,done:2});
+  assert.deepEqual(after.orders,[{tick:live.tick + 6,seat:0,cmd}]);
+  const whole = await a('sync',{id});
+  assert.equal(matchTick(replica(whole).state.muster),whole.tick);
 });
 
 test('a lone vs AI disconnect counts as a loss', async t => {

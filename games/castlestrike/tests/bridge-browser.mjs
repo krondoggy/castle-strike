@@ -33,7 +33,7 @@ try{
       while(s.wave<to){
         if(s.status!=='playing'||s.paused||s.muster.interlude)throw Error('Unexpected interruption at '+s.wave);
         for(const t of s.structures)t.hp=t.maxHp;
-        g.update(Math.min(10,wave-s.muster.tick%wave)/10);
+        g.update(Math.min(10,wave-(s.muster.tick+50)%wave)/10);
       }
     },[to,WAVE]);
     await advance(5);await page.waitForSelector('#hero-choice[open]');
@@ -56,9 +56,9 @@ try{
     assert.equal(await page.locator('#duel-call .duel-party .art').count(),size*2);
     await page.evaluate(wave=>{
       const {game:g,state:s}=castleStrike;
-      while(s.muster.tick<20*wave-70){
+      while(s.muster.tick<20*wave-50-70){
         for(const structure of s.structures)structure.hp=structure.maxHp;
-        g.update(Math.min(10,20*wave-70-s.muster.tick)/10);
+        g.update(Math.min(10,20*wave-50-70-s.muster.tick)/10);
       }
     },WAVE);
     await page.waitForSelector('#duel-call.imminent');
@@ -72,7 +72,7 @@ try{
     await snap('count');
     assert.equal(await page.locator('#duel-header .duel-hero').count(),size*2);
     const frozen=await page.evaluate(()=>castleStrike.state.time);
-    assert.equal(frozen,700);
+    assert.equal(frozen,695);
     await page.waitForFunction(()=>castleStrike.state.muster.interlude?.tick>=31);
     assert.equal(await page.evaluate(()=>castleStrike.audio.duelPhase),'fight');
     assert.equal(await page.evaluate(()=>castleStrike.state.muster.interlude.version),size===1?4:5);
@@ -162,7 +162,7 @@ try{
     await page.waitForSelector('#duel-overlay',{state:'hidden'});
     assert.equal(await page.evaluate(()=>castleStrike.audio.duelPhase),null);
     assert.equal(await page.evaluate(()=>document.querySelector('#arena').inert),false);
-    assert.ok(await page.evaluate(()=>castleStrike.state.time>700));
+    assert.ok(await page.evaluate(()=>castleStrike.state.time>=695));
     assert.deepEqual(errors,[]);
     console.log(width+'px '+size+'v'+size+' hero draft, movement, four spells, dash, frozen battle, verdict and return passed.');
     await page.close();
@@ -188,15 +188,15 @@ try{
     },tape.waves[19]+33);
     await page.waitForSelector('#duel-overlay.duel-review:not([hidden])');
     assert.ok(await page.isHidden('#duel-bar'));
-    // Wave 20 freezes the sky at 700 battle seconds. Replay ticks also
+    // Wave 20 freezes the sky at 695 battle seconds. Replay ticks also
     // include time spent choosing a hero and fighting the duel.
-    assert.equal(await page.textContent('#film-clock .sky-time'),'9:40 AM');
+    assert.equal(await page.textContent('#film-clock .sky-time'),'9:20 AM');
     await page.click('#film-next');
     await page.waitForSelector('#duel-overlay',{state:'hidden'});
     assert.equal(await page.textContent('#film-wave'),'Wave 21');
-    assert.equal(await page.textContent('#film-clock .sky-time'),'12:00 PM');
+    assert.equal(await page.textContent('#film-clock .sky-time'),'11:40 AM');
     await page.click('#film-back');await page.waitForSelector('#duel-overlay.duel-review:not([hidden])');
-    assert.equal(await page.textContent('#film-clock .sky-time'),'9:40 AM');
+    assert.equal(await page.textContent('#film-clock .sky-time'),'9:20 AM');
     await page.click('#film-exit');
     assert.ok(await page.isHidden('#duel-overlay'));
     assert.equal(await page.locator('#duel-field canvas').count(),0);

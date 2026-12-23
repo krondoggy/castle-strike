@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {teams,resume,WAVE} from '../skirmish/lineup.js';
 import {perspective} from '../skirmish/perspective.js';
 import {recording,playback,validRecording} from '../skirmish/replay.js';
+// These checks count exact waves on the original clock, which older saves and
+// replays still use. quick-start.test.mjs covers the 30-second first wave.
 
 // Two human seats, one normal economy and no direct edits to game state.
 // Delay the first formation until the warning, then respond to the second
@@ -22,7 +24,7 @@ function advance(g,tick){
 }
 const files=[[9,'footman'],[4,'archer'],[19,'footman'],[14,'archer']];
 function formation(objectives=true,noCamps=true){
-  const g=teams({frontier:true,teamSize:1,humans:[0,3],faction:'alliance',
+  const g=teams({quickStart:false,frontier:true,teamSize:1,humans:[0,3],faction:'alliance',
     opponentFaction:'horde',seed:590,heroDraft:false,objectives,noCamps});
   for(const i of [0,3])for(const job of ['gold','lumber'])order(g,{type:'hire',job},i);
   advance(g,9*WAVE);
@@ -116,7 +118,7 @@ test('East and west can rewind an older battle from a camp reward through live c
 });
 
 test('Two AI teammates respond identically to a public warning across a 2v2 checkpoint',()=>{
-  const g=teams({frontier:true,seed:923,humans:[0,3],opponentFaction:'horde',teamSize:2,difficulty:'hard',edge:2});
+  const g=teams({quickStart:false,frontier:true,seed:923,humans:[0,3],opponentFaction:'horde',teamSize:2,difficulty:'hard',edge:2});
   for(const seat of [0,3])order(g,{type:'hire',job:'gold'},seat);
   while(g.state.wave<9&&g.state.status==='playing')g.update(1);
   assert.equal(g.state.muster.objective.phase,'warning');

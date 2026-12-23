@@ -1,4 +1,4 @@
-import { WAVE } from './campaign.js';
+import { WAVE, waveAt, waveOf, ticksToWave } from './campaign.js';
 import { assignedFlank } from './board.js';
 import { TROOPS } from './armies.js';
 import { ESCORTS, canRefit } from './siege-workshop.js';
@@ -23,7 +23,7 @@ const rotation=['shrine','mine','outpost','titan'];
 const campRotation=['shrine','camp','outpost','titan','mine'];
 const kindAt=(m,n)=>{const cycle=m.noCamps?rotation:campRotation;return cycle[n%cycle.length];};
 const lane=(wave)=>wave===10?0:wave>=15&&wave%10===5?(wave-5)/10:-1;
-const close=wave=>(wave+2)*WAVE-60;
+const close=(m,wave)=>waveAt(m,wave+2)-60;
 // A march takes about a horn to reach the bridge. Even in 1v1 the notice
 // must come before the launch of the wave that will arrive at activation.
 const lead=m=>Math.max(2,m.teamSize);
@@ -37,22 +37,22 @@ const last=m=>m.objectiveHistory?.at(-1);
 export function scheduleObjective(s){
   const m=s.muster,t=m.tick,o=m.objective;
   if(o&&t>=o.ends){
-    if(o.phase==='warning'){o.phase='active';o.ends=close(o.wave);}
+    if(o.phase==='warning'){o.phase='active';o.ends=close(m,o.wave);}
     else if(o.phase==='active')finish(m,o,'draw');
     else delete m.objective;
   }
-  if(t%WAVE)return;
-  const wave=t/WAVE+lead(m),n=lane(wave);
+  if(ticksToWave(m)!==WAVE)return;
+  const wave=waveOf(m)+lead(m),n=lane(wave);
   if(n<0)return;
   const kind=kindAt(m,n);
   m.objective={kind,wave,side:flank(n),x:0,z:n%2?11:-11,radius:3.8,
-    phase:'warning',ends:wave*WAVE,progress:0,contested:false,
+    phase:'warning',ends:waveAt(m,wave),progress:0,contested:false,
     ...(OBJECTIVES[kind].health?{hp:1,playerDamage:0,enemyDamage:0}:{})};
 }
 
 export function shrineBoost(m,team,wave){
   const event=last(m);
-  return event?.kind==='shrine'&&event.winner===team&&wave>Math.floor(event.at/WAVE)&&wave<=Math.floor(event.at/WAVE)+3;
+  return event?.kind==='shrine'&&event.winner===team&&wave>waveOf(m,event.at)&&wave<=waveOf(m,event.at)+3;
 }
 export function mineIncome(m,team){
   const e=last(m);
@@ -193,12 +193,12 @@ export function validObjectives(s){
   if(m.noCamps!==undefined&&(m.noCamps!==true||!m.objectives))return false;
   if(!m.objectives||m.practice)return o===undefined&&m.objectiveHistory===undefined&&
     s.units.every(u=>u.prize===undefined&&u.prizeWave===undefined&&u.blessed===undefined);
-  if(!Array.isArray(history)||history.length>Math.floor(t/WAVE/5))return false;
+  if(!Array.isArray(history)||history.length>Math.floor(waveOf(m)/5))return false;
   let prev=0;
   const rewards=new Map();
   for(const e of history){
     if(!scheduled(m,e)||e.wave<=prev||!['player','enemy','draw'].includes(e.winner)||
-       !integer(e.at,e.wave*WAVE,Math.min(t,close(e.wave))))return false;
+       !integer(e.at,waveAt(m,e.wave),Math.min(t,close(m,e.wave))))return false;
     prev=e.wave;
     if(prizes[e.kind]&&e.winner!=='draw'){
       if(!integer(e.remaining,0,prizes[e.kind].count))return false;
@@ -208,7 +208,7 @@ export function validObjectives(s){
   if(o!==undefined){
     if(!scheduled(m,o)||o.x!==0||o.z!==(o.side==='north'?-11:11)||o.radius!==3.8||
       typeof o.contested!=='boolean'||!Number.isFinite(o.progress)||Math.abs(o.progress)>1)return false;
-    const start=o.wave*WAVE,health=OBJECTIVES[o.kind].health;
+    const start=waveAt(m,o.wave),health=OBJECTIVES[o.kind].health;
     if(health){
       if(!integer(o.playerDamage,0,1000000)||!integer(o.enemyDamage,0,1000000)||
          o.hp!==Math.max(0,1-(o.playerDamage+o.enemyDamage)/health)||
@@ -219,7 +219,7 @@ export function validObjectives(s){
       if(o.ends!==start||t<start-lead(m)*WAVE||t>=start||o.contested||o.progress!==0||
          o.winner!==undefined||o.wave<=prev||health&&o.hp!==1)return false;
     }else if(o.phase==='active'){
-      if(o.ends!==close(o.wave)||t<start||t>=o.ends||o.winner!==undefined||o.wave<=prev||
+      if(o.ends!==close(m,o.wave)||t<start||t>=o.ends||o.winner!==undefined||o.wave<=prev||
         Math.abs(o.progress)>=1||o.hp===0)return false;
     }else{
       const e=last(m);
@@ -230,7 +230,7 @@ export function validObjectives(s){
   }
   for(const u of s.units){
     if(u.blessed!==undefined&&(!integer(u.blessed,1,s.wave)||u.summonedBy||
-       !history.some(e=>e.kind==='shrine'&&e.winner===u.team&&integer(u.blessed,Math.floor(e.at/WAVE)+1,Math.floor(e.at/WAVE)+3))))return false;
+       !history.some(e=>e.kind==='shrine'&&e.winner===u.team&&integer(u.blessed,waveOf(m,e.at)+1,waveOf(m,e.at)+3))))return false;
     if(u.prize===undefined){if(u.prizeWave!==undefined)return false;continue;}
     const count=rewards.get(u.prizeWave),event=history.find(e=>e.wave===u.prizeWave);
     if(!count||event.kind!==u.prize||event.winner!==u.team||u.commander!==(u.team==='player'?0:3)||

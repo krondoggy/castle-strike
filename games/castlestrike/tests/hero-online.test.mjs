@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import {createReferee} from '../skirmish/friendly-match.js';
 import {liveMatch,replica} from '../skirmish/online.js';
 import {PICK_TICKS,WAVE,matchTick} from '../skirmish/lineup.js';
+import {waveAt} from '../skirmish/campaign.js';
 import {mirrorDuel} from '../skirmish/duel-combat.js';
 import {recoveryOf} from '../skirmish/duel-skills.js';
 import {recording,playback} from '../skirmish/replay.js';
 import {heroLevel,SPELL_TIER,ULTIMATE_TIER,ULTIMATE_LEVEL} from '../skirmish/lane-training.js';
 
-const draft=5*WAVE,RECOVERY=recoveryOf({stance:true});
+const at=wave=>waveAt({quickStart:true},wave);
+const draft=at(5),RECOVERY=recoveryOf({stance:true});
 const pick=id=>({type:'hero',id});
 const duel=(action,x,z)=>({type:'duel',action,...(x===undefined?{}:{x,z})});
 const wire=value=>JSON.parse(JSON.stringify(value));
@@ -95,7 +97,7 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
   t.mock.timers.enable({apis:['setTimeout']});
   // Matching armies keep the lane intact. The break places a playback
   // checkpoint inside the duel while both move orders are pending.
-  const b=battle('alliance'),delay=PICK_TICKS-20,bridge=20*WAVE+delay;
+  const b=battle('alliance'),delay=PICK_TICKS-20,bridge=at(20)+delay;
   // Each hero marches once and holds the road. Give both sides troops to
   // defeat, so the surviving heroes still earn XP.
   for(const seat of [0,3])for(const slot of [44,45])b.order(seat,{type:'recruit',id:'footman',slot});
@@ -106,7 +108,7 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
   const ultimate={type:'learn',tier:ULTIMATE_TIER,choice:1};
   assert.throws(()=>b.order(3,ultimate));
   // Allow the two heroes to earn XP fighting their opposing marches.
-  b.advance(18*WAVE+delay);
+  b.advance(at(18)+delay);
   for(const seat of [0,3])b.order(seat,{type:'learn',tier:0,choice:1});
   b.order(3,ultimate);
   b.advance(bridge);
@@ -207,7 +209,7 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
   await sync(bridge+fired.end);
   assert.equal(phase(host).winner,'enemy');
   assert.equal(phase(guest).winner,'player');
-  assert.equal(host.state.muster.tick,20*WAVE);
+  assert.equal(host.state.muster.tick,at(20));
   await sync(bridge+fired.duration);
   const reward={type:'reward',id:'treasury'};
   assert.equal(host.command(reward).ok,false);
@@ -230,7 +232,7 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
     const m=client.state.muster;
     assert.equal(client.state.wave,21);
     assert.equal(m.interlude,undefined);
-    assert.deepEqual(m.duels,[{wave:20,winner:client.seat===3?'player':'enemy',reward:'treasury',picked:20*WAVE}]);
+    assert.deepEqual(m.duels,[{wave:20,winner:client.seat===3?'player':'enemy',reward:'treasury',picked:at(20)}]);
     const tape=wire(recording(client));
     tapes.push(tape);
     assert.deepEqual([tape.waves[4],tape.waves[19],tape.waves[20]],[draft,bridge,next]);

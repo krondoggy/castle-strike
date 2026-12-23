@@ -1,4 +1,4 @@
-import { WAVE } from './campaign.js';
+import { waveAt } from './campaign.js';
 import { REWARDS, REWARD_TICKS, pendingReward, canRepair } from './duel-rewards.js';
 
 const sigils={
@@ -43,7 +43,7 @@ export function initDuelRewards(order){
     panel.classList.toggle('claimed',!offer);
     if(offer){
       change(title,'Choose your spoils');
-      change(time,Math.ceil((d.wave*WAVE+REWARD_TICKS-m.tick)/10)+'s');
+      change(time,Math.ceil((waveAt(m,d.wave)+REWARD_TICKS-m.tick)/10)+'s');
       change(foot,(m.teamSize>1?'First allied pick · ':'')+'Defaults to War Banner');
       const full=!canRepair(s,'player');
       if(fort.disabled!==full){

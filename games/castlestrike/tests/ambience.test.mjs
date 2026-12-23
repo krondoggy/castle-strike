@@ -23,7 +23,7 @@ function device(){
     }};
   return context;
 }
-const buffers=new Map([...Object.values(RECORDINGS).flat(),'bed-rain','bed-drops','bed-wind','bed-crickets','thunder0','thunder1']
+const buffers=new Map([...Object.values(RECORDINGS).flat(),'bed-rain','bed-crickets','thunder0','thunder1']
   .map(key=>[key,{key,duration:2}]));
 function listen(from,to,{speed=1,step=.1}={}){
   const context=device(),ambience=new Ambience(context,context.createGain(),buffers),heard=[];
@@ -116,6 +116,19 @@ test('Baked loops are audible, finite and join without a click',()=>{
       assert.ok(peak>.5&&peak<=.91,name);
       if(name.startsWith('bed'))assert.ok(Math.abs(x[0]-x[x.length-1])<=step+1e-6,name);
     }
+  }
+});
+
+test('No steady hiss: clear days are silent between calls, and loops leave gaps',()=>{
+  const context=device(),ambience=new Ambience(context,context.createGain(),buffers);
+  for(let i=0;i<40;i++){context.currentTime+=.3;ambience.update(DAY+20+i*.3);}
+  assert.equal(ambience.beds.size,0);
+  for(const [name,buffer] of ambienceLayers(device())){
+    if(!name.startsWith('bed'))continue;
+    const x=buffer.getChannelData(0),size=480,levels=[];
+    for(let i=0;i+size<=x.length;i+=size)levels.push(Math.hypot(...x.subarray(i,i+size))/Math.sqrt(size));
+    const loud=Math.max(...levels);
+    assert.ok(levels.filter(l=>l<loud*.03).length>levels.length*.2,name);
   }
 });
 
