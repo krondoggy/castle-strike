@@ -17,7 +17,8 @@ import { wearKey, roadWear } from './road-wear.js';
 import { CombatText } from './feedback.js';
 import { UNIT_MAP } from '../src/data.js';
 import { specialPose } from './gestures.js';
-import { paintCast } from './spell-effects.js';
+import { WINDUP, castLife, groundMarks, paintCast, paintWindup } from './ability-effects.js';
+import { CARDS } from './armies.js';
 import { SPECIALS } from './specials.js';
 import { takePerspectiveCasts as takeCasts } from './perspective.js';
 import * as THREE from '../vendor/three.module.js';
@@ -512,13 +513,14 @@ export class WarField extends Battlefield {
     const cues=this.contacts.read(frame,frame.time,this.audioEvents);
     this.audioEvents=[];
     this.cues=cues.sounds;
-    this.casts=this.casts.filter(f=>frame.time-f.at<(f.lesson?.66:.86));
+    this.casts=this.casts.filter(f=>frame.time-f.at<castLife(f));
     this.lessonPoses.clear();
     for(const f of this.casts){
       if(f.at>frame.time+.00001)continue;
       if(f.lesson)this.lessonPoses.set(f.sourceId,f.at);
       if(f.played)continue;
       f.played=true;
+      this.aftermath.mark(groundMarks(f));
       this.cues.unshift({kind:'signature',unitId:f.unitId,x:f.source.x,z:f.source.z,tier:f.tier,lesson:f.lesson});
     }
     this.combatText.update(frame,this.casts,!this.reducedMotion&&!this.editing&&this.width<99);
@@ -824,18 +826,46 @@ export class WarField extends Battlefield {
     // attack's reach outside the view so incoming volleys still have tails.
     const scale=this.viewWidth/this.width,compact=this.quality==='low'||scale<7;
     const dx=this.width*.5+24,dz=this.viewHeight/scale*.8+28;
-    let remaining=compact?12:28;
-    for(let i=this.casts.length-1;i>=0&&remaining;i--){
-      const f=this.casts[i];
-      if(f.at>this.time||Math.abs(f.source.x-this.center.x)>dx||Math.abs(f.source.z-this.center.z)>dz)continue;
-      paintCast(this.ink,f,this.time-f.at,scale,project,this.reducedMotion,compact);
-      remaining--;
+    const near=p=>Math.abs(p.x-this.center.x)<=dx&&Math.abs(p.z-this.center.z)<=dz;
+    this.windups(scale,project,near,compact);
+    // Heroes, legends and area spells keep their full art in a crowd. The
+    // rest simplify once several are already on screen, newest first.
+    const shown=this.casts.filter(f=>f.at<=this.time&&near(f.source));
+    const weight=f=>(f.lesson?0:2)+(CARDS[f.unitId].legendary||CARDS[f.unitId].role==='hero'?2:0)+(f.zone?1:0);
+    const order=shown.map((f,i)=>({f,w:weight(f)+i/shown.length})).sort((a,b)=>b.w-a.w).slice(0,compact?10:22);
+    const full=compact?0:9;
+    // Paint the most important last, on top.
+    for(let i=order.length-1;i>=0;i--){
+      const {f}=order[i];
+      paintCast(this.ink,f,this.time-f.at,scale,project,this.reducedMotion,i>=full);
     }
     this.clashes.paint(this);
     this.combatText.draw(this);
     if(s.muster.laneTraining)this.heroLevels(s);
     if(this.selected)this.markSelection();
     return this.cues;
+  }
+  // The picture runs a tick behind the simulation, which clears the timer as
+  // it releases. Hold each wind-up to its release so a meteor is still on
+  // screen when it lands. An interrupted cast takes its missile with it.
+  windups(scale,project,near,compact){
+    const held=this.winding??=new Map();
+    if(this.reducedMotion){held.clear();return;}
+    for(const u of this.lastState.units)if(u.castAt>0&&u.hp>0)held.set(u.id,{at:u.castAt,targetId:u.targetId});
+    if(!held.size)return;
+    const s=this.renderedState,actors=new Map([...s.structures,...s.units].map(t=>[t.id,t]));
+    const live=new Map(this.lastState.units.map(u=>[u.id,u]));
+    const body=u=>({x:u.x,z:u.z,y:CARDS[u.unitId]?.role==='flying'?3.9:u.kind?2.3:1.2});
+    let left=compact?6:16;
+    for(const [id,w] of held){
+      const u=actors.get(id),k=1-(w.at-this.time)/WINDUP;
+      const stopped=!live.get(id)?.castAt&&!this.casts.some(f=>f.sourceId===id&&Math.abs(f.at-w.at)<.11);
+      if(!u||u.hp<=0||k>1||k<-1||stopped){held.delete(id);continue;}
+      if(k<0||!left||!near(u)||!SPECIALS[u.unitId])continue;
+      const target=actors.get(w.targetId);
+      paintWindup(this.ink,u.unitId,k,body(u),target&&body(target),scale,project,compact);
+      left--;
+    }
   }
   destroy(){
     this.objectiveArt?.destroy();

@@ -8,7 +8,7 @@ import { inSlices, yieldToBrowser } from './loading.js';
 import { BattleScore } from './battle-score.js';
 import { DuelScore, duelPhase } from './duel-score.js';
 
-const signatureKey=(id,style,level)=>style?'lesson-'+style+'-'+level:'special-'+id;
+const signatureKey=(id,style,level)=>style?'lesson-'+id+'-'+level:'special-'+id;
 
 // Layer short original cues over the battle recordings. Use the same mixer,
 // mute, voice limits and cleanup so a long skirmish cannot accumulate loops.
@@ -106,7 +106,7 @@ export class SkirmishAudio extends BattleAudio {
       if(!this.effectBuffers.has(key)&&!queue.has(key))queue.set(key,[id,style,level]);
     };
     for(const {unitId:id,specialLevel} of units){
-      if(!CARDS[id]||CARDS[id].legendary)continue;
+      if(!CARDS[id])continue;
       add(id);
       for(let level=1;level<=specialLevel;level++)add(id,LESSONS[id][level-1].style,level);
     }
@@ -208,13 +208,11 @@ export class SkirmishAudio extends BattleAudio {
     if(lesson){
       const key=signatureKey(id,lesson.style,d.lesson);
       if(!this.effectBuffers.has(key))this.effectBuffers.set(key,signatureBuffer(this.context,id,lesson.style,d.lesson));
-      // Give heavy units a lower register without baking per-unit copies.
-      const pitch=1.12-Math.min(CARDS[id].hp,1100)/4600;
-      this._sample([key],.32,{rate:pitch});
+      this._sample([key],.32);
       return;
     }
     // Use the opening transient as a quieter accent on ordinary hits.
-    if(CARDS[id]&&!CARDS[id].legendary&&(d.signature||kind==='hit'||d.phase==='release')){
+    if(CARDS[id]&&(d.signature||!CARDS[id].legendary&&(kind==='hit'||d.phase==='release'))){
       const key=signatureKey(id);
       if(!this.effectBuffers.has(key))this.effectBuffers.set(key,signatureBuffer(this.context,id));
       if(d.signature){

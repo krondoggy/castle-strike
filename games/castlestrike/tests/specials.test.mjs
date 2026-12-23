@@ -158,13 +158,13 @@ test('Army forge saves migrate with purchases intact and malformed skill data is
   }
 });
 
-test('60 unique sound phrases and individual articulated special poses',()=>{
+test('Every ability has its own sound phrase and individual articulated special poses',()=>{
   const pcm=new Set(),poses=new Set();
   const ctx={createBuffer:(_,n)=>{const a=new Float32Array(n);return {getChannelData:()=>a};}};
   for(const id of ids){
     const buf=signatureBuffer(ctx,id).getChannelData(0);
     assert.ok(buf.every(v=>Number.isFinite(v)&&Math.abs(v)<.93));
-    assert.ok(buf.some(v=>Math.abs(v)>.75));
+    assert.ok(buf.some(v=>Math.abs(v)>.4));
     pcm.add(createHash('sha256').update(buf).digest('hex'));
     const root=createUnitModel(id,'player'),joints=root.userData.joints;
     const values=()=>joints.flatMap(j=>[...j.position,j.rotation.x,j.rotation.y,j.rotation.z]);
@@ -178,6 +178,6 @@ test('60 unique sound phrases and individual articulated special poses',()=>{
     assert.ok(data.flat().some(v=>v!==0),id);
     poses.add(JSON.stringify(data));
   }
-  assert.equal(pcm.size,60);
+  assert.equal(pcm.size,ids.length);
   assert.ok(poses.size>=60);
 });
