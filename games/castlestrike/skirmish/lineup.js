@@ -13,7 +13,7 @@ import { chooseReward, rewardTick, rotationReward, validRewards } from './duel-r
 import { WAVE, BRIDGE_GUNS, bombard, validChallenge, validRequest, requestAlly } from './campaign.js';
 import { fallen as feedEngines, raise, validLegends } from './legendary-siege.js';
 import { tradition, TRADITIONS, validTradition, combatTradition, marchShield, SANCTUARY, FEAST } from './traditions.js';
-import { commandAI, heroFor, planOrders } from './commanders.js';
+import { commandAI, heroFor, planOrders, playerLeads } from './commanders.js';
 import { validTactic, setTactic } from './battle-plans.js';
 import { applyAuras } from './commander-auras.js';
 import { synergyHits, synergyDeath, growThickets, validSynergies } from './synergies.js';
@@ -77,7 +77,10 @@ function layout(old=false,towerZ=TOWER_Z,gates=false){
   });
 }
 export const timeToWave = s => (WAVE-s.muster.tick%WAVE)/10;
-export const nextPair = s => s.wave%teamSize(s);
+// A teammate's view renumbers the seats so the local player is always first.
+// turn is that view's offset into the marching order. A real match has none.
+export const marchPair = (s,wave=s.wave) => (wave-1+teamSize(s)+(s.muster?.turn||0))%teamSize(s);
+export const nextPair = s => marchPair(s,s.wave+1);
 export function turnsUntil(s,i=0){
   const size=teamSize(s);
   return i%3<size?(i%3-nextPair(s)+size)%size:Infinity;
@@ -133,8 +136,9 @@ function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDra
   const picks=[0,1].map(i=>i+1<size&&FACTION.includes(allies[i])?allies[i]:'');
   // Reserve every explicit pick before dealing the Auto seats. Online
   // captains and ranked AI keep their existing server-selected lineups.
-  const custom=frontier&&!opponentFaction&&!edge&&humans.length===1;
-  const foes=[0,1,2].map(i=>custom&&i<size&&FACTION.includes(rivals[i])?rivals[i]:'');
+  // In a friend lobby, every teammate brings their own faction.
+  const custom=frontier&&!edge&&(humans.some(i=>i%3)||!opponentFaction&&humans.length===1);
+  const foes=[0,1,2].map(i=>custom&&i<size&&FACTION.includes(rivals[i])&&!(i===0&&opponentFaction)?rivals[i]:'');
   const factions=factionsFor(s.faction,s.seed,picks,opponentFaction,foes);
   s.enemyFaction=factions[3];
   s.roster=[]; s.enemyRoster=[]; s.supply=0;
@@ -282,6 +286,8 @@ function validate(s) {
   if(m.teamSize===undefined)m.teamSize=3;
   if(m.humans===undefined)m.humans=[0];
   check(validSeats(m.teamSize,m.humans));
+  check(m.away===undefined||Array.isArray(m.away)&&m.away.length>0&&new Set(m.away).size===m.away.length&&
+    m.humans.length>1&&m.away.every(i=>m.humans.includes(i)));
   check(validChallenge(s));
   check(m.edge===undefined||Number.isInteger(m.edge)&&m.edge>0&&m.edge<EDGE_THINK.length);
   check(m.frontier===undefined||m.frontier===true);
@@ -398,7 +404,8 @@ function validate(s) {
 
 function attach({state:s,spawn,teamLimit}) {
   const m=s.muster, leaders=m.leaders;
-  const active=activeSeats(s),bots=active.filter(i=>!m.humans.includes(i));
+  const active=activeSeats(s),unled=()=>active.filter(i=>!playerLeads(m,i));
+  let bots=unled();
   const opposingHuman=m.humans.some(i=>i>=3);
   const botDifficulty=i=>i<3&&!opposingHuman?'normal':s.difficulty;
   const ledger=createLedger(s);
@@ -752,11 +759,23 @@ function attach({state:s,spawn,teamLimit}) {
         for(const j of active)if(!leaders[j].heroChoice)draftHero(s,j,{id:HERO_OPTIONS[leaders[j].faction][0].id});
         delete m.interlude;
       }
-    }else if(stepDuel(d,m.humans)){
+    }else if(stepDuel(d,m.away?m.humans.filter(i=>playerLeads(m,i)):m.humans)){
       (m.duels??=[]).push({wave:s.wave,winner:d.winner});
       delete m.interlude;
     }
     return true;
+  }
+  // The arena hands an absent player's army to the AI and gives it back when
+  // they return. It is logged like an order, so replays switch on the same tick.
+  // Players can't send it: it is not in ONLINE_ORDERS.
+  function deputize(i,on){
+    if(m.humans.length<2||typeof on!=='boolean'||on===!playerLeads(m,i))return no('Nothing to hand over.');
+    const away=(m.away||[]).filter(j=>j!==i);
+    if(on)away.push(i);
+    if(away.length)m.away=away;
+    else delete m.away;
+    bots=unled();
+    return success('Command changed hands.');
   }
   function command(cmd,commander=0,automatic=false){
     // Only the caller assigns seats. A command payload cannot select a wallet.
@@ -767,6 +786,8 @@ function attach({state:s,spawn,teamLimit}) {
       if(m.frontier)return no('Waves march automatically.');
       if(s.status!=='preparation'||!leaders[0].slots.some(Boolean))return no('Place a troop before starting.');
       s.status='playing'; deploy();result=success('The battle begins');
+    }else if(cmd.type==='deputy'){
+      result=deputize(commander,cmd.on);
     }else result=act(commander,cmd);
     if(result.ok){
       if(!automatic&&commander===0&&m.blueprint&&['move','sell','recruit','upgrade','formation','refit','tactic'].includes(cmd.type))
@@ -776,6 +797,7 @@ function attach({state:s,spawn,teamLimit}) {
       if(m.humans.length>1)entry.commander=commander;
       const fields={keep:[],house:[],industry:['job'],hire:['job'],assign:['job'],refundPeasant:[],dismissPeasant:['count'],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[],tradition:['id'],talent:['id','branch','capstone'],formation:['id']};
       fields.request=['seat','id'];
+      fields.deputy=['on'];
       fields.learn=['tier','choice'];
       fields.reward=['id'];
       fields.refit=['slot','id'];
@@ -819,7 +841,7 @@ function attach({state:s,spawn,teamLimit}) {
       for(const i of active){
         let income=m.frontier?gather(leaders[i],m.tick)+(owner===direction(i)?4:0):earnings(s,i,owner);
         // Higher ranked vs AI tiers give the opposing bots a gold edge.
-        if(m.edge&&i>=3&&!m.humans.includes(i))income=Math.round(income*(1+EDGE_INCOME[m.edge]));
+        if(m.edge&&i>=3&&!playerLeads(m,i))income=Math.round(income*(1+EDGE_INCOME[m.edge]));
         if(payday&&m.objectives)income+=mineIncome(m,side(i));
         creditGold(i,income);
       }

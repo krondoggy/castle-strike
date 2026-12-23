@@ -1,29 +1,28 @@
 import {teams,resume,matchTick} from './lineup.js';
 import {FACTION} from './armies.js';
 import {EDGE_THINK} from './ai-tiers.js';
-import {perspective,takeBattleCues,takePerspectiveCasts} from './perspective.js';
+import {perspective,canonical,takeBattleCues,takePerspectiveCasts} from './perspective.js';
 
 const KEY='frontier-last-replay-v1';
 const MAX_TICKS=1000000;
-const other=i=>i<3?i+3:i-3;
 const ending=s=>s.structures.map(t=>Math.round(t.hp*100)).join(',');
 // A replay is a seed, configuration and accepted human orders. Never copy
 // rolling telemetry or player identifiers into the local archive.
 export function recording(match){
-  const s=match.state,m=s.muster;
+  const view=match.state,s=canonical(view),m=s.muster,seat=match.seat||0;
   if(!m.frontier||!m.timedStart||m.practice||m.logTruncated||!m.tick)return null;
-  const east=match.seat===3,explicit=match.online||m.campaign!==undefined||m.humans.length>1;
+  const explicit=match.online||m.campaign!==undefined||m.humans.length>1;
   const setup={frontier:true,gates:!!m.gates,strongholds:!!m.strongholds,objectives:!!m.objectives,evolution:!!m.evolution,heroDraft:!!m.heroDraft,teamSize:m.teamSize,difficulty:s.difficulty,seed:m.seed,
-    faction:east?s.enemyFaction:s.faction,allies:m.picks,humans:m.humans,edge:m.edge||0,
-    ...(explicit?{opponentFaction:east?s.faction:s.enemyFaction}:{rivals:m.rivals||[]})};
-  const log=m.log.map(c=>east?{...c,commander:other(c.commander??0)}:{...c});
+    faction:s.faction,allies:m.picks,humans:m.humans,edge:m.edge||0,
+    ...(explicit?{opponentFaction:s.enemyFaction}:{}),...(!explicit||m.rivals?{rivals:m.rivals||[]}:{})};
+  const log=m.log.map(c=>({...c}));
   if(m.battlePlans)setup.battlePlans=true;
   if(m.laneTraining)setup.laneTraining=true;
   if(m.duelPacing)setup.duelPacing=true;
   if(m.oneHero)setup.oneHero=true;
   if(m.noCamps)setup.noCamps=true;
   const waves=m.ledger.timeline.filter(e=>!e.kind).map(e=>e.replayTick??Math.round(e.time*10));
-  return {version:1,setup,log,east,ticks:matchTick(m),waves,ending:ending(s),outcome:s.status};
+  return {version:1,setup,log,east:seat>=3,...(seat%3?{seat}:{}),ticks:matchTick(m),waves,ending:ending(view),outcome:view.status};
 }
 export function validRecording(r){
   const o=r?.setup;
@@ -32,8 +31,9 @@ export function validRecording(r){
      !Number.isInteger(r.ticks)||r.ticks<1||r.ticks>MAX_TICKS||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff||
      ![1,2,3].includes(o.teamSize)||!['easy','normal','hard'].includes(o.difficulty)||
      !Number.isInteger(o.edge)||!EDGE_THINK[o.edge]||!picks(o.allies,2)||
-     !(o.opponentFaction===undefined?picks(o.rivals,3):FACTION.includes(o.opponentFaction))||
-     !Array.isArray(o.humans)||o.humans.length>6||!o.humans.includes(0)||r.east&&!o.humans.includes(3)||
+     !(o.opponentFaction===undefined?picks(o.rivals,3):FACTION.includes(o.opponentFaction)&&(o.rivals===undefined||picks(o.rivals,3)))||
+     r.seat!==undefined&&(![1,2,4,5].includes(r.seat)||r.east!==r.seat>=3||!Array.isArray(o.humans)||!o.humans.includes(r.seat))||
+     !Array.isArray(o.humans)||o.humans.length>6||!o.humans.includes(0)||r.east&&!o.humans.includes(r.seat??3)||
      new Set(o.humans).size!==o.humans.length||!o.humans.every(i=>Number.isInteger(i)&&i>=0&&i<6&&i%3<o.teamSize)||
      !Array.isArray(r.log)||r.log.length>25000||typeof r.ending!=='string'||
      (o.strongholds!==undefined&&typeof o.strongholds!=='boolean')||(o.strongholds&&!o.gates)||
@@ -73,7 +73,7 @@ export function playback(r){
   // Replays saved before the draft used paid Keep III heroes.
   const create=()=>teams({...r.setup,heroDraft:r.setup.heroDraft===true,gates:r.setup.gates===true,strongholds:r.setup.strongholds===true,objectives:r.setup.objectives===true,evolution:r.setup.evolution===true,battlePlans:r.setup.battlePlans===true,laneTraining:r.setup.laneTraining===true,duelPacing:r.setup.duelPacing===true,oneHero:r.setup.oneHero===true,noCamps:r.setup.noCamps===true});
   let game=create(),pos=0,view;
-  const seat=r.east?3:0;
+  const seat=r.seat??(r.east?3:0);
   const tick=()=>matchTick(game.state.muster);
   const orders=()=>{
     while(r.log[pos]?.tick===tick()){

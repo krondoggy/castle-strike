@@ -59,8 +59,10 @@ import { initBook, portrait, factionButton, card, description, updateInspection 
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
   KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, teamSize, resume, price, unlock, isDuelWave,
-  KEEP_X, CAMPS, keepName, nextPair, timeToTurn, factionOf, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
+  KEEP_X, CAMPS, keepName, nextPair, marchPair, timeToTurn, factionOf, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
 } from './lineup.js';
+
+import { seatInView } from './perspective.js';
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
@@ -545,7 +547,7 @@ function briefing({army,format,opponent,solo,matched,begin,cancel,custom=false})
   $('brief-timing').textContent='First wave in '+WAVE/10+'s · Your army marches every '+format*WAVE/10+'s';
   $('brief-status').textContent=solo?'Ranked vs AI. Leaving the battle counts as a loss.':
     matched?'Match found. Press Ready within 45 seconds.':
-    opponent?'The clock starts when both commanders are ready.':'';
+    opponent?'The clock starts when every commander is ready.':'';
   $('begin').disabled=$('brief-back').disabled=false;
   $('begin').textContent=opponent&&!solo?'Ready':'Begin battle';
   $('brief-back').textContent=opponent?'Cancel':'Back';
@@ -625,9 +627,14 @@ const multiplayer={
   },
   start(match,username){
     soloSave=finished?null:game;
-    const [,rowan,vale,,rook,ash]=offlineNames;
-    const names=match.seat===3?[username,rook,ash,match.opponent,rowan,vale]:[username,rowan,vale,match.opponent,rook,ash];
-    NAMES.splice(0,6,...names.map(n=>n.replace(/[^a-zA-Z0-9_]/g,'')));
+    // The AI commanders keep their names in the seats no player took.
+    const {seat,opponent,players=[{seat:3-seat,name:opponent}]}=match,size=teamSize(match.state);
+    const names=offlineNames.slice();
+    if(match.solo)names[3]=opponent;
+    for(const p of players)names[p.seat]=p.name;
+    names[seat]=username;
+    names.forEach((n,i)=>{NAMES[seatInView(i,seat,size)]=n.replace(/[^a-zA-Z0-9_]/g,'');});
+    shownAway=[];
     enter(match);
   },
   fault(message){
@@ -644,9 +651,21 @@ $('new').onclick=()=>{
   else fresh();
 };
 $('continue').onclick=()=>{if(game.state.paused)game.togglePause();enter(game);};
+function leavingText(){
+  const {humans,away=[],teamSize}=game.state.muster;
+  return humans.some(i=>i>0&&i<teamSize&&!away.includes(i))?'Your team fights on and the AI takes over your army.':
+    humans.some(i=>i>=3)?'The other side will win this battle.':'Your castle falls and the battle ends.';
+}
+// Say when the AI steps in for a friend, and when they come back.
+let shownAway=[];
+function announceDeputies({away=[],humans}){
+  for(const i of humans)if(i&&away.includes(i)!==shownAway.includes(i))
+    notify(NAMES[i]+(away.includes(i)?' left · The AI leads their army':' is back'));
+  shownAway=away;
+}
 $('home').onclick=()=>{
   if(!game.online)return menu();
-  confirmAction('Resign battle?',game.friendly?'Your friend will win this battle.':game.solo?'This counts as a ranked loss against the AI.':'Your opponent will win this ranked match.', 'Resign',()=>game.resign());
+  confirmAction('Resign battle?',game.friendly?leavingText():game.solo?'This counts as a ranked loss against the AI.':'Your opponent will win this ranked match.', 'Resign',()=>game.resign());
 };
 $('rematch').onclick=()=>{
   $('result').close(); faction=game.state.faction;difficulty=game.state.difficulty;
@@ -1085,7 +1104,7 @@ function layout(){
   }
 }
 function waveFlash(s){
-  const pair=(s.wave-1)%teamSize(s);
+  const pair=marchPair(s);
   const flash=$('wave-flash');
   if(s.muster.heroDraft&&!s.muster.practice&&isDuelWave(s.wave+1)){
     flash.hidden=true;
@@ -1318,9 +1337,10 @@ function updateHud(){
   trainer?.refresh(s);
   const counts=leaders.map(()=>0);
   for(const u of s.units)counts[u.commander]++;
+  if(game.online)announceDeputies(m);
   if(s.wave!==shownWave){
     if(frontier&&!game.online&&m.teamSize>1&&s.wave>1){
-      const i=(s.wave-1)%m.teamSize;
+      const i=marchPair(s);
       const ally=leaders[i];
       if(i&&ally.lastMarch?.troops?.length&&(s.wave<=m.teamSize||ally.request||s.wave%(4*m.teamSize)<=m.teamSize&&s.wave%(4*m.teamSize)>0)){
         notify(NAMES[i]+' · '+commandStyle(s,i).name+' — '+strategy(s,i).detail);

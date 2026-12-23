@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { teams, bridgeState } from '../skirmish/lineup.js';
+import { teams, bridgeState, timeToTurn, marchPair, resume } from '../skirmish/lineup.js';
+import { recording, playback } from '../skirmish/replay.js';
+import { waveTotals } from '../skirmish/ledger.js';
 import { inspectUnit } from '../skirmish/inspection.js';
-import { perspective, perspectiveAudio, takePerspectiveCasts } from '../skirmish/perspective.js';
+import { perspective, perspectiveAudio, seatInView, takePerspectiveCasts } from '../skirmish/perspective.js';
 
 function duel(){
   const game=teams({frontier:true,teamSize:1,humans:[0,3],faction:'alliance',opponentFaction:'horde'});
@@ -119,4 +121,65 @@ test('Special animations drain once per client, even with mirrored or detached d
     targets:c.targets.map(flip),allies:c.allies.map(flip)})));
   assert.deepEqual(takePerspectiveCasts(perspective(east.state,3)),[]);
   assert.deepEqual(takePerspectiveCasts(west.state),[]);
+});
+
+test('Every teammate sees themselves first, with the same army, marching order and duel',()=>{
+  for(const teamSize of [2,3]){
+    const seats=[0,1,2,3,4,5].filter(i=>i%3<teamSize);
+    const g=teams({frontier:true,teamSize,humans:seats,faction:'storm',opponentFaction:'grove',allies:['oath','horde'],rivals:['','undead','alliance']});
+    for(const i of seats.slice(1))assert.ok(g.command({type:'deputy',on:true},i).ok);
+    const check=()=>{
+      const s=g.state,m=s.muster;
+      for(const seat of seats){
+        const v=perspective(s,seat,true),at=i=>seatInView(i,seat,teamSize);
+        assert.equal(at(seat),0);
+        assert.equal(new Set(seats.map(at)).size,seats.length);
+        for(const i of seats){
+          assert.equal(v.muster.leaders[at(i)],m.leaders[i]);
+          assert.equal(v.muster.ledger.rows[at(i)],m.ledger.rows[i]);
+          assert.equal(timeToTurn(v,at(i)),timeToTurn(s,i));
+        }
+        assert.equal(v.gold,m.leaders[seat].gold);
+        assert.equal(v.faction,m.leaders[seat].faction);
+        if(s.wave)assert.equal(marchPair(v),at(marchPair(s)+(seat>=3?3:0)));
+        const [mine,theirs]=waveTotals(v),sides=waveTotals(s);
+        // Rows add up in another order, so allow for float rounding.
+        for(const [seen,real] of [[mine,sides[seat<3?0:1]],[theirs,sides[seat<3?1:0]]])
+          for(const key in real)assert.ok(Math.abs(seen[key]-real[key])<1e-6,key);
+        s.units.forEach((u,k)=>{
+          assert.equal(v.units[k].commander,at(u.commander));
+          assert.equal(v.units[k].x,seat<3?u.x:-u.x);
+        });
+        if(m.interlude?.kind==='duel')for(const f of m.interlude.fighters){
+          const seen=v.muster.interlude.fighters.find(e=>e.seat===at(f.seat));
+          assert.deepEqual([seen.unitId,seen.hp,seen.z],[f.unitId,f.hp,f.z]);
+        }
+      }
+    };
+    check();
+    let dueled=false;
+    for(let i=0;i<200&&!dueled&&g.state.status==='playing';i++){g.update(4);dueled=g.state.muster.interlude?.kind==='duel';check();}
+    assert.ok(dueled);
+  }
+});
+
+test('A teammate can replay the battle from their own seat, including an AI handover',()=>{
+  const g=teams({frontier:true,teamSize:2,humans:[0,1,3,4],faction:'storm',opponentFaction:'grove',allies:['oath',''],rivals:['','undead','']});
+  assert.equal(g.command({type:'deputy',on:false},1).ok,false);
+  for(const i of [0,3,4])assert.ok(g.command({type:'deputy',on:true},i).ok);
+  g.update(60);
+  assert.ok(g.command({type:'deputy',on:true},1).ok);
+  g.update(30);
+  assert.ok(g.command({type:'deputy',on:false},4).ok);
+  assert.ok(g.command({type:'hire',job:'gold'},4).ok);
+  g.update(60);
+  // A save keeps who is away.
+  assert.deepEqual(resume(g.serialize()).state.muster.away,[0,3,1]);
+  for(const seat of [0,1,3,4]){
+    const state=perspective(g.state,seat,true),tape=recording({state,online:true,seat});
+    assert.ok(tape);
+    const end=playback(JSON.parse(JSON.stringify(tape))).advance(tape.ticks);
+    assert.equal(end.faction,state.faction);
+    assert.deepEqual(end.muster.leaders.map(l=>l.gold),state.muster.leaders.map(l=>l.gold));
+  }
 });

@@ -86,11 +86,14 @@ function scoutOrders(s,i,level,asked){
   return {raiders,backline,siege,wounded,breach};
 }
 
+// The AI stands in for a player who has left an online team battle.
+export const playerLeads=(m,i)=>m.humans.includes(i)&&!m.away?.includes(i);
+
 // Set orders only for the next march. Existing soldiers retain the order
 // copied at deployment. No random draws, purchases or formation edits.
 export function planOrders(s,i,difficulty){
   const m=s.muster;
-  if(!m.battlePlans||m.practice||m.humans.includes(i))return;
+  if(!m.battlePlans||m.practice||playerLeads(m,i))return;
   const l=m.leaders[i],level=rankOfBot(s,i,difficulty);
   const asked=request(s,i),goal=objective(s,i,personality(s,i),level);
   const seen=scoutOrders(s,i,level,asked);
@@ -238,7 +241,7 @@ function defenseOrder(s,i,paid,level,style,full){
   const built=Object.keys(WORKS).filter(id=>fort[id]).length;
   if(built===4)return;
   const base=i<3?0:3,buyers=[];
-  for(let j=base;j<base+m.teamSize;j++)if(j===i||!m.humans.includes(j))buyers.push(j);
+  for(let j=base;j<base+m.teamSize;j++)if(j===i||!playerLeads(m,j))buyers.push(j);
   if(buyers[built%buyers.length]!==i)return;
   const intact=kind=>s.structures.some(b=>b.team===team&&b.kind===kind&&b.hp>0);
   const breached=s.structures.some(b=>b.team===team&&b.kind==='gate'&&b.hp<b.maxHp);

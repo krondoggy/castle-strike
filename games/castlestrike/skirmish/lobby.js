@@ -42,6 +42,9 @@ function issue(e){
   return e.status?e.message:'Could not reach the arena. Check your connection.';
 }
 
+const armyAt=({faction,opponentFaction,allies=[],rivals=[]},seat)=>
+  seat===0?faction:seat===3?opponentFaction:seat<3?allies[seat-1]:rivals[seat-3];
+
 export function initOnline({show,briefing,options,start,fault,rankedResult,found}){
   const lobby=$('lobby'),status=$('lobby-status'),brief=$('briefing');
   let size,board,avatar,panel,data,timer,busy=false,sequence=0,unreachable=false;
@@ -248,8 +251,8 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
     rankedResult(result);
   }
 
-  // A challenge reserves two seats. The server starts the clock only
-  // when both players have finished the briefing, even after a reload.
+  // A battle reserves its seats. The server starts the clock only
+  // when every player has finished the briefing, even after a reload.
   // screen is the dialog the battle was made in: the ranked or friend lobby.
   function negotiate(id,username,screen){
     remember(id);
@@ -278,16 +281,17 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
         if(!screen.current())return;
         screen.close();
       }
-      const {seat,opponent,phase,ready}=reply;
+      const {seat,opponent,phase,ready,players}=reply;
       if(phase==='waiting'){
         if(!waiting){
-          briefing({format:reply.teamSize,army:seat===3?reply.opponentFaction:reply.faction,opponent,solo:reply.solo,matched:reply.matched,
+          briefing({format:reply.teamSize,army:armyAt(reply,seat),opponent,solo:reply.solo,matched:reply.matched,
             begin:()=>choose('ready'),cancel:()=>choose('cancel')});
           waiting=true;
         }
         if(ready){
           $('begin').disabled=true;
-          $('brief-status').textContent='Waiting for '+opponent+' to get ready…';
+          const slow=players.filter(p=>!p.ready).map(p=>p.name.replace(/[^a-zA-Z0-9_]/g,''));
+          $('brief-status').textContent='Waiting for '+(slow.join(' and ')||opponent)+' to get ready…';
         }
         poll=setTimeout(check,action==='sync'?700:0);
         return;
