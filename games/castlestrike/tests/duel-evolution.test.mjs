@@ -2,15 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS } from '../skirmish/armies.js';
 import { fighterKit } from '../skirmish/evolution.js';
+import { PACE, RECOVERY } from '../skirmish/duel-skills.js';
 import { createDuel, duelOrder, stepDuel, mirrorDuel, validateDuel, DUEL_SKILLS } from '../skirmish/duel-combat.js';
 import { PILLAR_HP, VENTS, WARNING, untilFlare } from '../skirmish/duel-terrain.js';
 
 const seats=[0,1,2,3,4,5];
-function arena({west='aurelia',east='aurelia',build,teamSize=1,difficulty='normal',evolution=true,laneTraining=false}={}){
+function arena({west='aurelia',east='aurelia',build,teamSize=1,difficulty='normal',evolution=true,laneTraining=false,duelPacing}={}){
   const leaders=[west,'faelan','cael',east,'sera','linnet'].map(heroChoice=>({
     heroChoice,faction:CARDS[heroChoice].faction,heroMarches:3,...(build?{build:build.slice()}:{})
   }));
-  const s={wave:30,difficulty,muster:{teamSize,leaders,evolution,laneTraining}};
+  const s={wave:30,difficulty,muster:{teamSize,leaders,evolution,laneTraining,...(duelPacing?{duelPacing}:{})}};
   const d=createDuel(s);
   return {s,d,a:d.fighters[0],b:d.fighters[teamSize]};
 }
@@ -103,6 +104,53 @@ test('Live ultimates require training even after warmup, including for bots, mir
     }
   }
   assert.ok(basic);
+});
+
+test('New duels stretch every recharge and allow one spell per recovery, with dash and basic attacks free',()=>{
+  const {s,d,a,b}=arena({laneTraining:true,duelPacing:true,build:[1,1,1,3,1]});
+  const kit=fighterKit(a),old=fighterKit({unitId:a.unitId,build:a.build});
+  for(const [k,pace] of Object.entries(PACE))assert.equal(kit[k].cooldown,Math.round(old[k].cooldown*pace),k);
+  assert.equal(kit.interval,old.interval);
+  run(d,d.start+kit.r.warmup);
+  place(a,-3,0);place(b,3,0);a.cd.basic=1;
+  assert.ok(act(d,'q',b).ok);
+  assert.equal(a.recovery,RECOVERY);
+  for(const k of ['q','w','e','r'])assert.equal(act(d,k,b).ok,false,k);
+  assert.deepEqual([a.cd.w,a.cd.e,a.cd.r],[0,0,0],'A refused cast spends nothing');
+  assert.ok(validateDuel(JSON.parse(JSON.stringify(d)),s));
+  assert.deepEqual(mirrorDuel(mirrorDuel(d)),d);
+  run(d);
+  assert.ok(a.cd.basic>0,'Basic attack fires during recovery');
+  assert.ok(act(d,'dash',{x:-3,z:6}).ok);
+  run(d,RECOVERY-2);
+  assert.equal(act(d,'w',b).ok,false);
+  run(d);
+  assert.ok(act(d,'w',b).ok);
+  assert.equal(act(d,'e',b).ok,false);
+  for(const edit of [f=>delete f.paced,f=>delete f.recovery,f=>f.recovery=RECOVERY+1,f=>f.cd.q=kit.q.cooldown+1]){
+    const copy=structuredClone(d);edit(copy.fighters[0]);
+    assert.equal(validateDuel(copy,s),false);
+  }
+  const archived=arena({laneTraining:true,build:[1,1,1,3,1]});
+  assert.ok(!validateDuel(d,archived.s));
+  assert.equal(fighterKit(archived.a),old);
+  run(archived.d,archived.d.start);
+  assert.ok(act(archived.d,'q',archived.b).ok);assert.ok(act(archived.d,'w',archived.b).ok);
+});
+
+test('Holding down every key lands at most one spell per second, and bots obey the same limit',()=>{
+  for(const mash of [true,false]){
+    const {d,a}=arena({laneTraining:true,duelPacing:true}),casts=[];
+    let done=false;
+    while(!done){
+      if(mash)for(const k of ['q','w','e','r'])if(act(d,k,d.fighters[1]).ok)casts.push(d.tick);
+      const before={...a.cd};
+      done=stepDuel(d,mash?[0]:[]);
+      if(!mash)for(const k of ['q','w','e','r'])if(a.cd[k]>before[k])casts.push(d.tick);
+    }
+    assert.ok(casts.length>3);
+    assert.ok(casts.every((t,i)=>!i||t-casts[i-1]>=RECOVERY),casts.join());
+  }
 });
 
 test('A dash stops at stone, a blocked dash spends nothing, walking detours around the same pillar',()=>{
@@ -212,7 +260,7 @@ test('Every evolved hero and alternative ultimate survives save validation and d
   for(const [i,west] of heroes.entries()){
     for(const [j,build] of [[1,1,1,1,1],[2,2,2,2,2],[3,3,2,3,3]].entries()){
       const {s,d}=arena({west,east:heroes[(i+7)%heroes.length],build,
-        teamSize:j+1,laneTraining:true,difficulty:['easy','normal','hard'][(i+j)%3]});
+        teamSize:j+1,laneTraining:true,duelPacing:true,difficulty:['easy','normal','hard'][(i+j)%3]});
       run(d,d.start+14,[]);
       const restored=JSON.parse(JSON.stringify(d));
       while(d.tick<d.duration){

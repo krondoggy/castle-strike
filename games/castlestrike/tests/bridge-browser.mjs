@@ -85,6 +85,7 @@ try{
     assert.ok(await page.locator('.duel-tools').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await snap('fight');
     const portrait=height>width;
+    const recovered=()=>page.waitForFunction(()=>!castleStrike.state.muster.interlude.fighters[0].recovery);
     if(!touch){
       assert.match(await page.locator('#duel-field canvas').first().evaluate(el=>getComputedStyle(el).cursor),/^url\(.*\) 16 16, crosshair$/);
       await page.keyboard.down('d');
@@ -92,7 +93,13 @@ try{
       await page.keyboard.up('d');
       await page.mouse.move(Math.round(width*.95),Math.round(height*.19));
       await page.keyboard.press('q');
+      // Mashing the next key does nothing until the hero recovers.
       await page.keyboard.press('e');
+      assert.equal(await page.evaluate(()=>castleStrike.state.muster.log.filter(c=>c.action==='e').length),0);
+      await page.waitForSelector('[data-duel-action=e].recovering');
+      await recovered();
+      await page.keyboard.press('e');
+      await recovered();
       if(webgl){
         await click('#duel-bind');
         assert.match(await page.textContent('#duel-bind'),/QWER/);
@@ -107,12 +114,14 @@ try{
       await tap(width*.5,height*.5);
       for(const action of ['q','w','e','dash']){
         await click('[data-duel-action='+action+']');
+        if(action!=='dash')await recovered();
         if(action==='dash')await tap(width*(portrait?.39:.19),height*(portrait?.71:.45));
         else if(action==='q')await tap(width*.95,height*.17);
         else await tap(width*(portrait?.54:.72),height*(portrait?.38:.47));
       }
     }
     await snap('cast');
+    await recovered();
     await page.evaluate(()=>{
       const {game:g,state:s}=castleStrike,d=s.muster.interlude;
       if(d.fighters[0].cd.r)g.update(d.fighters[0].cd.r/10);

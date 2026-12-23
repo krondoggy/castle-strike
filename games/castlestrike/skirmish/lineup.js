@@ -126,7 +126,7 @@ export function factionsFor(faction,seed,allies=[],opponentFaction,rivals=[]){
   const friendly=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:pick());
   return [faction,...friendly,...east.map(f=>FACTION.includes(f)?f:pick())];
 }
-function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true) {
+function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining) {
   if(!validSeats(size,humans))throw Error('Choose valid teams and human seats.');
   if(opponentFaction!==undefined&&!FACTION.includes(opponentFaction))throw Error('Choose an opposing faction.');
   if(!EDGE_THINK[edge])throw Error('Choose a valid AI tier.');
@@ -146,6 +146,7 @@ function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDra
   if(frontier){
     s.muster.frontier=true;
     if(laneTraining)s.muster.laneTraining=true;
+    if(duelPacing&&heroDraft&&evolution)s.muster.duelPacing=true;
     if(gates)s.muster.gates=true;
     if(gates&&strongholds){
       s.muster.strongholds=true;
@@ -301,6 +302,7 @@ function validate(s) {
   check(m.evolution===undefined||m.evolution===true&&m.heroDraft);
   check(m.battlePlans===undefined||m.battlePlans===true&&m.frontier);
   check(m.laneTraining===undefined||m.laneTraining===true&&m.frontier);
+  check(m.duelPacing===undefined||m.duelPacing===true&&m.evolution);
   const orderOK=p=>p?.tactic===undefined||m.battlePlans&&validTactic(p.tactic);
   check(s.units.every(u=>orderOK(u)&&(!u.summonedBy||!u.tactic)));
   check(validSynergies(s));
@@ -931,16 +933,16 @@ function wrap(game){
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};
 }
 export function teams({faction='alliance',difficulty='normal',seed=42,allies=[],frontier=false,
-  teamSize=3,humans=[0],opponentFaction,edge=0,rivals=[],heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true}={}){
-  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge,rivals,heroDraft,gates,strongholds,objectives,evolution,battlePlans,laneTraining)}));
+  teamSize=3,humans=[0],opponentFaction,edge=0,rivals=[],heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining}={}){
+  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge,rivals,heroDraft,gates,strongholds,objectives,evolution,battlePlans,laneTraining,duelPacing)}));
 }
 export function resume(json){return wrap(restoreGame(json,rules));}
 
 // Offline tournament runner. Use the same wallets, workers, choices and
 // combat clock as a normal match. No player orders can be injected.
-export function autobattle({faction,opponentFaction,difficulty='normal',seed=42,edge=0,teamSize=1,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true}){
+export function autobattle({faction,opponentFaction,difficulty='normal',seed=42,edge=0,teamSize=1,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining}){
   return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>{
-    setup(s,[],true,teamSize,[0],opponentFaction,edge,[],true,true,true,objectives,evolution,battlePlans,laneTraining);
+    setup(s,[],true,teamSize,[0],opponentFaction,edge,[],true,true,true,objectives,evolution,battlePlans,laneTraining,duelPacing);
     s.muster.humans=[];
   }}));
 }

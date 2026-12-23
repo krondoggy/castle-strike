@@ -73,51 +73,52 @@ These are reproducible AI outcomes under the sampled conditions. Human win rates
 
 | Setup | Duels | West score | Draws | Both alive at time |
 | --- | ---: | ---: | ---: | ---: |
-| Baseline | 870 | 49.9% | 20 | 0 |
-| Wave 20 | 31320 | 50.3% | 791 | 0 |
-| Wave 30 | 31320 | 50.2% | 670 | 0 |
+| Baseline | 870 | 50.6% | 10 | 0 |
+| Wave 20 | 31320 | 50.0% | 642 | 0 |
+| Wave 30 | 31320 | 50.1% | 653 | 1 |
 
 ### Score by talent position at wave 30
 
 | Tier | First | Second | Third |
 | --- | ---: | ---: | ---: |
-| Passive | 50.4% | 49.8% | 49.8% |
-| Basic spell | 49.6% | 48.7% | 51.7% |
-| Ultimate | 50.0% | 50.0% | – |
-| Specialization | 51.0% | 46.8% | 52.3% |
-| Legendary | 46.7% | 52.6% | 50.7% |
+| Passive | 47.8% | 49.5% | 52.7% |
+| Basic spell | 48.0% | 49.2% | 52.8% |
+| Ultimate | 51.3% | 48.7% | – |
+| Specialization | 51.6% | 50.0% | 48.4% |
+| Legendary | 44.7% | 54.0% | 51.3% |
 
-Choices share a slot across different hero kits. Overall scores can hide a strong individual match-up. The last two columns below split the wave 30 score by ultimate. The first head-to-head checks for human play are Aurelia and Aldric, the extremes in this bot sample.
+Choices share a slot across different hero kits. Overall scores can hide a strong individual match-up. The last two columns below split the wave 30 score by ultimate. The first head-to-head checks for human play are Aldric and Sylva, the extremes in this bot sample.
 
 | Hero | Baseline | Wave 20 | Wave 30 | First ult | Second ult |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Aldric | 31.9% | 47.5% | 43.3% | 36.4% | 50.2% |
-| Aurelia | 32.8% | 51.0% | 55.2% | 51.7% | 58.6% |
-| Cassian | 48.3% | 49.6% | 48.9% | 52.8% | 45.1% |
-| Bryn | 41.4% | 51.5% | 55.0% | 47.7% | 62.3% |
-| Lucan | 64.7% | 52.6% | 46.4% | 51.6% | 41.1% |
-| Korr | 38.8% | 44.9% | 46.6% | 40.7% | 52.5% |
-| Varka | 55.2% | 59.5% | 51.6% | 51.6% | 51.6% |
-| Drogan | 63.8% | 40.9% | 48.7% | 50.3% | 47.0% |
-| Razka | 75.9% | 45.9% | 44.5% | 45.1% | 44.0% |
-| Mogran | 79.3% | 53.2% | 48.9% | 43.0% | 54.8% |
-| Morvath | 36.2% | 47.2% | 45.3% | 42.8% | 47.9% |
-| Nyxara | 44.8% | 55.0% | 53.5% | 55.5% | 51.6% |
-| Vargul | 56.0% | 42.7% | 49.3% | 54.8% | 43.7% |
-| Vesper | 65.5% | 54.4% | 51.4% | 52.5% | 50.3% |
-| Ossian | 51.7% | 42.2% | 46.5% | 48.5% | 44.5% |
-| Sylva | 47.4% | 57.1% | 55.1% | 51.1% | 59.1% |
-| Faelan | 42.2% | 41.6% | 47.7% | 53.0% | 42.3% |
-| Linnet | 55.2% | 55.4% | 53.7% | 50.6% | 56.8% |
-| Mira | 48.3% | 51.8% | 53.8% | 57.6% | 50.1% |
-| Rowth | 66.4% | 53.1% | 51.7% | 58.9% | 44.6% |
-| Tor | 42.2% | 48.7% | 49.4% | 50.8% | 47.9% |
-| Astrid | 55.2% | 56.1% | 54.7% | 53.0% | 56.5% |
-| Orrin | 37.9% | 49.8% | 48.3% | 39.4% | 57.1% |
-| Skadi | 55.2% | 56.1% | 54.8% | 56.8% | 52.7% |
-| Fenrik | 53.4% | 43.2% | 44.9% | 49.2% | 40.6% |
-| Iselle | 33.6% | 45.4% | 43.9% | 39.4% | 48.5% |
-| Sera | 46.6% | 46.6% | 54.8% | 65.2% | 44.3% |
-| Cael | 46.6% | 54.0% | 51.9% | 50.8% | 53.0% |
-| Ilyra | 38.8% | 55.6% | 54.2% | 48.4% | 60.1% |
-| Garron | 44.8% | 47.3% | 46.0% | 51.1% | 40.9% |
+| Aldric | 36.2% | 46.6% | 57.7% | 56.6% | 58.8% |
+| Aurelia | 55.2% | 52.1% | 47.7% | 45.5% | 49.9% |
+| Cassian | 48.3% | 46.3% | 49.8% | 50.7% | 48.9% |
+| Bryn | 55.2% | 45.5% | 48.4% | 45.6% | 51.2% |
+| Lucan | 63.8% | 51.0% | 48.0% | 59.0% | 37.0% |
+| Korr | 48.3% | 51.5% | 45.8% | 44.5% | 47.1% |
+| Varka | 53.4% | 53.4% | 47.4% | 43.5% | 51.2% |
+| Drogan | 47.4% | 51.5% | 51.1% | 57.7% | 44.6% |
+| Razka | 34.5% | 49.3% | 51.2% | 47.3% | 55.0% |
+| Mogran | 48.3% | 44.4% | 54.3% | 51.4% | 57.1% |
+| Morvath | 32.8% | 48.2% | 51.9% | 49.0% | 54.9% |
+| Nyxara | 50.0% | 49.5% | 50.0% | 46.0% | 54.1% |
+| Vargul | 69.0% | 52.2% | 55.1% | 58.7% | 51.5% |
+| Vesper | 58.6% | 50.3% | 45.3% | 47.6% | 42.9% |
+| Ossian | 36.2% | 52.4% | 50.0% | 57.9% | 42.0% |
+| Sylva | 51.7% | 61.4% | 40.5% | 41.5% | 39.6% |
+| Faelan | 43.1% | 45.0% | 53.3% | 60.6% | 46.0% |
+| Linnet | 51.7% | 48.1% | 43.3% | 38.4% | 48.2% |
+| Mira | 81.0% | 54.5% | 49.5% | 62.7% | 36.4% |
+| Rowth | 37.9% | 44.0% | 51.9% | 54.6% | 49.2% |
+| Tor | 37.9% | 50.3% | 49.1% | 48.3% | 49.9% |
+| Astrid | 67.2% | 49.5% | 51.3% | 60.9% | 41.8% |
+| Orrin | 17.2% | 40.5% | 49.4% | 39.2% | 59.6% |
+| Skadi | 69.0% | 53.9% | 46.7% | 48.4% | 45.0% |
+| Fenrik | 48.3% | 52.0% | 53.5% | 57.0% | 50.0% |
+| Iselle | 34.5% | 51.6% | 50.6% | 47.8% | 53.5% |
+| Sera | 59.5% | 48.2% | 52.3% | 59.6% | 45.0% |
+| Cael | 43.1% | 52.7% | 48.2% | 51.0% | 45.4% |
+| Ilyra | 74.1% | 54.6% | 53.1% | 53.3% | 52.9% |
+| Garron | 46.6% | 49.6% | 53.4% | 55.2% | 51.6% |
+

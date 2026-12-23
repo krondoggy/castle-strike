@@ -19,6 +19,7 @@ export function recording(match){
   const log=m.log.map(c=>east?{...c,commander:other(c.commander??0)}:{...c});
   if(m.battlePlans)setup.battlePlans=true;
   if(m.laneTraining)setup.laneTraining=true;
+  if(m.duelPacing)setup.duelPacing=true;
   const waves=m.ledger.timeline.filter(e=>!e.kind).map(e=>e.replayTick??Math.round(e.time*10));
   return {version:1,setup,log,east,ticks:matchTick(m),waves,ending:ending(s),outcome:s.status};
 }
@@ -38,6 +39,7 @@ export function validRecording(r){
      (o.evolution!==undefined&&typeof o.evolution!=='boolean')||(o.evolution&&!o.heroDraft)||
      (o.battlePlans!==undefined&&typeof o.battlePlans!=='boolean')||
      (o.laneTraining!==undefined&&typeof o.laneTraining!=='boolean')||
+     (o.duelPacing!==undefined&&typeof o.duelPacing!=='boolean')||
      (o.gates!==undefined&&typeof o.gates!=='boolean')||!(o.gates?/^\d+(,\d+){13}$/:/^\d+(,\d+){9}$/).test(r.ending))return false;
   let tick=0;
   if(r.waves!==undefined&&(!Array.isArray(r.waves)||r.waves.length>3000||
@@ -65,7 +67,7 @@ export function playback(r){
   const fail=()=>{throw Error('The recorded orders no longer match this version of the game.');};
   if(!validRecording(r))fail();
   // Replays saved before the draft used paid Keep III heroes.
-  const create=()=>teams({...r.setup,heroDraft:r.setup.heroDraft===true,gates:r.setup.gates===true,strongholds:r.setup.strongholds===true,objectives:r.setup.objectives===true,evolution:r.setup.evolution===true,battlePlans:r.setup.battlePlans===true,laneTraining:r.setup.laneTraining===true});
+  const create=()=>teams({...r.setup,heroDraft:r.setup.heroDraft===true,gates:r.setup.gates===true,strongholds:r.setup.strongholds===true,objectives:r.setup.objectives===true,evolution:r.setup.evolution===true,battlePlans:r.setup.battlePlans===true,laneTraining:r.setup.laneTraining===true,duelPacing:r.setup.duelPacing===true});
   let game=create(),pos=0,view;
   const seat=r.east?3:0;
   const tick=()=>matchTick(game.state.muster);

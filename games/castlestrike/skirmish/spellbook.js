@@ -9,7 +9,7 @@ export function walkKeys(){
   try{return localStorage.getItem('frontier-keys')!=='qwer';}catch{return true;}
 }
 export function spellList(id,build){
-  const kit=fighterKit({unitId:id,build}),walk=walkKeys();
+  const kit=fighterKit({unitId:id,build,paced:true}),walk=walkKeys();
   return '<div class="spell-list">'+[...spellOrder(walk),'trait'].map(k=>{
     const d=kit[k],trait=k==='trait';
     return '<div class="spell-row">'+rune(d)+'<div><strong>'+d.name+'</strong><small>'+

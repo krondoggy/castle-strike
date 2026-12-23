@@ -129,9 +129,11 @@ test('Saves and replays retain the troop prices of the match that created them',
     g.update(35);
     const tape=recording(g),balance=laneTraining?100:80;
     assert.equal(tape.setup.laneTraining,laneTraining||undefined);
+    assert.equal(tape.setup.duelPacing,laneTraining||undefined);
     assert.equal(captain(resume(g.serialize())).lumber,balance);
     assert.equal(playback(tape).advance(tape.ticks).muster.leaders[0].lumber,balance);
     assert.equal(validRecording({...tape,setup:{...tape.setup,laneTraining:'no'}}),false);
+    assert.equal(validRecording({...tape,setup:{...tape.setup,duelPacing:'no'}}),false);
   }
 });
 

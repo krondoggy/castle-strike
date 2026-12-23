@@ -1,7 +1,7 @@
 import { CARDS } from './armies.js';
 import { portrait } from './cards.js';
 import { createDuel, stepDuel, duelOrder } from './duel-combat.js';
-import { DUEL_SKILLS, DUEL_X, DUEL_Z } from './duel-skills.js';
+import { DUEL_SKILLS, DUEL_X, DUEL_Z, RECOVERY } from './duel-skills.js';
 import { createDuelField } from './duel-field.js';
 import { fighterKit } from './evolution.js';
 import { keyLabel, spellOrder, walkKeys } from './spellbook.js';
@@ -125,6 +125,7 @@ export function initBridgeDuel(match,audio){
     if(!interactive())return;
     if(action==='r'&&me.ultimateLocked){say('Learn an ultimate at level 5 in the lane');return;}
     if(me.cd[action]){say(kit[action].name+' · '+stamp(me.cd[action])+'s');return;}
+    if(me.recovery&&action!=='dash'){say('Recovering · '+stamp(me.recovery)+'s');return;}
     if(!target&&action==='dash'&&direction){
       const [x,z]=direction.split('/').map(Number);
       target={x:me.x+x*6,z:me.z+z*6};
@@ -306,10 +307,12 @@ export function initBridgeDuel(match,audio){
         if(b.getAttribute('aria-pressed')!==pressed)b.setAttribute('aria-pressed',pressed);
         // The ultimate starts on a short warmup, separate from its real
         // cooldown. Repaint only when a simulation tick changes the dial.
-        if(b.lastCool!==cool){
-          b.lastCool=cool;
+        const rest=k==='dash'||k==='r'&&me.ultimateLocked?0:me.recovery||0,dial=cool+'/'+rest;
+        if(b.lastCool!==dial){
+          b.lastCool=dial;
           const duration=k==='r'&&d.tick<d.start+kit.r.warmup?kit.r.warmup:kit[k].cooldown;
-          b.style.setProperty('--wait',Math.round(100*cool/duration)+'%');
+          b.classList.toggle('recovering',rest>cool);
+          b.style.setProperty('--wait',Math.round(100*(rest>cool?rest/RECOVERY:cool/duration))+'%');
           label(b.lastElementChild,cool?stamp(cool)+'s':k==='r'?'Ultimate':aimType(kit[k]));
         }
       }
@@ -336,7 +339,7 @@ export function initBridgeDuel(match,audio){
       leaders[0].build=build.slice();
       leaders[3].build=build.map((v,i)=>v?[1,3,1,2,2][i]:0);
     }
-    const s={wave:0,muster:{teamSize:1,leaders,evolution:true,laneTraining:true}};
+    const s={wave:0,muster:{teamSize:1,leaders,evolution:true,laneTraining:true,duelPacing:true}};
     const d=s.muster.interlude=createDuel(s);
     training=document.createElement('dialog');
     training.id='duel-practice';
