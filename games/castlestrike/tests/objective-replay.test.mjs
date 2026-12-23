@@ -21,9 +21,9 @@ function advance(g,tick){
   assert.equal(m.tick,tick);
 }
 const files=[[9,'footman'],[4,'archer'],[19,'footman'],[14,'archer']];
-function formation(objectives=true){
+function formation(objectives=true,noCamps=true){
   const g=teams({frontier:true,teamSize:1,humans:[0,3],faction:'alliance',
-    opponentFaction:'horde',seed:590,heroDraft:false,objectives});
+    opponentFaction:'horde',seed:590,heroDraft:false,objectives,noCamps});
   for(const i of [0,3])for(const job of ['gold','lumber'])order(g,{type:'hire',job},i);
   advance(g,9*WAVE);
   for(const [slot,id] of files)order(g,{type:'recruit',slot,id});
@@ -49,8 +49,8 @@ const signature=s=>({
   units:s.units.map(u=>[u.id,u.x,u.z,u.team,u.hp,u.damage,u.blessed,u.prize,u.prizeWave,u.summonedBy]),
 });
 
-test('A real shrine reward and two mercenaries survive saves before, during and after capture',()=>{
-  const g=formation(),m=g.state.muster;
+test('A real shrine reward and two mercenaries from an older battle survive saves before, during and after capture',()=>{
+  const g=formation(true,false),m=g.state.muster;
   assert.equal(m.objective.phase,'warning');
   assert.equal(m.objective.side,'north');
   const warning=resume(g.serialize());
@@ -83,8 +83,8 @@ test('A real shrine reward and two mercenaries survive saves before, during and 
   assert.deepEqual(after.state.units.filter(u=>u.prize).map(u=>u.id),hired.map(u=>u.id));
 });
 
-test('East and west can rewind from a camp reward through live combat and the first warning',()=>{
-  const g=formation();
+test('East and west can rewind an older battle from a camp reward through live combat and the first warning',()=>{
+  const g=formation(true,false);
   turnSouth(g);
   const hit=capture(g,15,partial);
   const partialWest=structuredClone(signature(view(g,0))),partialEast=structuredClone(signature(view(g,3)));
@@ -99,6 +99,7 @@ test('East and west can rewind from a camp reward through live combat and the fi
     const tape=recording({state,online:true,seat});
     assert.ok(validRecording(tape));
     assert.equal(tape.setup.objectives,true);
+    assert.equal(tape.setup.noCamps,undefined);
     const film=playback(tape);
     assert.deepEqual(signature(film.advance(end)),signature(state));
     assert.deepEqual(film.state.muster.objectiveHistory.map(e=>e.winner),[winner,winner]);
@@ -148,4 +149,16 @@ test('Older stronghold saves and replay headers keep objectives disabled through
   const film=playback(tape);
   for(const n of [9,10,11,14,15,16])assert.equal(film.advance(n*WAVE).muster.objective,undefined);
   assert.deepEqual(signature(film.advance(tape.ticks)),signature(g.state));
+});
+
+test('A new battle records its camp-free rotation, and the replay captures the same mine',()=>{
+  const g=formation();
+  turnSouth(g);
+  const end=capture(g,15,rewarded);
+  assert.equal(g.state.muster.objective.kind,'mine');
+  assert.ok(g.state.units.every(u=>!u.prize));
+  const tape=recording(g);
+  assert.equal(tape.setup.noCamps,true);
+  assert.deepEqual(signature(playback(tape).advance(end)),signature(g.state));
+  assert.equal(validRecording({...tape,setup:{...tape.setup,noCamps:'no'}}),false);
 });
