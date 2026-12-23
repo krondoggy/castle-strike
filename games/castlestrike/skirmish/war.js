@@ -891,6 +891,7 @@ document.addEventListener('keydown',e=>{
     }
   }
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||document.querySelector('dialog[open]')||finished)return;
+  if(trainer?.key(e))return;
   if(e.code==='Escape')clearSelection();
   if(e.code==='Space'&&!e.target.closest?.('.hint-seal,.tip-toggle,#inspection button,#rank,#rank-quick')){e.preventDefault();$('pause').click();}
   if(e.code==='KeyU'&&selected!==null&&field.editing&&!field.baseOnly)$('rank').click();
