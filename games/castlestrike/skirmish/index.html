@@ -175,7 +175,7 @@
           </form>
           <p id="online-note"></p>
           <div class="commission">
-            <button id="online" class="gold" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span>Play ranked</span></button>
+            <button id="online" class="gold" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span>Find a match</span></button>
             <button id="invite" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2M19 6v8m-4-4h8"/></svg><span>Invite a friend</span></button>
           </div>
         </div>
@@ -272,7 +272,7 @@
     </header>
     <div id="lobby-status" role="status"></div>
     <div id="lobby-content" hidden>
-      <nav aria-label="Online play"><button data-panel="rivals">Challenges</button><button data-panel="solo">vs AI</button><button data-panel="ladder">Leaderboard</button></nav>
+      <nav aria-label="Online play"><button data-panel="match">Match</button><button data-panel="rivals">Challenges</button><button data-panel="solo">vs AI</button><button data-panel="ladder">Leaderboard</button></nav>
       <form id="signup" hidden>
         <label for="username">Username</label>
         <input id="username" name="username" required minlength="2" maxlength="16" pattern="[A-Za-z0-9_]{2,16}" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="2–16 letters, numbers or _">
@@ -285,12 +285,22 @@
           <button data-format="1">1v1</button><button data-format="2">2v2</button><button data-format="3">3v3</button><button data-format="ai">vs AI</button>
         </div>
         <div id="identity"></div>
-        <section id="rivals">
+        <div id="invites" aria-live="polite"></div>
+        <section id="match">
+          <p id="match-rule"></p>
+          <div id="search" hidden>
+            <i aria-hidden="true"></i>
+            <div><b id="search-title" role="status"></b><small id="search-note"></small></div>
+            <time id="search-time"></time>
+          </div>
+          <button class="gold" id="match-start">Find match</button>
+          <button id="match-ai" hidden>Battle the AI instead</button>
+        </section>
+        <section id="rivals" hidden>
           <div id="ranked-options">
             <span class="random-note">Factions are drawn at random for each battle.</span>
             <span id="team-rule"></span>
           </div>
-          <div id="invites" aria-live="polite"></div>
           <form id="challenge-form">
             <input id="rival-name" aria-label="Opponent username" autocomplete="off" required maxlength="16" pattern="[A-Za-z0-9_]{2,16}" placeholder="Rival name" autocapitalize="off" spellcheck="false">
             <button>Challenge</button>

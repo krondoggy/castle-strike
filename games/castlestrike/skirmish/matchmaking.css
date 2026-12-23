@@ -192,7 +192,7 @@
 #team-rule{font-size:12px;color:#e3dbcc;text-align:right;text-wrap:balance}
 #lobby .invite{background:#231e14;border:1px solid #c39e5d;margin-top:12px}
 #lobby .invite b{flex:1;overflow-wrap:anywhere;color:#ffdf9b}
-#lobby #rivals button:is([data-accept],[data-challenge]),#lobby #challenge-form button{
+#lobby button:is([data-accept],[data-challenge]),#lobby #challenge-form button{
   background:linear-gradient(#364c6e,#101a2e);color:#ffecc3
 }
 #lobby #presence,#lobby #standings{max-height:31dvh;overflow:auto;scrollbar-width:thin}
@@ -211,7 +211,8 @@
   #brief-unit .art{width:37px}
   #brief-timing{font-size:12px}
   #briefing .brief-actions .gold{font-size:14px}
-  #lobby nav button{font-size:13px}
+  #lobby nav{gap:4px}
+  #lobby nav button:not(.close){font-size:12px;padding-inline:4px}
   #lobby .commander,#lobby #identity{gap:7px;font-size:13px;padding:7px 4px}
   #lobby .commander .art{width:32px}
   #lobby strong{font-size:13px}
@@ -240,6 +241,18 @@
 }
 #lobby #solo label{display:flex;align-items:center;gap:8px;margin:14px 0}
 #lobby #solo select{flex:1}
+#lobby #match :is(#match-start,#match-ai){display:block;width:100%;min-height:46px;margin:12px 0 0;font-size:16px}
+#lobby #match #match-ai{min-height:40px;font-size:14px}
+#lobby #match [hidden]{display:none}
+#lobby #formats button:disabled{opacity:.55}
+#search{display:flex;align-items:center;gap:13px;margin-top:12px;padding:12px;border:1px solid #9b794b;background:linear-gradient(110deg,#202f4f,#070917bb)}
+#search>i{width:24px;height:24px;flex:none;border:3px solid #efba5540;border-top-color:#ffde84;border-radius:50%;animation:search 1.1s linear infinite}
+#search>div{flex:1;min-width:0}
+#search b{display:block;font:800 15px/1.35 var(--serif);color:#ffe7ab}
+#search small{display:block;margin-top:3px;font:500 12px/1.45 Inter,sans-serif;color:#d5c6ad}
+#search time{font:700 17px Inter,sans-serif;color:#ffdc8b;font-variant-numeric:tabular-nums}
+@keyframes search{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#search>i{animation-duration:4s}}
 #lobby #solo .gold{width:100%;min-height:46px;font-size:16px}
 /* A friend invite picks its own size. Show sizes only for ranked play. */
 #menu[data-opponents=online]:not(:has(#online:not([hidden]))) #sizes{display:none}

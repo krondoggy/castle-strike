@@ -529,7 +529,7 @@ async function warmBattlefield(army,format,current){
   await yieldToBrowser();
   if(current())await field.warm(preview,current);
 }
-function briefing({army,format,opponent,solo,begin,cancel,custom=false}){
+function briefing({army,format,opponent,solo,matched,begin,cancel,custom=false}){
   const d=$('briefing');
   const id=++briefingId,current=()=>d.open&&briefingId===id;
   d.dataset.house=army;
@@ -542,6 +542,7 @@ function briefing({army,format,opponent,solo,begin,cancel,custom=false}){
   }
   $('brief-timing').textContent='First wave in '+WAVE/10+'s · Your army marches every '+format*WAVE/10+'s';
   $('brief-status').textContent=solo?'Ranked vs AI. Leaving the battle counts as a loss.':
+    matched?'Match found. Press Ready within 45 seconds.':
     opponent?'The clock starts when both commanders are ready.':'';
   $('begin').disabled=$('brief-back').disabled=false;
   $('begin').textContent=opponent&&!solo?'Ready':'Begin battle';
@@ -612,6 +613,14 @@ function challenge(tier,top,house){
 const multiplayer={
   show,briefing,options:()=>({faction,size}),
   rankedResult:result=>hall.result(result),
+  // Call back a player who switched tabs during the search.
+  found(){
+    audio.play('wave');
+    if(!document.hidden)return;
+    const title=document.title;
+    document.title='Match found! · '+title;
+    document.addEventListener('visibilitychange',()=>{document.title=title;},{once:true});
+  },
   start(match,username){
     soloSave=finished?null:game;
     const [,rowan,vale,,rook,ash]=offlineNames;

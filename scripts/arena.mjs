@@ -9,6 +9,10 @@ import { AI_TIERS, unlockedTier } from '../games/castlestrike/skirmish/ai-tiers.
 const FORMATS = [1, 2, 3];
 const PRESENCE_MS = 20_000, INVITE_MS = 90_000, READY_MS = 90_000;
 const DISCONNECT_MS = 60_000, RETAIN_MS = 300_000, GAME_MS = 60 * 60_000;
+// Matchmaking looks for a close rating first, then widens the search until
+// anyone waiting for the same battle size will do. Both players must confirm
+// a found match quickly, so a player who walked away can't hold up the other.
+const MATCH_READY_MS = 45_000, MATCH_RANGE = 100, MATCH_WIDEN = 5, MATCH_ANYONE_MS = 60_000, REMATCH_MS = 30_000;
 const COOKIE = 'frontier_session';
 // Ranked vs AI: one human captain against an AI tier they have unlocked, in
 // a 1v1 the server simulates. Everyone starts at the first tier, and beating
@@ -92,6 +96,8 @@ export function createArena({
   const profiles = new Map(), sessions = new Map(), presence = new Map();
   const invites = new Map(), matches = new Map(), playing = new Map();
   const recent = new Map(), visitors = new Map();
+  // Players looking for a ranked match, and each player's last ranked rival.
+  const queue = new Map(), rivals = new WeakMap();
   let boardCache = null;
   function limit(key, maximum, time, message) {
     const times = (recent.get(key) || []).filter(t => time - t < 60_000);
@@ -170,6 +176,8 @@ export function createArena({
       ...standings(100),
       challenges:[...invites.values()].filter(c => c.from === p || c.to === p)
         .map(({id,from,to,teamSize}) => ({id,from:from.name,to:to.name,teamSize})),
+      queue:queue.has(p) ? {teamSize:queue.get(p).teamSize, waited:Math.floor((time - queue.get(p).since) / 1000)} : null,
+      searching:formats(n => [...queue].filter(([v,q]) => v !== p && q.teamSize === n).length),
       match:m ? {id:m.id,teamSize:m.teamSize,solo:!!m.solo,opponent:opponentName(m, p)} : null,
       tiers:AI_TIERS.map(({name, rating, blurb}) => ({name, rating, blurb})),
     };
@@ -182,9 +190,40 @@ export function createArena({
     return {faction, opponentFaction:pick(FACTION.filter(f => f !== faction))};
   }
 
-  function accept(c, time) {
-    const {from,to,teamSize} = c, {faction, opponentFaction} = draw();
-    open({teamSize, faction, opponentFaction, players:[from,to], humans:[0,3], difficulty:'normal', edge:0}, time);
+  function duel(teamSize, players, time, extra) {
+    const {faction, opponentFaction} = draw();
+    return open({teamSize, faction, opponentFaction, players, humans:[0,3], difficulty:'normal', edge:0, ...extra}, time);
+  }
+  const accept = ({from,to,teamSize}, time) => duel(teamSize, [from,to], time);
+
+  // How far from their own rating a player will be matched after waiting.
+  const reach = waited => waited >= MATCH_ANYONE_MS ? Infinity : MATCH_RANGE + MATCH_WIDEN * waited / 1000;
+  // The longest wait picks first and takes the closest rating in range. Two
+  // players who just fought each other wait a little for someone new.
+  function pair(time) {
+    for (const [p, {teamSize, since}] of [...queue].sort((a,b) => a[1].since - b[1].since)) {
+      if (!queue.has(p)) continue;
+      let best = null, closest = Infinity;
+      for (const [v, q] of queue) {
+        if (v === p || q.teamSize !== teamSize) continue;
+        const waited = time - Math.min(since, q.since);
+        const gap = Math.abs(p.stats[teamSize].rating - v.stats[teamSize].rating);
+        if (gap > reach(waited) || gap >= closest) continue;
+        if ((rivals.get(p) === v || rivals.get(v) === p) && waited < REMATCH_MS) continue;
+        best = v;
+        closest = gap;
+      }
+      if (best) duel(teamSize, [p,best], time, {queued:[since, queue.get(best).since]});
+    }
+  }
+  // A matched rival who cancels or never confirms costs the other player
+  // nothing: they go back to the queue with the time they already waited.
+  function requeue(m, time) {
+    m.players.forEach((p, i) => {
+      if (i === m.quit || (m.quit === undefined && !m.ready[i]) || time - m.seen[i] >= PRESENCE_MS) return;
+      queue.set(p, {teamSize:m.teamSize, since:m.queued[i]});
+      presence.set(p, time);
+    });
   }
 
   function open(setup, time) {
@@ -198,6 +237,7 @@ export function createArena({
     for (const p of m.players) {
       playing.set(p, m);
       presence.delete(p);
+      queue.delete(p);
       for (const [id, c] of invites) if (c.from === p || c.to === p) invites.delete(id);
     }
     return m;
@@ -226,6 +266,7 @@ export function createArena({
 
   function finish(m, winner, reason, time) {
     if (!active(m)) return;
+    const unconfirmed = m.phase === 'waiting';
     if (winner !== null && m.solo) {
       if (!scoreSolo(m, winner, time)) {
         winner = null;
@@ -233,6 +274,8 @@ export function createArena({
       }
     } else if (winner !== null) {
       const index = winner / 3, n = m.teamSize;
+      rivals.set(m.players[0], m.players[1]);
+      rivals.set(m.players[1], m.players[0]);
       const won = m.players[index].stats[n], lost = m.players[1-index].stats[n];
       const change = Math.round(32 / (1 + 10 ** ((won.rating - lost.rating) / 400)));
       m.players[index].stats[n] = {...won, rating:won.rating + change, wins:won.wins + 1};
@@ -256,6 +299,7 @@ export function createArena({
     m.finished = time;
     m.game = null;
     for (const p of m.players) playing.delete(p);
+    if (unconfirmed && m.queued) requeue(m, time);
   }
 
   function advance(m, time) {
@@ -264,7 +308,7 @@ export function createArena({
       return;
     }
     if (m.phase === 'waiting') {
-      if (time - m.created >= READY_MS) finish(m, null, 'Ready check expired.', time);
+      if (time - m.created >= (m.queued ? MATCH_READY_MS : READY_MS)) finish(m, null, 'Ready check expired.', time);
       return;
     }
     const drop = Math.min(...m.seen) + DISCONNECT_MS;
@@ -298,8 +342,10 @@ export function createArena({
     for (const [id, last] of visitors) if (time - last >= VISITOR_MS) visitors.delete(id);
     for (const [key,times] of recent) if (time - times.at(-1) >= 60_000) recent.delete(key);
     for (const [p, last] of presence) if (time - last >= PRESENCE_MS) presence.delete(p);
+    for (const p of queue.keys()) if (!presence.has(p)) queue.delete(p);
     for (const [id,c] of invites) if (time - c.created >= INVITE_MS) invites.delete(id);
     for (const m of matches.values()) advance(m, time);
+    pair(time);
   }
 
   function battle(m, p, {action, cmd, after = 0}, time) {
@@ -320,6 +366,7 @@ export function createArena({
     }
     // A late cancel from the briefing must never forfeit a live match.
     if ((action === 'cancel' || action === 'resign') && m.phase === 'waiting') {
+      m.quit = index;
       finish(m, null, 'Battle cancelled.', time);
     }
     if (action === 'resign' && m.phase === 'playing') finish(m, 3 - seat, 'Commander resigned.', time);
@@ -335,7 +382,7 @@ export function createArena({
     }
     const {id,teamSize,faction,opponentFaction,seed,humans,difficulty,edge,tier,tick,phase,winner,reason} = m;
     return {
-      id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, humans, difficulty, edge, tier,
+      id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, matched:!!m.queued, humans, difficulty, edge, tier,
       faction, opponentFaction, seed, tick,
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,
       delta:m.delta[index], unlocked:m.unlocked ?? null, rating:m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
@@ -365,6 +412,10 @@ export function createArena({
       return lobby(signup(data, req, res, time), time);
     }
     check(p, 'Create a commander first.', 401);
+    if (action === 'unqueue') {
+      queue.delete(p);
+      return lobby(p, time);
+    }
     check(!playing.has(p), 'You already have a battle.', 409);
     if (action === 'solo') {
       let running = 0;
@@ -376,6 +427,14 @@ export function createArena({
       limit(p, 6, time, 'Too many battles. Try again in a minute.');
       const {difficulty, edge} = AI_TIERS[tier];
       open({solo:true, tier, teamSize:1, ...draw(), players:[p], humans:[0], difficulty, edge}, time);
+    } else if (action === 'queue') {
+      check(FORMATS.includes(teamSize), 'Choose a battle size.');
+      if (queue.get(p)?.teamSize !== teamSize) {
+        limit('queue ' + p.name, 20, time, 'Too many searches. Try again in a minute.');
+        queue.set(p, {teamSize, since:time});
+        presence.set(p, time);
+        pair(time);
+      }
     } else if (action === 'challenge') {
       const to = profiles.get(username(name).toLowerCase());
       check(to && presence.has(to), 'Commander unavailable.', 409);
@@ -417,6 +476,7 @@ export function createArena({
     const m = playing.get(p);
     if (m) finish(m, null, 'Battle cancelled by the arena admin. No rating change.', time);
     presence.delete(p);
+    queue.delete(p);
     for (const [id, c] of invites) if (c.from === p || c.to === p) invites.delete(id);
   }
   function resetStats(p, board) {

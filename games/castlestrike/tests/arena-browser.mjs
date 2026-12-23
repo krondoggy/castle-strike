@@ -48,6 +48,34 @@ try{
     return p;
   }
   const [a,b]=await Promise.all([join('Amber','alliance',false),join('Briar','grove',true)]);
+  // Matchmaking pairs both players from the panel that opens first.
+  assert.equal(await a.getAttribute('[data-panel="match"]','aria-pressed'),'true');
+  for(const p of [a,b])assert.ok(await p.locator('#lobby').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await a.click('#formats [data-format="1"]');
+  await a.click('#match-start');
+  await a.waitForSelector('#search:not([hidden])');
+  assert.equal(await a.innerText('#match-start'),'Stop searching');
+  assert.ok(await a.isDisabled('#formats [data-format="2"]'));
+  // Closing the lobby ends the search.
+  await a.click('#lobby .close');
+  await a.click('#online');
+  await a.waitForSelector('#match-start');
+  assert.ok(await a.isHidden('#search'));
+  await a.click('#formats [data-format="1"]');
+  await a.click('#match-start');
+  await a.waitForSelector('#search:not([hidden])');
+  await b.waitForFunction(()=>/1 in 1v1/.test(document.querySelector('#match-rule').textContent));
+  await b.click('#formats [data-format="1"]');
+  await b.click('#match-start');
+  await Promise.all([a,b].map(p=>p.waitForSelector('#briefing[open]')));
+  assert.match(await a.innerText('#brief-status'),/Match found/);
+  await b.click('#brief-back');
+  await a.waitForSelector('#lobby[open] #search:not([hidden])');
+  await a.waitForFunction(()=>/Searching again/.test(document.querySelector('#lobby-status').textContent));
+  await b.waitForSelector('#lobby[open] #match-start');
+  await a.click('#match-start');
+  await a.waitForSelector('#search',{state:'hidden'});
+  console.log('Matchmaking paired both commanders and survived a cancelled match.');
   // Friend invites reuse the commander instead of asking for a name again.
   await a.click('#lobby .close');
   await a.click('#invite');
@@ -63,6 +91,7 @@ try{
   await b.reload();
   await b.click('#online');
   await b.waitForSelector('#identity');
+  await a.click('[data-panel="rivals"]');
   await a.click('[data-format="2"]');
   await a.click('[data-challenge="Briar"]');
   await b.waitForSelector('[data-accept]');

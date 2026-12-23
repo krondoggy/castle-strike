@@ -19,9 +19,10 @@ function visitorId(){
   return visitor;
 }
 
-export async function request(action, payload={}) {
+// keepalive lets a last message finish while the page is closing.
+export async function request(action, payload={}, keepalive=false) {
   const response=await fetch('/api/arena',{
-    method:'POST',headers:{'Content-Type':'application/json'},
+    method:'POST',keepalive,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(5000),
   });
   const data=await response.json();

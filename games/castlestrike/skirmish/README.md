@@ -120,11 +120,15 @@ The first wave marches automatically after **35 seconds** of game time, even if 
 
 Select [Invite a friend](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/?play=friends-1#invite) for an unranked match. Pick a name, avatar, faction and team size. Send the generated link privately and leave this tab open. Your friend picks their own name, avatar and faction. Click **Ready** on both screens. In 2v2 and 3v3, AI commanders fill the remaining slots. Avoid refreshing either tab during the battle.
 
+### Ranked matchmaking
+
+Open **Online** on the [arena server](../../../README.md#ranked-play) and create a commander. Select **Find a match**, choose 1v1, 2v2 or 3v3, and start the search. The arena looks for someone within 100 Elo and widens the range by 5 every second. After a minute it accepts anyone waiting for the same battle size and offers an AI battle instead. Two players who just fought each other wait up to 30 seconds for a different rival. Keep the lobby open while you search. Both players have 45 seconds to confirm **Ready**. If your rival cancels or never confirms, you go back to the search with your waiting time intact.
+
 ### Ranked challenges
 
-Open **Online** on the [arena server](../../../README.md#ranked-play) and create a commander. Select **Play ranked** and keep the lobby open so other commanders can find you. Choose your format, then press **Challenge** beside another commander or enter their name. Challenges expire after 90 seconds. Once your opponent accepts, the arena assigns each side a different random faction.
+To fight someone in particular, open **Challenges** in the lobby and keep it open so other commanders can find you. Choose your format, then press **Challenge** beside another commander or enter their name. Challenges expire after 90 seconds. Once your opponent accepts, the arena assigns each side a different random faction.
 
-One human leads each side. The server picks AI allies for larger games. Each captain sees their own forces march from left to right. Both players have 90 seconds to confirm **Ready**. Cancelling before the start costs no points. During battle, there is no pause or speed control. Reload to reconnect in the same browser. Resigning or disconnecting for 60 seconds forfeits the match. A simultaneous disconnect or a one-hour stalemate ends the match without awarding points.
+One human leads each side. The server picks AI allies for larger games. Each captain sees their own forces march from left to right. Both players in a challenge have 90 seconds to confirm **Ready**. Cancelling before the start costs no points. During battle, there is no pause or speed control. Reload to reconnect in the same browser. Resigning or disconnecting for 60 seconds forfeits the match. A simultaneous disconnect or a one-hour stalemate ends the match without awarding points.
 
 Each format starts at 1,000 Elo. Two equally rated players exchange 16 points. Upsets earn more. After a ranked win or loss, the main menu shows the updated leaderboard for that format. The menu shows the top 10 and the lobby shows the top 100. A browser cookie provides access to your commander. Clearing cookies or closing a private browsing session loses access.
 

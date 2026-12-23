@@ -513,3 +513,104 @@ test('the admin page is off without a long password', async t => {
   });
   assert.equal(response.status, 404);
 });
+
+test('matchmaking pairs two players waiting for the same battle size', async t => {
+  const {a,b,other,wait} = await setup(t);
+  await other('queue',{teamSize:1},401);
+  await a('queue',{teamSize:4},400);
+  assert.deepEqual((await a('queue',{teamSize:2})).queue,{teamSize:2,waited:0});
+  // A different size never matches, and the lobby shows who is searching.
+  const first = await b('queue',{teamSize:1});
+  assert.equal(first.match,null);
+  assert.deepEqual(first.searching,{1:0,2:1,3:0});
+  wait(4000);
+  assert.equal((await a('lobby')).queue.waited,4);
+  const {match,queue} = await b('queue',{teamSize:2});
+  assert.equal(queue,null);
+  assert.equal(match.teamSize,2);
+  assert.equal((await a('lobby')).match.id,match.id);
+  await a('ready',{id:match.id});
+  assert.equal((await b('ready',{id:match.id})).phase,'playing');
+  await b('resign',{id:match.id});
+  assert.equal((await a('sync',{id:match.id})).delta,16);
+});
+
+test('the search widens with time and takes the closest rating', async t => {
+  const {a,b,client,file,restart,wait} = await setup(t);
+  const c = client();
+  await c('signup',{name:'Cyra',avatar:'oath'});
+  const store = JSON.parse(readFileSync(file,'utf8'));
+  const rate = (name, rating) => { store.profiles.find(p => p.name === name).stats[1].rating = rating; };
+  rate('Bea',1300);
+  rate('Cyra',1250);
+  writeFileSync(file,JSON.stringify(store));
+  restart();
+  await a('queue',{teamSize:1});
+  assert.equal((await b('queue',{teamSize:1})).match,null);
+  assert.equal((await c('queue',{teamSize:1})).match.opponent,'Bea');
+  await b('cancel',{id:(await b('lobby')).match.id});
+  // Cyra keeps the place in the queue. 250 points apart takes 30 seconds.
+  for (const seconds of [10,10,9]) {
+    wait(seconds*1000);
+    assert.equal((await a('lobby')).match,null);
+    assert.equal((await c('lobby')).match,null);
+  }
+  wait(1000);
+  assert.equal((await a('lobby')).match.opponent,'Cyra');
+});
+
+test('anyone will do after a minute, and a recent rival waits half a minute', async t => {
+  const {a,b,file,restart,wait,fight} = await setup(t);
+  const store = JSON.parse(readFileSync(file,'utf8'));
+  store.profiles[1].stats[1].rating = 2400;
+  writeFileSync(file,JSON.stringify(store));
+  restart();
+  const poll = async () => { await b('lobby'); return (await a('lobby')).match; };
+  await a('queue',{teamSize:1});
+  await b('queue',{teamSize:1});
+  for (let i = 0; i < 5; i++) { wait(10000); assert.equal(await poll(),null); }
+  wait(10000);
+  const {id} = await poll();
+  await a('cancel',{id});
+  await b('unqueue');
+  await a('resign',{id:await fight(2)});
+  await a('queue',{teamSize:2});
+  await b('queue',{teamSize:2});
+  for (let i = 0; i < 2; i++) { wait(14000); assert.equal(await poll(),null); }
+  wait(2000);
+  assert.ok(await poll());
+});
+
+test('a rival who never confirms sends only the ready player back to the search', async t => {
+  const {a,b,wait} = await setup(t);
+  await a('queue',{teamSize:1});
+  wait(5000);
+  const {match:{id}} = await b('queue',{teamSize:1});
+  await a('ready',{id});
+  for (let i = 0; i < 3; i++) {
+    wait(15000);
+    await a('sync',{id});
+    await b('sync',{id});
+  }
+  assert.equal((await a('sync',{id})).phase,'cancelled');
+  assert.deepEqual((await a('lobby')).queue,{teamSize:1,waited:50});
+  const lobby = await b('lobby');
+  assert.equal(lobby.queue,null);
+  assert.equal(lobby.me.stats[1].losses,0);
+});
+
+test('a search ends when the player leaves, stops, or starts another battle', async t => {
+  const {a,b,wait,invite} = await setup(t);
+  await a('queue',{teamSize:1});
+  assert.equal((await a('unqueue')).queue,null);
+  assert.equal((await b('queue',{teamSize:1})).match,null);
+  wait(21000);
+  assert.equal((await a('queue',{teamSize:1})).match,null);
+  await a('solo');
+  assert.equal((await b('queue',{teamSize:1})).match,null);
+  await a('cancel',{id:(await a('lobby')).match.id});
+  // Accepting a challenge while searching leaves the queue too.
+  await b('accept',{id:await invite(1)});
+  assert.equal((await b('unqueue')).queue,null);
+  assert.ok((await b('lobby')).match);
+});
