@@ -1,7 +1,9 @@
 import { CARDS, TROOPS, unlock, HERO_OPTIONS, heroReady } from './armies.js';
 import { pointOf, fits, RANKS, FILES, fileOf, gridSlot, assignedFlank } from './board.js';
-import { forgeLevel, nextResearch } from './forge.js';
-import { crewOrder, MAX_HOUSES, populationLimit, workers, lumberPrice, spendableGold, forecast } from './frontier.js';
+import { forgeLevel, nextResearch, TECH, COSTS } from './forge.js';
+import { crewOrder, industryCost, HOUSE_COST, MAX_HOUSES, populationLimit, workers, lumberPrice, spendableGold, forecast } from './frontier.js';
+import { GROWTH } from './ai-tiers.js';
+import { valueOf } from './ledger.js';
 import { counterFor, summarizeMarch, threatOrder } from './matchups.js';
 import { MAX_SKILL } from './specials.js';
 import { LEGEND } from '../src/legends.js';
@@ -224,6 +226,34 @@ function economy(l,n,level,style,goal){
     return {type:'industry',job};
   }
 }
+
+// The sharp AI hires on a schedule instead of waiting for its army to grow,
+// and only stops for an army when the scouted enemy has pulled ahead. It uses
+// the same shop, prices and public reports as a player.
+function grow(s,i,l,n,level){
+  const m=s.muster,plan=GROWTH[level-1],dir=i<3?1:-1,team=friendly(i);
+  const size=l.peasants.length,wood=workers(l,'lumber');
+  if(!size)return {type:'hire',job:'gold'};
+  // Keep only as many woodcutters as the next house, Keep or wall needs.
+  const roots=l.tradition==='roots'?2:0;
+  const cutters=size<4?0:Math.max(roots,l.lumber<70?Math.ceil(size/4):l.lumber<200?Math.ceil(size/9):0);
+  if(wood!==cutters)return {type:'assign',job:wood<cutters?'lumber':'gold'};
+  if(n+size>=populationLimit(l)-1&&l.houses<MAX_HOUSES&&l.lumber>=HOUSE_COST.lumber)return {type:'house'};
+  const army=l.slots.reduce((sum,p)=>sum+(p?valueOf(p):0),0);
+  const report=m.leaders[distant(i)].lastMarch;
+  const rival=report?report.troops.reduce((sum,p)=>sum+valueOf(p),0):0;
+  const siege=s.units.some(u=>u.hp>0&&u.team!==team&&u.x*dir<-34);
+  if(n<(size<3?0:1)+Math.floor(s.wave*.3)||army<rival*plan.guard||siege&&army<rival)return;
+  const target=Math.min(plan.cap,Math.round(3+plan.hire*s.wave));
+  if(size<target)return n+size<populationLimit(l)?{type:'hire',job:'gold'}:undefined;
+  for(const job of ['gold','lumber']){
+    const cost=industryCost(l,job);
+    if(!cost||l.industry[job]>=l.keep||l.lumber<cost.lumber)continue;
+    // A bigger load pays off once enough miners carry it. Sawmill ranks
+    // only matter when they raise the miners' loads.
+    if(job==='gold'?size*11>=cost.gold:l.tradition==='runeworks')return {type:'industry',job};
+  }
+}
 function countByRole(units){
   const roles={};
   for(const p of units){
@@ -428,7 +458,13 @@ function deployPoint(s,i,l,def,n,goal,level,field,kit,plan){
     return l.slots[spot]?{slot:l.slots.indexOf(null),point:pointOf(spot)}:{slot:spot};
   }
 }
-function train(l,units,level,full){
+// An Armory rank strengthens the whole army by a few percent. The strongest
+// tiers buy it once that is worth more than spending the same on troops.
+function worthForging(l,units,tech){
+  const army=units.reduce((sum,p)=>sum+valueOf(p),0);
+  return COSTS[l.forge[tech]]<=army*TECH.find(t=>t.id===tech).bonus/100;
+}
+function train(l,units,level,full,thrifty){
   if(l.keep<2)return;
   const n=units.length,ranks=units.reduce((v,p)=>v+p.rank-1,0);
   const regular=units.filter(p=>!CARDS[p.id].legendary);
@@ -443,7 +479,7 @@ function train(l,units,level,full){
     if(best)return {type:'skill',id:best[0]};
   }
   const tech=nextResearch(l),target=Math.floor(n/5)+Math.floor(ranks/3);
-  if(tech&&(finished||forgeLevel(l.forge)<target&&(level>=0||full)))return {type:'forge',tech};
+  if(tech&&(finished||(thrifty?worthForging(l,units,tech):forgeLevel(l.forge)<target&&(level>=0||full))))return {type:'forge',tech};
   if(!full&&(level<0||n<7||l.plan%4!==3))return;
   let slot=-1,best=-1;
   l.slots.forEach((p,j)=>{
@@ -495,12 +531,17 @@ export function commandAI(s,i,act,difficulty,ticksToMarch){
   const hasHero=l.heroReserve||units.find(p=>CARDS[p.id].hero);
   if(hasHero&&!m.evolution&&!l.heroTalents)act(i,planTalents(hasHero,goal,level,m.seed+i));
   const paid=n-Number(!!l.heroChoice&&!l.heroReserve);
-  const labor=economy(l,paid,level,style,goal);
+  // In a Hard team battle the player's allies grow like the Knight, too.
+  const pace=!m.sharp?0:i<3&&s.difficulty==='hard'?Math.max(level,1):level;
+  const sharp=pace>=1;
+  const labor=sharp?grow(s,i,l,paid,pace):economy(l,paid,level,style,goal);
   if(labor){act(i,labor);return;}
   if(l.gold<50)return;
   const early=goal==='siege'||style==='architect';
   const keep2=asked==='siege'?2:early&&level>=1?3:4,keep3=early||level>=3?7:8;
-  if(l.keep===1&&n>=keep2||l.keep===2&&n>=keep3){act(i,{type:'keep'});return;}
+  const crew=l.peasants.length/(sharp?GROWTH[pace-1].cap:1);
+  if(sharp?l.keep===1&&(n>=3&&crew>=.5||asked==='siege'&&n>=2)||l.keep===2&&n>=5&&crew>=.8:
+    l.keep===1&&n>=keep2||l.keep===2&&n>=keep3){act(i,{type:'keep'});return;}
   const full=paid+l.peasants.length>=populationLimit(l)||!l.slots.includes(null);
   // Commit to one hero and one engine before repeated training purchases.
   // Expensive units are paid in full and take up a real formation slot.
@@ -516,7 +557,7 @@ export function commandAI(s,i,act,difficulty,ticksToMarch){
       if(defense==='save')return;
       if(defense&&act(i,defense).ok)return;
     }
-    const order=train(l,units,level,full);
+    const order=train(l,units,level,full,sharp&&level>=3);
     if(order){
       const ok=act(i,order).ok;
       if(ok&&order.type==='upgrade')l.plan++;
