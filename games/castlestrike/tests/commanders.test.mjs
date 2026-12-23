@@ -5,7 +5,7 @@ import { pointOf, assignedFlank } from '../skirmish/board.js';
 import { TROOPS, CARDS, FACTION, covered } from '../skirmish/armies.js';
 import { LEGEND } from '../src/legends.js';
 import { AI_ORDERS, commandAI, commandStyle, personality, strategy } from '../skirmish/commanders.js';
-import { AI_TIERS } from '../skirmish/ai-tiers.js';
+import { AI_TIERS, GROWTH } from '../skirmish/ai-tiers.js';
 import { WAVE } from '../skirmish/campaign.js';
 
 test('Personality stays with a commander across marches and reloads and varies by seat and seed',()=>{
@@ -33,12 +33,14 @@ function camp({faction='alliance',seed=3,seat=3,tier=1,keep=2,gold=1500,army,evo
   const g=teams({frontier:true,evolution,humans:[0,1,2,3,4,5],seed,edge,difficulty,
     allies:[faction],opponentFaction:faction});
   const s=g.state,m=s.muster,l=m.leaders[seat];
-  l.gold=gold;l.lumber=lumber;l.houses=4;l.keep=keep;
+  // The sharp AI only trains troops once its crew is hired. Give it a full one.
+  const plan=difficulty==='hard'&&seat>=3&&GROWTH[edge];
+  l.gold=gold;l.lumber=lumber;l.houses=plan?6:4;l.keep=keep;
   l.industry={gold:keep,lumber:keep};
   const line=army||['footman','archer'];
   line.forEach((id,j)=>l.slots[j+34]={id,rank:1});
-  cutters??=tier<=1&&line.length<4?1:3;
-  l.peasants=Array.from({length:18},(_,j)=>{
+  cutters??=plan?(faction==='grove'?2:0):tier<=1&&line.length<4?1:3;
+  l.peasants=Array.from({length:plan?plan.cap:18},(_,j)=>{
     const job=j<cutters?'lumber':'gold';
     return {site:job,job,distance:0,work:0};
   });

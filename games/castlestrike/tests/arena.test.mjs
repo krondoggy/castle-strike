@@ -430,9 +430,9 @@ test('old profiles keep the Squire win, and the vs AI board ranks by tier beaten
   assert.deepEqual((await b('lobby')).ai.map(p => [p.name,p.ai.top]),[['Bea',3],['Atlas',0]]);
 });
 
-test('a tier edge speeds up the opposing bots and raises their gold', () => {
-  const plain = teams({frontier:true,teamSize:1,difficulty:'hard',seed:7});
-  const edged = teams({frontier:true,teamSize:1,difficulty:'hard',seed:7,edge:2});
+test('a tier edge speeds up the opposing bots and, before the sharp AI, raised their gold', () => {
+  const plain = teams({frontier:true,teamSize:1,difficulty:'hard',seed:7,sharp:false});
+  const edged = teams({frontier:true,teamSize:1,difficulty:'hard',seed:7,edge:2,sharp:false});
   for (const game of [plain,edged]) game.update(120);
   assert.ok(edged.state.enemy.goldEarned > plain.state.enemy.goldEarned);
   assert.equal(edged.state.stats.goldEarned, plain.state.stats.goldEarned);

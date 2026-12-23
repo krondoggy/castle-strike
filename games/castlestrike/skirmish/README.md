@@ -10,10 +10,10 @@
 | --- | --- | --- |
 | Squire | Sunward Tactician | Reacts to visible threats |
 | Knight | Cinderclan Aggressor | Remembers the previous march |
-| Warlord | Briarwild Guardian | Spreads out against splash damage and earns 10% extra gold |
-| Tyrant | Stormkin Aggressor | Hunts siege units and earns 20% extra gold |
-| Conqueror | Oathbound Tactician | Plans purchases around deliveries and earns 30% extra gold |
-| Emperor | Veilbound Architect | Sends artillery toward the weaker towers and earns 40% extra gold |
+| Warlord | Briarwild Guardian | Expands quickly and spreads out against splash damage |
+| Tyrant | Stormkin Aggressor | Expands hard and hunts siege units |
+| Conqueror | Oathbound Tactician | Builds a huge economy and plans purchases around deliveries |
+| Emperor | Veilbound Architect | Grows at full speed and sends artillery toward the weaker towers |
 
 In custom 2v2 or 3v3, tap the wave counter or press **Tab**. Ask each ally to attack, hold the line, counter the opposing army or go after towers. Orders guide their next purchases for one rotation. Choose **Act freely** to cancel early.
 

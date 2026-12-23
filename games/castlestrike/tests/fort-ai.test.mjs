@@ -53,6 +53,8 @@ test('Two allied commanders split real shared fortification bills instead of dup
 test('Experienced commanders respond to deployed siege sooner and cannot see an unsent formation',()=>{
   for(const live of [false,true]){
     const g=game(),l=ready(g,1,5);
+    // With this much lumber banked, the sharp AI keeps no woodcutters.
+    for(const p of l.peasants)p.job=p.site='gold';
     g.state.muster.leaders[3].slots[10]={id:'ballista',rank:1};
     if(live)g.state.units.push({id:'test',unitId:'ballista',team:'enemy',x:1,z:0,hp:250});
     const order=decide(g,1,'hard');

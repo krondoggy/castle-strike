@@ -147,7 +147,7 @@ test('Hard AI remembers the opposing march after combat and cannot see a replace
     enemy.lumber=500;
     game.update(4);
     const orders=enemy.slots.filter(Boolean).map(p=>p.id);
-    assert.equal(orders.length,3);
+    assert.equal(orders.length,4);
     assert.ok(orders.includes(first==='raider'?'spearman':'priest'));
   }
 });
