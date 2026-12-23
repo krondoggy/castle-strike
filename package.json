@@ -32,6 +32,7 @@
     "test:formations": "npm run build:castle && node games/castlestrike/tests/formations-browser.mjs",
     "test:chronicle": "npm run build:castle && node games/castlestrike/tests/chronicle-browser.mjs",
     "test:daylight": "npm run build:castle && node games/castlestrike/tests/daylight-browser.mjs && node games/castlestrike/tests/sky-clock-browser.mjs",
+    "test:ambience": "npm run build:castle && node games/castlestrike/tests/ambience-browser.mjs",
     "test:campaign-balance": "node games/castlestrike/tests/campaign-balance.mjs",
     "test:tooltips": "node games/castlestrike/tests/tooltip-browser.mjs",
     "test:edge": "node games/castlestrike/tests/edge-cases.mjs",

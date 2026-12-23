@@ -1,10 +1,13 @@
 import { UNIT_MAP } from './data.js';
 import { MUSIC_TRACKS, effectUrl } from './sound-sources.js';
-const DEFAULT_SETTINGS = Object.freeze({ sound: true, music: true, masterVolume: .85, effectsVolume: .8, musicVolume: .4 });
+const DEFAULT_SETTINGS = Object.freeze({ sound: true, music: true, masterVolume: .85, effectsVolume: .8, musicVolume: .4, ambienceVolume: .6 });
 const EFFECTS_LEVEL = 2.25;
 const COMBAT_INTERVALS = { hit: 75, arrow: 95, arrowHit: 70, siege: 180, impact: 130, magic: 110, death: 95, collapse: 240 };
 const MAX_VOICES = 96;
 const MAX_COMBAT_EVENTS = 16;
+const MAX_ABILITIES = 6;
+// Kept free of combat so a crowded battle cannot swallow a button press.
+const INTERFACE_VOICES = 8;
 export const RECORDINGS = {
   human: ['voices/human-1.wav', 'voices/human-2.wav', 'voices/human-3.wav'],
   creature: ['voices/creature-1.wav', 'voices/creature-2.wav', 'voices/creature-3.wav'],
@@ -16,6 +19,9 @@ export const RECORDINGS = {
   flesh: ['weapons/flesh-hit-01.wav', 'weapons/flesh-hit-02.wav'],
   heavy: ['weapons/heavy-clash-01.wav', 'weapons/heavy-clash-02.wav'],
   fall: ['weapons/body-fall-01.wav'],
+  rooster: ['nature/rooster-01.wav', 'nature/rooster-02.wav'],
+  owl: ['nature/owl-01.wav', 'nature/owl-02.wav'],
+  bird: ['nature/bird-01.wav', 'nature/bird-02.wav', 'nature/bird-03.wav', 'nature/bird-04.wav', 'nature/bird-05.wav', 'nature/bird-06.wav'],
 };
 const clampVolume = (value, fallback) => Number.isFinite(Number(value)) ? Math.min(1, Math.max(0, Number(value))) : fallback;
 
@@ -26,7 +32,7 @@ export class BattleAudio {
     this.enabled = false;
     this.unlocked = false;
     this.context = null;
-    this.masterGain = this.effectsGain = this.musicGain = this.compressor = this.limiter = null;
+    this.masterGain = this.effectsGain = this.musicGain = this.interfaceGain = this.ambienceGain = this.compressor = this.limiter = null;
     this.musicElement = this.musicSource = null;
     this.musicTracks = [...MUSIC_TRACKS];
     this.trackIndex = -1;
@@ -47,7 +53,7 @@ export class BattleAudio {
 
   configure(settings = {}) {
     for (const key of ['sound', 'music']) if (typeof settings[key] === 'boolean') this.settings[key] = settings[key];
-    for (const key of ['masterVolume', 'effectsVolume', 'musicVolume']) {
+    for (const key of ['masterVolume', 'effectsVolume', 'musicVolume', 'ambienceVolume']) {
       if (settings[key] !== undefined) this.settings[key] = clampVolume(settings[key], this.settings[key]);
     }
     this.enabled = this.unlocked && this.settings.sound;
@@ -117,6 +123,8 @@ export class BattleAudio {
       this.masterGain = this.context.createGain();
       this.effectsGain = this.context.createGain();
       this.musicGain = this.context.createGain();
+      this.interfaceGain = this.context.createGain();
+      this.ambienceGain = this.context.createGain();
       this.compressor = this.context.createDynamicsCompressor();
       this.compressor.threshold.value = -12;
       this.compressor.knee.value = 16;
@@ -134,13 +142,15 @@ export class BattleAudio {
       this.limiter.curve = curve;
       this.effectsGain.connect(this.masterGain);
       this.musicGain.connect(this.masterGain);
+      this.interfaceGain.connect(this.masterGain);
+      this.ambienceGain.connect(this.masterGain);
       this.masterGain.connect(this.compressor).connect(this.limiter).connect(this.context.destination);
       // Reconcile a device interruption or a rapid hide/show while resume or
       // suspend was still pending. The latest activity state always wins.
       this.context.addEventListener('statechange', () => { void this._syncPlayback(); });
     } catch {
       this.context = null;
-      this.masterGain = this.effectsGain = this.musicGain = this.compressor = this.limiter = null;
+      this.masterGain = this.effectsGain = this.musicGain = this.interfaceGain = this.ambienceGain = this.compressor = this.limiter = null;
     }
   }
 
@@ -199,16 +209,23 @@ export class BattleAudio {
     return this.settings.musicVolume * (this.activity.paused ? .45 : this.activity.ended ? .7 : 1);
   }
 
+  // Weather carries on softly behind a menu or a duel.
+  _ambienceLevel() {
+    return this.settings.ambienceVolume * (this.activity.paused ? .4 : this.activity.ended ? .7 : 1);
+  }
+
   _updateGains() {
     const audible = this.unlocked && this.settings.sound && !this.activity.hidden;
-    const target = (node, value) => {
+    const target = (node, value, ease = .035) => {
       if (!node || !this.context) return;
       const time = this.context.currentTime;
       node.gain.cancelScheduledValues(time);
-      node.gain.setTargetAtTime(value, time, .035);
+      node.gain.setTargetAtTime(value, time, ease);
     };
     target(this.masterGain, audible ? this.settings.masterVolume : 0);
     target(this.effectsGain, this.settings.effectsVolume);
+    target(this.interfaceGain, this.settings.effectsVolume);
+    target(this.ambienceGain, this._ambienceLevel(), .25);
     target(this.musicGain, this.settings.music ? this._musicLevel() : 0);
     if (this.musicElement) {
       this.musicElement.muted = !audible || !this.settings.music;
@@ -286,8 +303,25 @@ export class BattleAudio {
     }
   }
 
+  _crowded() {
+    return this.voices.size >= MAX_VOICES - (this.currentEvent?.interface ? 0 : INTERFACE_VOICES);
+  }
+
+  // Play one interface cue on its own bus. Pausing for a menu stops combat
+  // sounds, but lets the press that opened the menu ring out.
+  _interface(play) {
+    const output = this.context.createGain();
+    output.connect(this.interfaceGain);
+    const event = this.currentEvent = { output, level: 1, voices: new Set(), interface: true };
+    try { play(); }
+    finally {
+      this.currentEvent = null;
+      if (!event.voices.size) output.disconnect();
+    }
+  }
+
   _envelope(source, duration, volume, delay, combat = false, filter = null) {
-    if (this.voices.size >= MAX_VOICES) { source.disconnect(); filter?.disconnect(); return; }
+    if (this._crowded()) { source.disconnect(); filter?.disconnect(); return; }
     const t = this.context.currentTime + delay + (this.currentEvent?.delay || 0);
     const gain = this.context.createGain();
     gain.gain.setValueAtTime(.0001, t);
@@ -349,7 +383,7 @@ export class BattleAudio {
   // events never wait for decoding: loading cannot replay an old casualty.
   _sample(paths, volume, { delay = 0, rate = 1, maxDuration = 1.45 } = {}) {
     const available = paths.filter(path => this.effectBuffers.has(path));
-    if (!available.length || this.voices.size >= MAX_VOICES) return false;
+    if (!available.length || this._crowded()) return false;
     const key = paths.join('|');
     const index = this.variations.get(key) ?? Math.floor(Math.random() * available.length);
     this.variations.set(key, (index + 1) % available.length);
@@ -367,7 +401,7 @@ export class BattleAudio {
     gain.gain.setValueAtTime(volume * EFFECTS_LEVEL, t + Math.max(.004, duration - .045));
     gain.gain.linearRampToValueAtTime(0, t + duration);
     source.connect(gain).connect(event?.output || this.effectsGain);
-    const voice = { source, gain, combat: true, event, samplePath };
+    const voice = { source, gain, combat: !event?.interface, event, samplePath };
     this.voices.add(voice); event?.voices.add(voice);
     source.onended = () => this._releaseVoice(voice);
     source.start(t); source.stop(t + duration + .01);
@@ -464,18 +498,26 @@ export class BattleAudio {
     const key = details.finale ? `${kind}:finale` : kind === 'death' ? `${kind}:${this._profile(details)}:${details.hero ? 'hero' : Math.round(pan * 2)}` : `${kind}:${details.effectType || ''}`;
     const now = this.context.currentTime * 1000;
     if (!preview && now - (this.lastCombat.get(key) ?? -Infinity) < (COMBAT_INTERVALS[kind] ?? 0)) return;
-    const priority = details.finale ? 3 : kind === 'death' || kind === 'collapse' ? 2 : kind === 'impact' || kind === 'siege' ? 1 : 0;
+    const ability = !!details.signature;
+    const priority = ability ? details.major ?? (details.hero || details.legendary) ? 1.5 : 1 : details.finale ? 3 : kind === 'death' || kind === 'collapse' ? 2 : kind === 'impact' || kind === 'siege' ? 1 : 0;
     const limit = priority >= 2 ? MAX_COMBAT_EVENTS : MAX_COMBAT_EVENTS - 4;
-    while (this.combatEvents.size >= limit || this.voices.size > MAX_VOICES - 12) {
-      const victim = [...this.combatEvents].find(event => event.priority < priority);
+    while (true) {
+      const active = [...this.combatEvents];
+      const abilities = ability && active.filter(event => event.ability);
+      // A spell storm stays readable: an ultimate or a legend may replace an
+      // ordinary ability, and other combat sounds keep their share.
+      const crowd = abilities?.length >= MAX_ABILITIES ? abilities : active;
+      if (crowd === active && active.length < limit && this.voices.size <= MAX_VOICES - INTERFACE_VOICES - 12) break;
+      const victim = crowd.find(event => event.priority < priority);
       if (!victim) return;
       for (const voice of victim.voices) { try { voice.source.stop(); } catch { /* Finished. */ } this._releaseVoice(voice); }
+      this.combatEvents.delete(victim);
     }
     if (!preview) this.lastCombat.set(key, now);
     const output = this.context.createStereoPanner?.() ?? this.context.createGain();
     if (output.pan) output.pan.value = pan;
     output.connect(this.effectsGain);
-    const event = { output, level: clampVolume(details.level, 1), voices: new Set(), priority, finale: !!details.finale, kind, delay: preview ? details.previewDelay || 0 : 0 };
+    const event = { output, level: clampVolume(details.level, 1), voices: new Set(), priority, ability, finale: !!details.finale, kind, delay: preview ? details.previewDelay || 0 : 0 };
     this.combatEvents.add(event);
     this.currentEvent = event;
     try { this._battleSound(kind, details); }
