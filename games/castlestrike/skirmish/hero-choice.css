@@ -70,6 +70,7 @@ body #hero-choice #hero-options button{
   color:var(--paper);background:linear-gradient(155deg,#17151ade,#100e129f 43%,#0b0b12f9),var(--slate);
   border:1px solid var(--rim);box-shadow:inset 0 0 0 2px #060505b3,inset 0 0 0 3px #ffda8330,0 4px 8px #0b0914ad
 }
+body #hero-choice #hero-options button:hover{border-color:#ffdf92;filter:brightness(1.14)}
 body #hero-choice #hero-options button[aria-pressed=true]{
   background:radial-gradient(ellipse at 50% 25%,var(--edge),var(--shade) 72%,#0b0c14);
   border-color:#ffdf92;box-shadow:inset 0 0 0 2px #100c09,inset 0 0 0 3px #ffe09694,0 3px 9px #09060cbd
@@ -93,19 +94,35 @@ body #hero-choice #hero-options button[aria-pressed=true]{
 #hero-choice .draft-stats{display:flex;gap:14px;margin-top:6px;font:700 12px Inter,sans-serif;color:#dcceaf}
 #hero-choice .draft-stats span+span{position:relative}
 #hero-choice .draft-stats span+span:before{content:'';position:absolute;left:-8px;top:2px;bottom:2px;border-left:1px solid #947655}
-#hero-detail{display:grid;grid-template-columns:29% minmax(0,1fr);align-items:center;gap:14px;padding:11px 22px 18px 12px}
+#hero-detail{display:grid;grid-template-columns:30% minmax(0,1fr);align-items:center;gap:14px;padding:11px 22px 18px 12px}
+/* A carved plinth in the light of a high window. The hero stands with both
+   feet on the upper step, so the canvas ends at its middle. */
 #hero-choice .draft-figure{
-  display:grid;place-items:center;position:relative;isolation:isolate;
-  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--edge) 62%,transparent),transparent 67%)
+  display:grid;place-items:end center;position:relative;isolation:isolate;align-self:stretch;min-height:clamp(150px,34vh,292px);
+  padding-bottom:26px;box-sizing:border-box;
+  background:radial-gradient(ellipse at 50% 62%,color-mix(in srgb,var(--edge) 78%,transparent),transparent 68%)
+}
+#hero-choice .draft-figure:before,#hero-choice .draft-figure:after{
+  content:'';position:absolute;border-radius:50%;left:50%;transform:translateX(-50%)
 }
 #hero-choice .draft-figure:before{
-  content:'';position:absolute;z-index:-1;width:77%;height:17%;bottom:1%;border-radius:50%;border:1px solid #e2ae6566;
-  background:radial-gradient(ellipse,#090713d4,#06070aba 50%,var(--edge));box-shadow:0 0 11px #0a080c,inset 0 0 0 2px #04061196
+  z-index:-1;width:min(82%,236px);height:52px;bottom:9px;border:1px solid #f0c27c;
+  background:radial-gradient(ellipse at 50% 42%,#ffe6a56b,transparent 58%),linear-gradient(#5d4a45,#2d2430);
+  box-shadow:0 10px 0 -1px #211820,0 10px 0 0 #8d6538,0 20px 16px #05040bd9,inset 0 0 0 4px #1b131bb0,inset 0 0 0 5px #c08f4c80
 }
-#hero-choice canvas{display:block;width:100%;height:clamp(118px,22vh,202px);object-fit:contain;filter:drop-shadow(0 4px 5px #030410e6)}
+#hero-choice .draft-figure:after{
+  z-index:-1;width:min(66%,188px);height:38px;bottom:16px;box-shadow:0 0 22px var(--metal),inset 0 0 16px var(--metal);opacity:.55
+}
+#hero-choice .draft-light{
+  position:absolute;z-index:-2;inset:-14px 12% 22px;pointer-events:none;
+  background:linear-gradient(#ffeebb4d,#ffe3a01f 70%,transparent);clip-path:polygon(36% 0,64% 0,100% 100%,0 100%)
+}
+#hero-choice canvas{display:block;width:100%;height:clamp(124px,32vh,262px);object-fit:contain;object-position:bottom;filter:drop-shadow(0 5px 5px #030410e6)}
+body #hero-choice p.draft-oath{margin:3px 0 6px;color:#ffe0a0;font:600 italic 15px/1.35 Georgia,serif}
 #hero-choice #hero-attributes{
-  display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:4px;color:var(--paper);font:600 12px/1.4 Inter,sans-serif
+  display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;color:var(--paper);font:600 12px/1.4 Inter,sans-serif
 }
+#hero-attributes b{padding:3px 9px;border:1px solid #b9814566;background:#0d0b12b8;box-shadow:inset 0 1px #ffe3a51f}
 #hero-choice .draft-traits section{
   padding:8px 0 0;margin-top:9px;border-top:1px solid #b981454d
 }
@@ -139,7 +156,9 @@ body #hero-choice #hero-options button[aria-pressed=true]{
   #hero-choice .draft-stats{font-size:10px;gap:10px;margin-top:2px}
   #hero-choice .draft-stats span+span:before{left:-5px}
   #hero-detail{padding:8px 12px 12px;gap:8px;grid-template-columns:24% minmax(0,1fr)}
-  #hero-choice #hero-attributes{font-size:11px;gap:4px 11px}
+  #hero-choice #hero-attributes{font-size:11px;gap:4px}
+  #hero-attributes b{padding:1px 6px}
+  body #hero-choice p.draft-oath{font-size:13px;margin:2px 0 4px}
   #hero-choice .draft-traits p{font-size:12px}
   #hero-choice .draft-traits small{min-width:75px;font-size:9px}
   #hero-choice .draft-traits h4{font-size:14px}
@@ -173,7 +192,7 @@ body #hero-choice #hero-options button[aria-pressed=true]{
 @media(max-width:360px){
   body dialog#hero-choice{padding:9px}
   #hero-choice .draft-heading{padding:6px 8px;gap:6px}
-  #hero-choice #hero-attributes{font-size:10px;column-gap:9px}
+  #hero-choice #hero-attributes{font-size:10px}
   #hero-choice .draft-traits h3{font-size:14px}
   #hero-choice .draft-bio{font-size:9px}
   #hero-terms span{font-size:10px}
@@ -225,3 +244,33 @@ body #hero-choice #hero-options button[aria-pressed=true]{
   #hero-choice .draft-traits.preview-duel,#hero-choice .draft-basics{grid-column:1/-1}
   #hero-choice .draft-traits.preview-duel #hero-attributes{display:none}
 }
+/* Laptop screens: slimmer cards leave the whole kit in view. */
+@media(min-width:701px) and (min-height:651px) and (max-height:820px){
+  #hero-options{padding:10px 16px 6px}
+  body #hero-choice #hero-options button{padding:8px 3px 7px;gap:5px}
+  #hero-choice .draft-face{width:60px}
+  #hero-choice .draft-bio b{font-size:19px}
+  #hero-choice .draft-stats{margin-top:2px}
+  #hero-detail{padding-block:6px 10px}
+  #hero-choice .draft-figure{min-height:0}
+  #hero-choice canvas{height:clamp(124px,30vh,236px)}
+  #hero-choice .draft-traits section{margin-top:6px;padding-top:6px}
+}
+/* Short phones need the room for the rules. Taller ones keep the hero. */
+@media(max-width:640px) and (max-height:700px),(max-height:460px){
+  body #hero-choice p.draft-oath{display:none}
+}
+@media(max-width:640px) and (min-height:740px){
+  #hero-choice .draft-figure{display:grid;min-height:0;height:clamp(150px,23vh,220px);padding-bottom:22px}
+  #hero-choice .draft-figure canvas{height:clamp(126px,20vh,194px)}
+  #hero-choice .draft-figure:before{width:190px;height:42px}
+  #hero-choice .draft-figure:after{width:150px;height:30px}
+}
+@media(prefers-reduced-motion:no-preference){
+  body #hero-choice #hero-options button{transition:transform .14s ease-out,filter .14s ease-out}
+  body #hero-choice #hero-options button:hover{transform:translateY(-2px)}
+  #hero-choice .draft-figure.called canvas{animation:hero-steps-up .34s cubic-bezier(.2,.8,.25,1)}
+  #hero-choice .draft-figure.called:after{animation:plinth-flare .8s ease-out}
+}
+@keyframes hero-steps-up{from{opacity:0;transform:translateY(-16px) scale(1.06)}}
+@keyframes plinth-flare{from{opacity:1;filter:brightness(2.2)}}

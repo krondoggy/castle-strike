@@ -25,6 +25,7 @@ import { paintRoad, fortifications, reserveWoods, riverX } from './kingdom.js';
 import { stoneBridge, canvasCrossing } from './stone-bridge.js';
 import { Contacts } from './contacts.js';
 import { Aftermath } from './aftermath.js';
+import { paintDuelGround } from './royal-decree.js';
 import { Clashes } from './clashes.js';
 import { Battlefield } from '../src/battlefield.js';
 import { ImpactBatches } from '../src/combat-effects.js';
@@ -807,6 +808,7 @@ export class WarField extends Battlefield {
     this.ambient(this.renderedState,delta,bridge.owner);
     this.townWorks?.paint(this);
     this.aftermath.draw(this);
+    paintDuelGround(this,this.renderedState);
     this.objectiveArt?.paint(this);
     paintStandards(this,this.renderedState.units,COLORS,this.standardBearers);
     if(this.rangeFocus)paintRanges(this,this.rangeFocus);

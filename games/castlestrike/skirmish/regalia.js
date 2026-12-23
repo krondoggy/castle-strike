@@ -108,15 +108,41 @@ export function equip(root,{rank=1,branch=0,heroStage=1}={}){
 
 // Use the combat rig in its neutral stance, including promotions. Fit the
 // actual projected bounds instead of cropping the rider or the high crowns.
-export function paintHero(canvas,id,heroStage=1,{team='player',rank=1,branch=0}={}){
+function pose(canvas,id,heroStage,{team='player',rank=1,branch=0}={}){
   const figure=createUnitModel(id,team);
   equip(figure,{heroStage,rank,branch});
   figure.userData.phase=.35;
   animateUnit(figure,{motion:{walk:0,speed:0,delta:0,spawn:1,death:0,attack:Infinity,hit:0}},.3,true);
-  const riding=figure.userData.type==='mounted';
+  const riding=figure.userData.type==='mounted',yaw=riding?.217:id==='paladin'?.137:.399;
   if(riding)figure.userData.limbs.beast.rotation.x+=.36;
-  figure.rotation.set(riding?.267:.2,riding?.217:id==='paladin'?.137:.399,0,'XYZ');
+  figure.rotation.set(riding?.267:.2,yaw,0,'XYZ');
   const {min,max}=new THREE.Box3().setFromObject(figure,true);
   const scale=.95*Math.min(canvas.width/(max.x-min.x),canvas.height/(max.y-min.y));
+  return {figure,riding,yaw,min,max,scale};
+}
+export function paintHero(canvas,id,heroStage=1,options){
+  const {figure,min,max,scale}=pose(canvas,id,heroStage,options);
   miniature(canvas,true)(figure,0,scale,canvas.height/2+scale*(max.y+min.y)/2,canvas.width/2-scale*(max.x+min.x)/2);
+}
+// A living version of the same portrait. The hero breathes, sways on the
+// plinth and swings once when called forward. Room is left for the swing.
+export function heroPlinth(canvas){
+  const paint=miniature(canvas,true);
+  let actor,time=0,strike=Infinity,count=0;
+  return {
+    show(id){
+      actor=pose(canvas,id,1);time=0;strike=-.25;count++;
+    },
+    draw(dt){
+      if(!actor)return;
+      const {figure,riding,yaw,min,max}=actor,scale=actor.scale*.8;
+      time+=dt;strike+=dt/1.05;
+      const attack=strike>=0&&strike<1?strike:Infinity;
+      animateUnit(figure,{motion:{walk:0,speed:0,delta:dt,spawn:1,death:0,attack,attackIndex:count,ready:.6,hit:0}},time);
+      if(riding)figure.userData.limbs.beast.rotation.x+=.36;
+      figure.rotation.y=yaw+.3*Math.sin(time*.7);
+      // Stand on the plinth instead of floating at the middle of the frame.
+      paint(figure,0,scale,canvas.height*.93+scale*min.y,canvas.width/2-scale*(max.x+min.x)/2);
+    },
+  };
 }

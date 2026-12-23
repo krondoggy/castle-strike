@@ -277,7 +277,12 @@ const heroes=frontier?initHeroes({show,order,match:()=>game?.state,practice:(id,
 const trainer=frontier?initHeroTraining({match:()=>game.state,order,notify,audio,openTalents:id=>heroes.open(id)}):null;
 const draft=frontier?initHeroChoice({show,
   match:()=>!menuOpen()&&!finished&&!game?.result?game:null,
-  claim:id=>order('hero',{id}),
+  claim(id){
+    const sworn=order('hero',{id}),m=game?.state.muster;
+    // With other commanders still choosing, the match stays on the window.
+    if(sworn&&!m.interlude)duel.swear(id,m.leaders[0].faction);
+    return sworn;
+  },
 }):null;
 const base=initBase({show,order,match:()=>game.state,openForge,workforce});
 $('refit-engine').onclick=()=>{const slot=selected;base.openKeep();workforce.refit(slot);};
@@ -1362,7 +1367,7 @@ function updateHud(){
   const payment=frontier?leaders[0].delivery?.tick:Math.floor(m.tick/100);
   if(payment!==paid){paid=payment;audio.play('pay');}
   const first=opening(s),eta=Math.ceil(timeToWave(s));
-  duel?.warn(m.heroDraft&&!m.practice&&isDuelWave(s.wave+1)&&!finished&&!m.interlude?s:null,eta);
+  duel?.warn(m.heroDraft&&!m.practice&&!finished&&!m.interlude&&s.status==='playing'?s:null,eta);
   // The seal counts launched waves. While preparing, it previews wave one.
   changeText('wave-number',s.wave||1);
   changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':first?'Starts in':
