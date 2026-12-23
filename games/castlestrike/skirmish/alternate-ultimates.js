@@ -36,6 +36,7 @@ export const ALTERNATES={
   ilyra:shot('Nightfall','#ceaffb',16,221,{burn:74,curse:20}),
   garron:ward('Last Bastion','#ffcf8b',4.5,205,{repair:true,cleanse:true,heal:48}),
 };
+for(const [hero,spell] of Object.entries(ALTERNATES))spell.icon=hero+'-alt';
 
 export const lanePower=n=>Math.round(n*.48);
 export function describeUltimate(d,lane=false){

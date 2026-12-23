@@ -69,7 +69,7 @@ export function placementTarget(army,x,y,from,recruit,snap,carrying=false,models
   return {id,point,from,hit,to,swap,carrying,state,snap:snap&&!swap};
 }
 
-export function bindPlacement(board,{slots,recruit,selected,choose,move,blocked,snap=()=>false,tradition=()=>undefined}){
+export function bindPlacement(board,{slots,recruit,selected,choose,move,blocked,cancel,snap=()=>false,tradition=()=>undefined}){
   const ghost=document.createElement('span');
   ghost.setAttribute('aria-hidden','true');
   ghost.className='marker';ghost.hidden=true;board.append(ghost);
@@ -80,7 +80,9 @@ export function bindPlacement(board,{slots,recruit,selected,choose,move,blocked,
     board.classList.remove('dragging');
   }
   function clear(){
+    const held=drag;
     drag=null;
+    if(held&&board.hasPointerCapture(held.id))board.releasePointerCapture(held.id);
     hidePreview();
   }
   function intent(e,rect=board.getBoundingClientRect()){
@@ -120,8 +122,8 @@ export function bindPlacement(board,{slots,recruit,selected,choose,move,blocked,
   }
   function drop(e){
     const action=intent(e);
+    if(!action){cancel();return;}
     clear();
-    if(!action)return;
     const {id,from,hit,point,to,swap,state}=action;
     if(!id){if(hit>=0)choose(hit,e.shiftKey);return;}
     if(state==='blocked')blocked(swap);
@@ -140,48 +142,65 @@ export function bindPlacement(board,{slots,recruit,selected,choose,move,blocked,
   };
   board.onpointermove=preview;
   board.onpointerleave=hidePreview;
-  board.onlostpointercapture=board.onpointercancel=e=>{if(e.pointerId===drag?.id)clear();};
-  board.onpointerup=e=>{if(e.pointerId===drag?.id)drop(e);};
-  return {clear,preview,drop,get hint(){return ghost.hidden?'':ghost.dataset.state;}};
+  board.onlostpointercapture=board.onpointercancel=e=>{
+    if(e.pointerId===drag?.id&&(e.type==='pointercancel'||e.target===board))cancel();
+  };
+  board.onpointerup=e=>{
+    if(e.pointerId!==drag?.id)return;
+    if(e.button===0)drop(e);else cancel();
+  };
+  return {clear,preview,drop,get active(){return !!drag;},get hint(){return ghost.hidden?'':ghost.dataset.state;}};
 }
 
 // Capture the card only after a real drag. Taps still select it, and a
 // horizontal swipe scrolls the roster on narrow screens.
 export function bindRecruitDrag(roster,placement,{enabled,pick,chosen,cancel}){
   let press=null,dragged=false;
+  function clear(){
+    if(!press)return;
+    const {id}=press;
+    press=null;
+    dragged=true; // Swallow the click generated when a cancelled press is released.
+    roster.classList.remove('carrying');
+    if(roster.hasPointerCapture(id))roster.releasePointerCapture(id);
+  }
   roster.addEventListener('pointerdown',e=>{
     if(!e.isPrimary||e.button!==0)return;
     dragged=false;
     const card=e.target.closest('[data-unit]');
     if(card&&enabled())press={card,id:e.pointerId,x:e.clientX,y:e.clientY};
   });
-  roster.addEventListener('pointermove',e=>{
+  // A fast flick may already be outside the tray on the first move.
+  window.addEventListener('pointermove',e=>{
     if(press?.id!==e.pointerId)return;
     if(!dragged){
       if(press.y-e.clientY<7)return;
       if(e.pointerType==='touch'&&Math.abs(press.x-e.clientX)>press.y-e.clientY){press=null;return;}
       dragged=true;
-      const id=press.card.dataset.unit;
-      roster.setPointerCapture(e.pointerId);
+      const held=press,id=held.card.dataset.unit;
+      press=null; // Picking the card clears the previous selection and its captures.
       pick(id);
-      if(chosen()!==id){press=null;return;}
+      if(chosen()!==id)return;
+      press=held;
+      roster.setPointerCapture(e.pointerId);
       roster.classList.add('carrying');
     }
     placement.preview(e);
   });
   function end(e){
     if(press?.id!==e.pointerId)return;
-    press=null;
-    roster.classList.remove('carrying');
-    if(!dragged)return;
-    if(e.type==='pointerup'&&chosen())placement.drop(e);
-    else{placement.clear();cancel();}
+    if(!dragged){press=null;return;}
+    clear();
+    if(e.type==='pointerup'&&e.button===0&&chosen())placement.drop(e);
+    else cancel();
   }
   window.addEventListener('pointerup',end);
   window.addEventListener('pointercancel',end);
+  roster.addEventListener('lostpointercapture',e=>{if(e.target===roster)end(e);});
   roster.addEventListener('click',e=>{
     if(dragged&&e.detail){dragged=false;e.preventDefault();e.stopImmediatePropagation();}
   },true);
+  return {clear,get active(){return !!press;}};
 }
 
 // Undo issues normal game commands, so saves, replays and gold all agree.

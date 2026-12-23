@@ -40,8 +40,10 @@ export function reserveWoods(scene){
 
 // Bake all tracks, paths, patches of scrub and fort foundations once. Texture
 // coordinates here are world metres so changing the keep spacing moves the art.
-export function paintRoad(world,frontier=false,budget,sizePerSide=3){
-  const r=seed(),map=world.ground.material.map,c=map.image.getContext('2d');
+export function* paintRoad(world,frontier=false,budget,sizePerSide=3){
+  // This one-shot texture is read back for WebGL. Keep its thousands of
+  // tiny paths off the GPU queue while the scene's shaders are compiling.
+  const r=seed(),map=world.ground.material.map,c=map.image.getContext('2d',{willReadFrequently:true});
   const w=frontier?500:356,h=frontier?216:148;
   const size=budget&&budget.tier<2?2048:4096;
   c.canvas.width=size;c.canvas.height=frontier?size/2:1536;
@@ -52,8 +54,11 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
   const mark=(x,z,a,b,color,t=0)=>{
     c.fillStyle=color;c.beginPath();c.ellipse(x,z,a,b,t,0,TAU);c.fill();
   };
-  for(let j=0;j<9300;j++)mark((r()-.5)*w,(r()-.5)*h,r()*3.9,.2+r()*1.5,
-    ['#122c2821','#cab45916','#8dca761a','#11373321'][j%4],r()*TAU);
+  for(let j=0;j<9300;j++){
+    if(j%512===0)yield;
+    mark((r()-.5)*w,(r()-.5)*h,r()*3.9,.2+r()*1.5,
+      ['#122c2821','#cab45916','#8dca761a','#11373321'][j%4],r()*TAU);
+  }
   function path(x,z,x2,z2,width,color){
     c.lineCap='round';c.strokeStyle=color;c.lineWidth=width;
     c.beginPath();c.moveTo(x,z);c.lineTo(x2,z2);c.stroke();
@@ -77,19 +82,22 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
       }
     }
     for(let k=0;k<(frontier?8700:2100);k++){
+      if(k%512===0)yield;
       const x=-101-(frontier?127:57)*(1-r()),z=(frontier?180:98)*(r()-.5);
       mark(x,z,.12+r()*.84,.04+r()*.37,k%3?'#ffdf9e22':'#1f292843',r()*TAU);
     }
-    if(frontier)for(const {z} of homes)stampTown(c,z);
+    if(frontier)for(const {z} of homes){yield;stampTown(c,z);}
     c.restore();
   }
   for(let j=0;j<9;j++)path(-KEEP_X,0,KEEP_X,0,2*bridgeZ+1.4-j*.88,j<4?'#623f2952':'#b98f6046');
   // Damp wheel ruts, worn shale and moss at the road margins.
   for(let j=0;j<6200;j++){
+    if(j%512===0)yield;
     const x=(r()-.5)*184,z=(j%2?1:-1)*(bridgeZ-1.8+r()*4.4+Math.sin(x*.71)*.36);
     mark(x,z,.16+r()*1.1,.1+r()*.54,j%4?'#24433039':'#a7b85946',r()*2);
   }
   for(let j=0;j<5200;j++){
+    if(j%512===0)yield;
     const x=(r()-.5)*(KEEP_X*2+6),z=(r()-.5)*(2*bridgeZ-1.6);
     mark(x,z,.12+r()*2,.035+r()*.36,j%3?'#ffe0a617':'#3b241f24',r()*.4-.2);
   }
@@ -117,6 +125,7 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
     // of wear instead of scattering isolated bricks across the lane.
     const edge=Math.floor((bridgeZ-1)/.87);
     for(let i=0;i<KEEP_X;i++)for(let j=-edge;j<=edge;j++){
+      if(j===-edge&&i%4===0)yield;
       const x=i+(Math.abs(j)%2)*.55+r()*.08,z=j*.87+r()*.08;
       const patch=Math.cos(x*.56+z*.46)*.8+Math.sin(x*.93-z*.66)*.55;
       const reach=Math.max(bridgeX+5-x,x-INNER_X+2,Math.abs(z)-bridgeZ+2.7);
@@ -144,7 +153,10 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
     }
     for(let j=0;j<750;j++)mark(side*(riverX-.9+r()*1.8),(r()-.5)*h,.2+r()*.4,r()*1.43,j%2?'#3e504591':'#a8a28c85');
   }
-  for(let j=0;j<27000;j++)mark((r()-.5)*w,(r()-.5)*68,.03+r()*.24,.02+r()*.081,j%4?'#301c1633':'#fdd9a239',r()*.85);
+  for(let j=0;j<27000;j++){
+    if(j%512===0)yield;
+    mark((r()-.5)*w,(r()-.5)*68,.03+r()*.24,.02+r()*.081,j%4?'#301c1633':'#fdd9a239',r()*.85);
+  }
   world.ground.material.color.set('#dedbda');
   map.anisotropy=size===2048?1:4;
   world.ground.scale.set(frontier?2.6:1.7,2,1);

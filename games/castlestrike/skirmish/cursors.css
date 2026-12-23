@@ -1,0 +1,42 @@
+/* Native cursors use the fingertip or the center of the artwork as their
+   hotspot. Leave touch, text selection and forced-color pointers alone. */
+@media (any-pointer:fine) and (forced-colors:none){
+  :root{
+    --gauntlet:url('../assets/ui/cursors/gauntlet.svg') 2 2,default;
+    --command-hand:url('../assets/ui/cursors/command.svg') 2 2,pointer;
+    --open-hand:url('../assets/ui/cursors/grab.svg') 18 18,grab;
+    --closed-hand:url('../assets/ui/cursors/grip.svg') 18 18,grabbing;
+    --sight:url('../assets/ui/cursors/target.svg') 16 16,crosshair;
+    --forbidden:url('../assets/ui/cursors/blocked.svg') 14 14,not-allowed;
+    cursor:var(--gauntlet)
+  }
+  dialog::backdrop{cursor:var(--gauntlet)}
+
+  /* Override the separate panel styles only for controls that take a
+     game cursor. Keep the state rules below independent of specificity. */
+  :where(button,a[href],select,summary,label[for],#battle-plan label,
+    input:is([type=checkbox],[type=radio],[type=range]),
+    #board,#mini,#roster.carrying,#radar,#figure,#duel-field,.battlefield-canvas.panning){
+    cursor:var(--hand,var(--command-hand))!important
+  }
+  :where(#board,#mini,.duel-review #duel-field){--hand:var(--gauntlet)}
+  :where(.square.occupied,#figure,input[type=range],#roster .troop:not(.locked,.poor)){
+    --hand:var(--open-hand)
+  }
+  :where(#radar,#board.placing,#board.placing .square,
+    #mini:has(>.marker:not([hidden])),#mini:has(>.marker:not([hidden])) .square,
+    #duel-overlay:not(.duel-review) #duel-field,[data-duel-action][aria-pressed=true]){
+    --hand:var(--sight)
+  }
+  /* Pointer capture belongs to the board or roster during a drag. */
+  :where(.battlefield-canvas.panning,#figure:active,input[type=range]:active,#roster.carrying,#roster.carrying .troop,
+    :is(#board,#mini).dragging,:is(#board,#mini).dragging .square){
+    --hand:var(--closed-hand)
+  }
+  :where(:disabled,.tier-ladder [data-state=locked] button,
+    #arena:has(#board>.marker[data-state=blocked]:not([hidden])) #roster.carrying,
+    :is(#board,#mini):has(>.marker[data-state=blocked]:not([hidden])),
+    :is(#board,#mini):has(>.marker[data-state=blocked]:not([hidden])) .square){
+    --hand:var(--forbidden)
+  }
+}

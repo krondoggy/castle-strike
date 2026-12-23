@@ -84,7 +84,7 @@ export function paving(keep){
 function paintTown(){
   const art=document.createElement('canvas');
   art.width=ESTATE_WIDTH*12;art.height=ESTATE_DEPTH*12;
-  const c=art.getContext('2d');
+  const c=art.getContext('2d',{willReadFrequently:true});
   c.scale(12,12);c.translate(-left,-top);
   let n=9513;
   const random=()=>(n=Math.imul(1664525,n)+1013904223>>>0)/4294967296;

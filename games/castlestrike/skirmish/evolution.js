@@ -10,6 +10,7 @@ export const TIERS=[
   {wave:30,name:'Legendary'},
 ];
 const node=(name,text)=>({name,text});
+const spellNode=({name,icon},text)=>({name,icon,text});
 const passive=[
   node('Heart of oak','Gain 6.5% maximum health.'),
   node('Keen edge','Basic attacks hit 13% harder.'),
@@ -65,14 +66,14 @@ const spellBoost=d=>d.kind==='ward'?'Recharge 22% sooner.':
 export function options(id,tier,build){
   const base=DUEL_SKILLS[id],alt=ALTERNATES[id];
   if(tier===0)return passive;
-  if(tier===1)return basics.map(k=>node(base[k].name,spellBoost(base[k])));
-  if(tier===2)return [node(base.r.name,base.r.text),node(alt.name,describeUltimate(alt))];
+  if(tier===1)return basics.map(k=>spellNode(base[k],spellBoost(base[k])));
+  if(tier===2)return [spellNode(base.r,base.r.text),spellNode(alt,describeUltimate(alt))];
   if(tier===3)return spec;
   return legendary;
 }
 export function laneUltimate(id,b){
-  const d=b?.[2]===2?ALTERNATES[id]:HEROES[id];
-  return node(d.name,b?.[2]===2?describeUltimate(d,true):d.text);
+  const alt=ALTERNATES[id];
+  return b?.[2]===2?spellNode(alt,describeUltimate(alt,true)):spellNode(DUEL_SKILLS[id].r,HEROES[id].text);
 }
 
 // Kits are read-only and shared by identical builds. The combat engine

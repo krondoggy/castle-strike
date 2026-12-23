@@ -4,6 +4,8 @@ import { HEROES, FORMS, nextHeroStage, capstone, heroPath } from './heroes.js';
 import { paintHero } from './regalia.js';
 import { benefits } from './veterans.js';
 import { spellList, laneBasics } from './spellbook.js';
+import { rune } from './spell-art.js';
+import { DUEL_SKILLS } from './duel-skills.js';
 import { createTalentTree } from './talent-tree.js';
 import { AURAS } from './commander-auras.js';
 
@@ -24,7 +26,7 @@ export function initHeroes({show,order,leader,practice,match}){
   const tree=createTalentTree({panel,match,owner,order,spells});
   function spells(h,build){
     const cadence='Once per march after '+(build?.[4]===1?2:3)+' attacks.';
-    $('hero-power').innerHTML='<div><small>'+(build?'Lane':'Legendary')+' ultimate</small><h3>'+h.name+'</h3></div>'+
+    $('hero-power').innerHTML='<div>'+rune(h.icon?h:DUEL_SKILLS[id].r)+'<small>'+(build?'Lane':'Legendary')+' ultimate</small><h3>'+h.name+'</h3></div>'+
       '<p>'+h.text+' <em>'+cadence+'</em></p>';
     $('hero-spellbook').innerHTML='<summary>Spells · Lane &amp; duel</summary><div class="spell-chapter">'+
       '<h3>Lane · Automatic</h3>'+laneBasics(id,build)+

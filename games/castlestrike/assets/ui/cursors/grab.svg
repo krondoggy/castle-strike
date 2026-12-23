@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 72 72">
+  <defs>
+    <linearGradient id="plate" x2=".9" y2=".15">
+      <stop stop-color="#fff"/><stop offset=".35" stop-color="#d2e7ff"/>
+      <stop offset=".53" stop-color="#8da8cf"/><stop offset=".58" stop-color="#546783"/>
+      <stop offset="1" stop-color="#25304a"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".92" y2=".24">
+      <stop stop-color="#fff2a0"/><stop offset=".26" stop-color="#ffbb38"/>
+      <stop offset=".56" stop-color="#fff6aa"/><stop offset=".72" stop-color="#d6842a"/>
+      <stop offset="1" stop-color="#8c4227"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#0f0f1d" stroke-width="3" stroke-linejoin="round">
+    <path fill="#2d2030" stroke-width="5" d="M22 54 6 36 5 26 10 23 20 32 15 13 20 8 26 10 31 24 31 6 37 3 42 6 43 25 48 11 55 9 58 15 54 29 60 21 66 22 68 30 58 49 55 54 58 64 40 69 21 65Z"/>
+    <path fill="url(#plate)" d="M23 37 10 23 5 27 6 36 24 54 29 46Z"/>
+    <path fill="url(#plate)" d="M20 32 15 13 20 8 26 10 34 30 26 36Z"/>
+    <path fill="url(#plate)" d="M32 31 30 7 36 3 42 6 44 28 39 34Z"/>
+    <path fill="url(#plate)" d="M42 29 48 11 55 9 58 14 54 32 47 35Z"/>
+    <path fill="url(#plate)" d="M52 32 61 21 67 23 67 30 60 41 51 40Z"/>
+    <path stroke-width="2.5" fill="none" d="M7 37 17 31M17 21 29 18M31 16 43 16M45 19 56 22M57 26 65 32"/>
+    <path fill="url(#plate)" d="M22 35 27 29 36 31 43 28 51 31 58 37 54 51 39 59 23 51Z"/>
+    <path fill="url(#plate)" d="M24 48 52 49 57 64 41 68 21 65Z"/>
+    <path fill="url(#gold)" d="M21 46 39 50 55 46 57 55 40 60 21 56Z"/>
+    <path fill="url(#gold)" d="M21 61 40 64 57 60 58 65 40 69 20 66Z"/>
+    <path fill="#145cba" d="M29 40 39 31 49 40 39 51Z"/>
+  </g>
+  <path fill="#70f6ff" d="M31 40 39 33 47 40 39 38 39 48Z"/>
+  <path fill="white" d="M33 8 38 6 35 13ZM18 13 22 11 20 18ZM25 35 28 31 36 32 30 34 26 41ZM34 40 39 34 41 38Z"/>
+</svg>

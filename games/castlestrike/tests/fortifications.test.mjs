@@ -269,3 +269,18 @@ test('Counterbattery selects the nearest engine over closer infantry and repair 
   assert.equal(fallback.range,normal.range);
   assert.equal(fallback.damage,normal.damage);
 });
+
+test('Counterbattery answers siege fire down the center of the wall but cannot reach trebuchets',()=>{
+  for(const [upgrade,siegeKit] of [[false,undefined],[true,undefined],[true,'trebuchet']]){
+    const g=battle(),s=g.state;
+    keep(g);keep(g,3,2);
+    if(upgrade)order(g,work('battery'));
+    order(g,{type:'recruit',slot:40,id:'ballista',siegeKit},3);
+    g.update(WAVE/10);
+    const [engine]=s.units,gate=building(s,'player-gate-outer');
+    Object.assign(engine,{x:gate.x+engine.range,z:0});
+    g.update(1.8);
+    assert.equal(engine.targetId,gate.id);
+    assert.equal(engine.hp<engine.maxHp,upgrade&&!siegeKit);
+  }
+});

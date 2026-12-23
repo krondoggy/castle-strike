@@ -1,7 +1,6 @@
 // Paint once, then use the same inlaid war table in both renderers.
-export function warTable(){
-  const canvas=document.createElement('canvas');
-  const s=canvas.width=canvas.height=1024,c=canvas.getContext('2d');
+export function* paintTable(canvas){
+  const s=canvas.width=canvas.height=1024,c=canvas.getContext('2d',{willReadFrequently:true});
   let seed=973;
   const roll=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const dye=c.createRadialGradient(478,410,42,536,505,695);
@@ -9,11 +8,13 @@ export function warTable(){
   c.fillStyle=dye;c.fillRect(0,0,s,s);
   // Uneven pigment and fine crosshatching in the painted leather.
   for(let i=0;i<4100;i++){
+    if(i%256===0)yield;
     const x=roll()*s,y=roll()*s;
     c.fillStyle=i%2?'#8d987513':'#00132014';
     c.beginPath();c.ellipse(x,y,roll()*31,roll()*9,roll()*3,0,2*Math.PI);c.fill();
   }
   for(let i=0;i<55000;i++){
+    if(i%1024===0)yield;
     c.fillStyle=i%2?'#edd88d19':'#00091725';
     c.fillRect(roll()*s,roll()*s,1+roll()*4,1+roll()*1.2);
   }
@@ -53,5 +54,4 @@ export function warTable(){
     }
     c.restore();
   }
-  return canvas;
 }

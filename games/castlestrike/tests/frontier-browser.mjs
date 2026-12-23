@@ -47,6 +47,15 @@ async function check(width,height,touch){
   assert.equal(await page.locator('#modes').count(),0);
   assert.equal(await page.getAttribute('body','data-mode'),'frontier');
   await page.evaluate(key=>localStorage.setItem(key,'untouched'),KEY);
+  // A quick Begin followed by Back during cold startup must not queue a
+  // second game. Run both in the same task to avoid depending on GPU speed.
+  assert.deepEqual(await page.evaluate(()=>{
+    const click=id=>document.getElementById(id).click();
+    click('new');click('begin');
+    const pending=document.getElementById('briefing').open&&document.getElementById('begin').disabled;
+    click('brief-back');
+    return [pending,!!castleStrike.game,document.getElementById('briefing').open];
+  }),[true,false,false]);
   await click('#new');
   assert.ok(await page.isVisible('#briefing[open]'));
   assert.match(await page.innerText('#briefing'),/miner[\s\S]*formation[\s\S]*castle/i);
@@ -58,6 +67,7 @@ async function check(width,height,touch){
   await page.waitForFunction(start=>performance.now()-start>=300,await page.evaluate(()=>performance.now()));
   assert.equal(await page.evaluate(()=>castleStrike.state?.muster.tick??0),0);
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),FRONTIER_KEY),null);
+  assert.equal(await page.evaluate(()=>!!castleStrike.game),false);
   await click('#brief-back');
   assert.ok(await page.isVisible('#menu'));
   assert.ok(await page.isHidden('#continue'));

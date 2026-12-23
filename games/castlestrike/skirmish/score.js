@@ -3,7 +3,8 @@ import { BattleAudio, RECORDINGS } from '../src/audio.js';
 import { CARDS } from './armies.js';
 import { LESSONS } from './specials.js';
 import { locate } from './contacts.js';
-import { makeFoley } from './foley.js';
+import { foleyLayers } from './foley.js';
+import { inSlices, yieldToBrowser } from './loading.js';
 import { BattleScore } from './battle-score.js';
 
 const signatureKey=(id,style,level)=>style?'lesson-'+style+'-'+level:'special-'+id;
@@ -39,10 +40,17 @@ export class SkirmishAudio extends BattleAudio {
   }
   preloadEffects(){
     const loading=super.preloadEffects();
-    if(this.context && this.unlocked && !this.effectBuffers.has('horn0')){
-      for(const [key,buf] of makeFoley(this.context)) this.effectBuffers.set(key,buf);
+    if(!this.context||!this.unlocked)return loading;
+    // Keep context activation in the gesture, but release the click before
+    // doing CPU work. Repeated unlocks share the same in-flight bank.
+    this.foleyReady??=yieldToBrowser().then(()=>inSlices(this.loadLayers()));
+    return Promise.all([loading,this.foleyReady]);
+  }
+  *loadLayers(){
+    for(const [key,buf] of foleyLayers(this.context)){
+      this.effectBuffers.set(key,buf);
+      yield;
     }
-    return loading;
   }
   // Use the march to bake one phrase at a time. Playback still fills any
   // misses if the device has no idle time before the armies meet.

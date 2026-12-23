@@ -21,7 +21,7 @@ import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCre
 import { HOUSE_COST, MAX_HOUSES, population, populationLimit, populationMessage } from './frontier.js';
 import { createLedger, validateLedger, fighterRecord, armyInfo, valueOf } from './ledger.js';
 import { planMarch } from './march.js';
-import { advanceGates } from '../src/gates.js';
+import { advanceGates, WALL_SETBACK } from '../src/gates.js';
 import { newForts, fitDefenses, improveCastle, validForts, fortify } from './fortifications.js';
 import { stepBastions } from './bastions.js';
 import { scheduleObjective, resolveObjective, routeFlanks, shrineBoost, mineIncome, validObjectives } from './objectives.js';
@@ -69,8 +69,8 @@ function layout(old=false,towerZ=TOWER_Z,gates=false){
       ...towers('-',old?31:OUTER_X),
       ...towers('-inner-',old?54:gates?WALLED_INNER_X:INNER_X),
       ...(gates?[
-        {...building('gate','-outer',OUTER_X-3,0,2800),open:0},
-        {...building('gate','-inner',WALLED_INNER_X-3,0,3400),open:0},
+        {...building('gate','-outer',OUTER_X-WALL_SETBACK,0,2800),open:0},
+        {...building('gate','-inner',WALLED_INNER_X-WALL_SETBACK,0,3400),open:0},
       ]:[]),
     ];
   });

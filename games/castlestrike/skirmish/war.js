@@ -1,4 +1,5 @@
 import { RenderBudget } from './render-budget.js';
+import { primeGraphics, yieldToBrowser } from './loading.js';
 import { initOnline } from './lobby.js';
 import { initFriends } from './friend-lobby.js';
 import { initHall, initModes, describeOnline, initLadder } from './hall.js';
@@ -46,6 +47,7 @@ import { KITS, canRefit } from './siege-workshop.js';
 import { openingPlan } from './openings.js';
 import { CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, pointAt, YARD_WIDTH, YARD_DEPTH, ESTATE_X, ESTATE_WIDTH, ESTATE_DEPTH } from './board.js';
 import { WarField } from './theatre.js';
+import { skyClock } from './sky-clock.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
 import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile, placementHint } from './armies.js';
@@ -58,7 +60,7 @@ import {
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
-const clearHints=initHints();
+const clearHints=initHints(placementActive);
 const coarsePointer=matchMedia('(pointer: coarse)');
 const params=new URLSearchParams(location.search);
 // The entry page owns the ruleset. Bookmarked mode parameters cannot
@@ -248,6 +250,7 @@ function openGuide(){
 all('.codex').forEach(b=>b.onclick=openGuide);
 $('inspection').onclick=openGuide;
 function clearSelection(){
+  clearHints();
   clearDrag();
   selected=recruit=inspected=hover=null;
   field.selected=null;
@@ -361,6 +364,7 @@ const attr=(node,key,value)=>{if(node.getAttribute(key)!==value)node.setAttribut
 const edits=formationHistory();
 const mastery=frontier?createMastery({show,faction:()=>faction}):null;
 const duel=frontier?initBridgeDuel(()=>game):null;
+const dayClock=frontier?skyClock($('day-clock')):null;
 const cinema=frontier?createPlayback({show,duel,prepare(s){prepareField(s);return field;}}):null;
 const library=frontier?initFormationLibrary({
   show,match:()=>game,faction:()=>faction,save,notify,resetEdits:()=>edits.reset(),
@@ -425,7 +429,7 @@ function enter(match){
   $('arena').dataset.house=s.faction;
   for(const team of SIDES){
     const f=team==='player'?s.faction:s.enemyFaction;
-    $(team).innerHTML='<i class="crest '+f+'"></i><span class="fort"><span class="row"><b>'+(team==='player'?'West castle':'East castle')+'</b><span class="hp"></span></span><span class="track"><i></i></span><small></small></span>';
+    $(team).innerHTML='<i class="crest '+f+'"></i><span class="fort"><span class="row"><b>'+(team==='player'?'West':'East')+'<span class="castle-word"> castle</span></b><span class="hp"></span></span><span class="track"><i></i></span><small></small></span>';
   }
   roster(s);
   updateHud();
@@ -474,6 +478,10 @@ function prepareField(s){
       else field.view(field.editing,true,field.overview,field.overview?0:field.cameraTarget?.x??field.center.x,field.baseOnly);
     }));
     field.canvas.addEventListener('wheel',()=>{field.cameraTarget=null;},{passive:true});
+    field.canvas.addEventListener('gotpointercapture',e=>{
+      if(e.buttons&6)field.canvas.classList.add('panning');
+    });
+    field.canvas.addEventListener('lostpointercapture',()=>field.canvas.classList.remove('panning'));
   }
   field.aftermath.setBlood(blood);field.combatText.enabled=feedback;
   field.tokens=$('tokens').getAttribute('aria-pressed')==='true';
@@ -501,8 +509,22 @@ function previewOrders(army,choice){
     'Your frontliner screens the ranged troop. Drag either to adjust your formation.';
   return plan;
 }
+const graphicsReady=frontier?primeGraphics():null;
+let briefingId=0;
+async function warmBattlefield(army,format,current){
+  // Give the briefing a chance to paint. A preview never takes ownership
+  // of a saved match, starts the countdown, or readies an online player.
+  await graphicsReady;
+  await yieldToBrowser();
+  if(!current())return;
+  const preview=teams({frontier:true,faction:army,teamSize:format}).state;
+  prepareField(preview);
+  await yieldToBrowser();
+  if(current())await field.warm(preview,current);
+}
 function briefing({army,format,opponent,solo,begin,cancel,custom=false}){
   const d=$('briefing');
+  const id=++briefingId,current=()=>d.open&&briefingId===id;
   d.dataset.house=army;
   d.querySelector('.crest').className='crest '+army;
   $('brief-format').textContent=format+'v'+format+' · '+name(army)+(opponent?' vs '+opponent:'');
@@ -517,16 +539,28 @@ function briefing({army,format,opponent,solo,begin,cancel,custom=false}){
   $('begin').disabled=$('brief-back').disabled=false;
   $('begin').textContent=opponent&&!solo?'Ready':'Begin battle';
   $('brief-back').textContent=opponent?'Cancel':'Back';
-  $('begin').onclick=custom?()=>begin(plan):begin;
-  $('brief-back').onclick=cancel;
+  const button=$('begin'),label=button.textContent;
+  let warming=!field?.lastState,requested=false;
+  const start=()=>{
+    button.disabled=false;button.textContent=label;
+    if(custom)begin(plan);else begin();
+  };
+  button.onclick=()=>{
+    if(!warming)return start();
+    requested=true;
+    button.disabled=true;button.textContent='Preparing…';
+  };
+  $('brief-back').onclick=()=>{briefingId++;cancel();};
   d.oncancel=e=>{e.preventDefault();$('brief-back').click();};
   show(d);
-  if(opponent&&!field){
-    // Compile the first 3D scene before either player can start our clock.
-    // This disposable preview never replaces a solo game or writes a save.
-    const preview=teams({frontier:true,faction:army,teamSize:format}).state;
-    prepareField(preview);
-    field.draw(preview,0);
+  if(warming){
+    warmBattlefield(army,format,current).catch(error=>{
+      console.warn('Battlefield preview unavailable. Loading at entry.',error);
+    }).then(()=>{
+      if(!current())return;
+      warming=false;
+      if(requested)start();
+    });
   }
 }
 function fresh(seed = crypto.getRandomValues(new Uint32Array(1))[0],allies=allyInputs.map(el=>el.value),rivals=rivalInputs.map(el=>el.value)) {
@@ -851,18 +885,34 @@ for(let j=0;j<CAPACITY;j++){
 }
 const placementOrders={
   tradition:()=>game.state.muster.leaders[0].tradition,
-  slots:me,recruit:()=>recruit,selected:()=>selected,choose,
+  slots:me,recruit:()=>recruit,selected:()=>selected,choose,cancel:clearSelection,
   snap:()=>$('snap').getAttribute('aria-pressed')==='true',
   blocked:swap=>{audio.play('deny');notify(swap?'No room to swap these troops.':'Troop footprints overlap.');},
   move:(slot,to,point)=>order('move',{slot,to,point}),
 };
 const placement=bindPlacement($('board'),placementOrders);
 const miniature=bindPlacement($('mini'),placementOrders);
-function clearDrag(){placement.clear();miniature.clear();}
-bindRecruitDrag($('roster'),placement,{
+function clearDrag(){placement.clear();miniature.clear();cardDrag.clear();}
+const cardDrag=bindRecruitDrag($('roster'),placement,{
   enabled:()=>field?.editing&&!field.baseOnly,
   pick:id=>pickCard(id,false),chosen:()=>recruit,cancel:clearSelection,
 });
+const dragging=()=>placement.active||miniature.active||cardDrag.active;
+function placementActive(){return dragging()||selected!==null||!!recruit;}
+function cancelPlacement(e){
+  if(e.type==='mousedown'&&e.button!==2)return;
+  if(cinema?.active||game?.state.muster.interlude)return;
+  if(e.target.closest('#board,#mini,#roster'))e.preventDefault();
+  else if(e.type!=='contextmenu'||!field?.editing||field.baseOnly)return;
+  if(!placementActive())return;
+  e.preventDefault();
+  clearSelection();
+}
+// Mouse down also fires for a second button while the left one is held.
+// Context menus can come from a trackpad or keyboard without a mouse event.
+$('arena').addEventListener('mousedown',cancelPlacement);
+$('arena').addEventListener('contextmenu',cancelPlacement);
+window.addEventListener('blur',()=>{if(dragging())clearSelection();});
 function reverse(redo){
   clearDrag();edits.apply(redo,order);updateHud();
 }
@@ -1051,7 +1101,10 @@ function formation(s){
   hide($('service-button'),!focus);
   plans?.(!!s.muster.battlePlans,p);
   hide($('refit-engine'),!s.muster.strongholds||!p||!canRefit(p.id));
-  hide($('close-unit'),!focus);
+  const closeUnit=$('close-unit');
+  hide(closeUnit,!focus&&!recruit);
+  changeText('close-unit',p||recruit?'Cancel':'← Recruits');
+  attr(closeUnit,'title',p||recruit?'Cancel placement (right-click or Esc)':'Clear selection (Esc)');
   field.rangeFocus=focus?{key:focus.key,circles:ranges(focus.id,focus.stats.range,focus.tradition,focus.aura)}:null;
   disable($('repeat'),!!focus);
   disable($('undo'),!edits.canUndo);
@@ -1073,7 +1126,7 @@ function formation(s){
     const side=focus.team==='enemy'?'Enemy':focus.commander?'Ally':'You';
     const owner=focus.commander?side+' · '+NAMES[focus.commander]:side;
     changeText('line-title',PRIZE_NAMES[focus.prize]||KITS[focus.siegeKit]?.name||veteran(d.id,focus.branch)?.name||d.name);
-    tip=p?'Next march · Tap to move or swap':
+    tip=p?(coarsePointer.matches?'Tap to move or swap':'Move or swap · Right-click to cancel'):
       owner+' · '+name(d.faction)+(focus.live?'':' · Next march');
     if(panel.dataset.house!==d.faction)panel.dataset.house=d.faction;
     if(panel.dataset.team!==focus.team)panel.dataset.team=focus.team;
@@ -1224,6 +1277,7 @@ function updateHud(){
   changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':first?'Starts in':'Next in');
   changeText('clock',prep?'Ready':finished?clock(s.time):clock(eta));
   changeText('elapsed',clock(s.time));
+  dayClock?.(s.time);
   changeText('speed',s.speed+'×');
   const urgent=!prep&&!s.paused&&!finished&&eta<=10;
   $('score-toggle').classList.toggle('urgent',urgent);

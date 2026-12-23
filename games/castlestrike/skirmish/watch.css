@@ -65,7 +65,7 @@
 #arena .side small i.gate:before{background:#eac782}
 #arena .side small i.gate.fallen{background:#ac8265}
 #arena .side small i.gate:first-child+i{margin-right:0}
-@media(max-width:1300px){
+@media(max-width:1440px){
   #arena .side small{gap:3px}
   #arena .side small span{margin-left:1px;font-size:10px}
   #arena .side small i{width:13px}
@@ -76,6 +76,9 @@
   #arena #match-clock{display:none}
   #arena #score-toggle #clock{font-size:22px}
   #arena .top{gap:clamp(8px,1.1vw,14px)}
+}
+@media(min-width:821px) and (max-width:1100px){
+  #arena .side small span:not(.next) em{display:none}
 }
 @media(max-width:820px){
   #arena .side small span:not(.next){display:none}
@@ -108,9 +111,18 @@
   #arena .side small span{margin-left:1px;font-size:9px}
   #arena .side small i:nth-child(2){margin-right:0}
 }
+@media(max-width:430px){
+  #arena .side small span.next em{display:none}
+  #arena .side small i.gate{width:8px}
+}
 @media(max-width:375px){
   #arena .side small span.next{display:none}
   #arena .side b{font-size:8px}
+}
+@media(max-width:365px){
+  #arena .top .side .castle-word{display:none}
+  #arena .side small i.gate{min-width:6px}
+  #arena .side small{gap:1px}
 }
 @media(max-height:590px) and (min-width:651px){
   #arena .time #score-toggle{--seal:42px}

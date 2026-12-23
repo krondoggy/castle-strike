@@ -4,12 +4,15 @@ import { createDuel, stepDuel, duelOrder } from './duel-combat.js';
 import { DUEL_SKILLS, DUEL_X, DUEL_Z } from './duel-skills.js';
 import { createDuelField } from './duel-field.js';
 import { fighterKit } from './evolution.js';
-import { rune, keyLabel, spellOrder, walkKeys } from './spellbook.js';
+import { keyLabel, spellOrder, walkKeys } from './spellbook.js';
+import { rune } from './spell-art.js';
 
 const keys={KeyQ:'q',KeyE:'e',KeyR:'r',Space:'dash'};
 const motion={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 const label=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 const stamp=ticks=>(ticks/10).toFixed(1);
+const aimTypes={dash:'Move',wave:'Pierce',bolt:'Shot',ring:'Area'};
+const aimType=d=>d.range===0?'Self':aimTypes[d.kind]||'Aim';
 export function initBridgeDuel(match){
   const wrap=document.createElement('section');
   wrap.hidden=true;
@@ -35,10 +38,14 @@ export function initBridgeDuel(match){
     bind.title=walk?'Use QWER spells with click or arrow movement':'Use WASD movement with Q, E, F and R spells';
     bind.setAttribute('aria-label',bind.title);
     actions=[...spellOrder(walk),'dash'];
-    trait.innerHTML=rune('trait',kit.trait)+'<span>Passive</span>';
+    trait.innerHTML=rune(kit.trait)+'<span>Passive</span>';
     trait.setAttribute('aria-label',kit.trait.name+' · '+kit.trait.text);
-    bar.innerHTML=actions.map(k=>'<button type="button" data-duel-action="'+k+'" style="--ink:'+kit[k].color+
-      '" aria-label="'+kit[k].name+' · '+kit[k].text+'">'+rune(k,kit[k])+'<kbd>'+keyLabel(k,walk)+'</kbd><b>'+kit[k].name+'</b><small></small></button>').join('');
+    bar.innerHTML=actions.map(k=>{
+      const spell=kit[k],key=keyLabel(k,walk);
+      return '<button type="button" data-duel-action="'+k+'" style="--ink:'+spell.color+
+        '" aria-keyshortcuts="'+key+'" aria-label="'+spell.name+' · '+spell.text+'">'+
+        rune(spell)+'<b>'+spell.name+'</b><kbd>'+key+'</kbd><small></small></button>';
+    }).join('');
   }
   let renderer,duel,me,kit,aim,armed,hovered,capture,drag,previous=-1,direction='',notice='',expires=0,film=false;
   const interactive=()=>duel&&!film&&!duel.winner&&me?.hp>0;
@@ -53,8 +60,8 @@ export function initBridgeDuel(match){
     buttons();bind.blur();
     say(walk?'WASD to move · Q E F R to cast':'Click or use arrows to move · Q W E R to cast',2200);
   };
-  trait.onpointerenter=()=>{hovered='trait';};
-  trait.onpointerleave=()=>{hovered=null;};
+  trait.onfocus=trait.onpointerenter=()=>{hovered='trait';};
+  trait.onblur=trait.onpointerleave=()=>{hovered=null;};
   trait.onclick=()=>{if(kit)say(kit.trait.name+' · '+kit.trait.text,3000);trait.blur();};
   function send(action,point){
     if(!interactive())return;
@@ -105,8 +112,12 @@ export function initBridgeDuel(match){
     return {x:Math.max(-DUEL_X,Math.min(DUEL_X,p.x)),z:Math.max(-DUEL_Z,Math.min(DUEL_Z,p.z))};
   }
   const button=e=>e.target.closest('[data-duel-action]');
-  bar.addEventListener('pointerover',e=>{hovered=button(e)?.dataset.duelAction;});
-  bar.addEventListener('pointerleave',()=>{hovered=null;});
+  const preview=e=>{hovered=button(e)?.dataset.duelAction;};
+  const clearPreview=()=>{hovered=null;};
+  bar.addEventListener('focusin',preview);
+  bar.addEventListener('focusout',clearPreview);
+  bar.addEventListener('pointerover',preview);
+  bar.addEventListener('pointerleave',clearPreview);
   bar.addEventListener('pointerdown',e=>{
     const b=button(e);
     if(!interactive()||!b||b.disabled)return;
@@ -226,15 +237,21 @@ export function initBridgeDuel(match){
         const b=bar.children[i],cool=me.cd[k];
         if(b.disabled&&!locked&&!cool)b.classList.add('charged');
         if(cool||locked)b.classList.remove('charged');
-        b.disabled=!!(locked||cool);
-        b.setAttribute('aria-pressed',String(armed===k));
-        const mode=kit[k].range===0?'Self':'Aim';
-        label(b.lastElementChild,cool?stamp(cool)+'s':k==='r'?'Ultimate':mode);
-        b.style.setProperty('--wait',Math.round(100*cool/kit[k].cooldown)+'%');
+        if(b.disabled!==!!(locked||cool))b.disabled=!!(locked||cool);
+        const pressed=String(armed===k);
+        if(b.getAttribute('aria-pressed')!==pressed)b.setAttribute('aria-pressed',pressed);
+        // The ultimate starts on a short warmup, separate from its real
+        // cooldown. Repaint only when a simulation tick changes the dial.
+        if(b.lastCool!==cool){
+          b.lastCool=cool;
+          const duration=k==='r'&&d.tick<d.start+kit.r.warmup?kit.r.warmup:kit[k].cooldown;
+          b.style.setProperty('--wait',Math.round(100*cool/duration)+'%');
+          label(b.lastElementChild,cool?stamp(cool)+'s':k==='r'?'Ultimate':aimType(kit[k]));
+        }
       }
       label(hint,d.winner?(training?'Returning to heroes':d.winner==='player'&&me.build?'Choose a team reward after the duel':'Returning to the battlefield'):!me.hp?'Fallen · Watching your allies':
         performance.now()<expires?notice:armed?'Aim '+kit[armed].name+' · Release or tap to cast':
-        hovered?(hovered==='trait'?kit.trait.name+' · ':'')+kit[hovered].text:
+        hovered?kit[hovered].name+' · '+kit[hovered].text:
         before?kit.trait.name+' · '+kit.trait.text:
         touch?'Tap to move · Drag a skill to aim and release':(walk?'WASD':'Arrows')+' or click to move · Aim with mouse · Auto attack');
     }

@@ -1,3 +1,5 @@
+export const WALL_SETBACK = 3;
+
 // The doors yield to the whole allied army, regardless of commander or
 // faction. Opening is cosmetic for attackers. Only a breach removes a line.
 export function advanceGates(state) {

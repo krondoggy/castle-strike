@@ -339,21 +339,70 @@ function sweepBlocker(unit, end, context, neighbors, dt, nearest = false) {
   return blocker;
 }
 
-// Tight columns can meet a stationary ally head on. Every forward angle
-// intersects the ally at contact, and aiming back at the file each tick
-// cancels a partial sidestep. Follow the edge of that body until clear.
+// Find the nearest opening in the rank ahead. Circling just one ally
+// steers into the pocket between two shoulders and then back out again.
+// Expand only the connected span of blocked files, leaving real gaps open.
+function passingLane(unit, blocker, start, context, neighbors) {
+  const p = context.positions.get(blocker.id), radius = bodyRadius(unit), air = airborne(unit);
+  const width = radius + bodyRadius(blocker);
+  let closest = blocker, distance = Math.abs(start.z - p.z);
+  let lo = p.z - width, hi = p.z + width;
+  const spans = [];
+  for (const other of neighbors) {
+    if (other === unit || other === blocker || !living(other) || airborne(other) !== air) continue;
+    const q = context.positions.get(other.id), r = radius + bodyRadius(other);
+    if (Math.abs(q.x - p.x) >= r || (q.x - start.x) * forward(unit) <= 0) continue;
+    spans.push({ lo: q.z - r, hi: q.z + r });
+    // Hand off to the next shoulder while following a long moving line.
+    const lateral = Math.abs(q.z - start.z);
+    if (other.team === unit.team && !other.kind &&
+        (lateral < distance || lateral === distance && compareIds(other, closest) < 0)) {
+      closest = other; distance = lateral;
+    }
+  }
+  let changed;
+  do {
+    changed = false;
+    for (const span of spans) {
+      if (span.lo >= hi || span.hi <= lo) continue;
+      if (span.lo < lo) { lo = span.lo; changed = true; }
+      if (span.hi > hi) { hi = span.hi; changed = true; }
+    }
+  } while (changed);
+  const edge = !air && Math.abs(p.x) < (context.field.bridgeX ?? TACTICAL_LIMITS.bridgeX) + radius
+    ? context.field.bridgeZ - radius : context.field.battlefieldZ;
+  let side = unit.passing?.side || Math.sign(start.z - (lo + hi) / 2) || unit.flankSide || Math.sign(start.z) || 1;
+  if (hi > edge && lo >= -edge) side = -1;
+  if (lo < -edge && hi <= edge) side = 1;
+  const remaining = side > 0 ? hi - start.z : start.z - lo;
+  return { side, turn: Math.max(0, width - remaining), closest };
+}
+
 function passAlly(unit, blocker, start, travel, context, neighbors, dt) {
-  const dir = forward(unit);
-  const p = context.positions.get(blocker.id), ahead = dir * (p.x - start.x), dz = start.z - p.z;
-  if (ahead <= 0) return null;
-  const side = Math.sign(dz) || unit.flankSide || Math.sign(start.z) || 1;
-  const step = travel / Math.hypot(ahead, dz);
-  for (const sign of [side, -side]) {
-    const end = { x: start.x + dir * sign * dz * step, z: start.z + sign * ahead * step };
+  const dir = forward(unit), clearance = bodyRadius(unit) + bodyRadius(blocker);
+  const p = context.positions.get(blocker.id), ahead = dir * (p.x - start.x);
+  const limit = clearance + travel + .15;
+  if (ahead > limit || Math.abs(p.z - start.z) > limit) return null;
+  // Finish the pass before turning back toward the assigned file.
+  if (ahead <= 0) {
+    if (!unit.passing || -ahead >= clearance) return null;
+    const end = { x: start.x + dir * travel, z: start.z };
+    const legal = constrain(end, unit, context);
+    if (legal.x !== end.x || legal.z !== end.z || sweepBlocker(unit, end, context, neighbors, dt)) return null;
+    return end;
+  }
+  const { side, turn, closest } = passingLane(unit, blocker, start, context, neighbors);
+  // Follow the tangent on an exposed side. Between adjacent bodies slide
+  // parallel to the rank or take a short step out of the pocket first.
+  for (const slope of [-turn / ahead, .4, .8, 1.4, 6]) {
+    const offset = travel / Math.hypot(1, slope);
+    const end = { x: start.x - dir * slope * offset, z: start.z + side * offset };
     const legal = constrain(end, unit, context);
     if (legal.x !== end.x || legal.z !== end.z) continue;
-    if (!sweepBlocker(unit, end, context, neighbors, dt)) return end;
-    if (Math.abs(dz) > .05) break; // Don't double back in a crowd.
+    if (!sweepBlocker(unit, end, context, neighbors, dt)) {
+      unit.passing = { id: closest.id, side };
+      return end;
+    }
   }
   return null;
 }
@@ -443,7 +492,10 @@ export function moveTactically(unit, target, context, dt) {
       }
     }
   }
-  if (!shouldMove) { unit.action = distance <= reach ? 'attack' : 'idle'; context.moved.set(unit.id, 0); return { distanceMoved: 0 }; }
+  if (!shouldMove) {
+    if (unit.passing) unit.passing = null;
+    unit.action = distance <= reach ? 'attack' : 'idle'; context.moved.set(unit.id, 0); return { distanceMoved: 0 };
+  }
   destination = bridgeWaypoint(unit, destination, context.field);
   // Earlier saves allowed ground units outside the bridge surface. Bring such
   // units back onto valid ground gradually instead of freezing or teleporting.
@@ -456,14 +508,25 @@ export function moveTactically(unit, target, context, dt) {
   const neighbors = nearby(context, start, travel + bodyRadius(unit) + 3.1);
   const preference = unit.flankSide || Math.sign(unit.z) || 1, offsets = [0, .42 * preference, -.42 * preference, .85 * preference, -.85 * preference, 1.25 * preference, -1.25 * preference];
   let best = null;
+  // Remember the shoulder being rounded. An intermediate step back toward
+  // the file can be clear while the following step still hits that rank.
+  const advancing = dx * direction > 0 && terrainError <= .015;
+  if (unit.passing) {
+    const last = advancing && context.byId.get(unit.passing.id);
+    if (living(last) && last !== unit && !last.kind && last.team === unit.team && airborne(last) === airborne(unit)) {
+      best = passAlly(unit, last, start, travel, context, neighbors, dt);
+    }
+    if (!best) unit.passing = null;
+  }
   for (const offset of offsets) {
+    if (best) break;
     const c = Math.cos(offset * direction), s = Math.sin(offset * direction);
     const proposed = { x: start.x + (dx * c - dz * s) / length * travel, z: start.z + (dx * s + dz * c) / length * travel };
     const end = constrain(proposed, unit, context);
     const proposedError = dist(end, proposed);
     const recoveringTerrain = terrainError > .015 && proposedError < terrainError - .0001;
     if (proposedError > .015 && !recoveringTerrain) continue;
-    const canPass = !offset && !!march && !recoveringTerrain;
+    const canPass = !offset && advancing;
     const blocker = sweepBlocker(unit, recoveringTerrain ? proposed : end, context, neighbors, dt, canPass);
     if (blocker) {
       if (canPass && blocker.team === unit.team && !blocker.kind) {

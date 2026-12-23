@@ -48,7 +48,7 @@ for(const fallback of [false,true]){
       await page.evaluate(()=>castleStrike.battlefield.resize());
     }
     let previous;
-    for(const [name,time] of [['day',41],['dusk',102],['night',163],['storm',202],['siege',218],['town',248],['mist',268],['newday',377]]){
+    for(const [name,time] of [['day',41],['dusk',105],['night',163],['storm',202],['siege',218],['town',248],['mist',268],['dawn',300],['newday',377]]){
       const metrics=await page.evaluate(({name,time})=>{
         const {battlefield:f,state:s}=castleStrike;
         s.time=time;
@@ -66,13 +66,13 @@ for(const fallback of [false,true]){
         f.draw(frame,.3,[]);
         if(before!==JSON.stringify(f.weather))throw Error('Clock advanced on pause');
         if(f.renderer&&f.renderer.getContext().getError())throw Error('WebGL error');
-        return {rain:f.weather.rain,night:f.weather.night,gust:f.weather.gust,lightning:f.weather.lightning,
+        return {rain:f.weather.rain,night:f.weather.night,dawn:f.weather.dawn,dusk:f.weather.dusk,gust:f.weather.gust,lightning:f.weather.lightning,
           wear:f.roadWear.length,siege:f.siege,geometry:f.renderer?.info.memory.geometries,textures:f.renderer?.info.memory.textures,
           calls:f.renderer?.info.render.calls};
       },{name,time});
       console.log(fallback?'Canvas':'WebGL',name,JSON.stringify(metrics));
       if(fallback)assert.equal(metrics.gust+metrics.lightning,0);
-      if(name==='night')assert.ok(metrics.night>.99);
+      if(['night','dawn','dusk'].includes(name))assert.ok(metrics[name]>.99);
       if(name==='storm')assert.ok(metrics.rain>.99);
       if(name==='siege')assert.equal(metrics.siege,2);
       else assert.equal(metrics.siege,0);

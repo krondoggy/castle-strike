@@ -1,6 +1,6 @@
 // One shared tip for the field and all building windows. A dialog is in
 // the browser's top layer, so its tips belong inside it.
-export function initHints(){
+export function initHints(passEscape=()=>false){
   const tip=document.createElement('div');
   tip.id='field-hint';
   tip.setAttribute('role','tooltip');
@@ -94,8 +94,12 @@ export function initHints(){
   },true);
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&anchor){
-      e.preventDefault();
-      e.stopImmediatePropagation();
+      // One Escape can dismiss a tip and cancel a formation gesture. In
+      // a dialog dismiss the tip first, leaving the dialog itself open.
+      if(anchor.closest('dialog')||!passEscape()){
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
       clear();
     }
   },true);

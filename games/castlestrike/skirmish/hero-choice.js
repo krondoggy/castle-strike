@@ -3,6 +3,7 @@ import { portrait, frame } from './cards.js';
 import { HEROES } from './heroes.js';
 import { DUEL_SKILLS } from './duel-skills.js';
 import { laneBasics, spellList } from './spellbook.js';
+import { rune } from './spell-art.js';
 import { marchWave } from './inspection.js';
 import { paintHero } from './regalia.js';
 import { showLaneAura } from './hero-panel.js';
@@ -107,7 +108,7 @@ export function initHeroChoice({show,match,claim}){
       '<small>Auto-cast</small>'+laneBasics(d.id);
     node('.draft-move').hidden=node('.draft-ultimate').hidden=duelPreview;
     node('.draft-move').innerHTML=move('Signature',d.ability,d.text);
-    node('.draft-ultimate').innerHTML=move('Ultimate',h.name,h.text);
+    node('.draft-ultimate').innerHTML=move('Ultimate',rune(DUEL_SKILLS[d.id].r)+h.name,h.text);
     node('.draft-traits').classList.toggle('preview-duel',duelPreview);
     confirm.textContent='Claim '+d.name;
     lastWave=null;

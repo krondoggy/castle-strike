@@ -3,7 +3,7 @@
 export const DUEL_RADIUS=.56;
 export const DUEL_X=18,DUEL_Z=11,DUEL_SPAWN=13;
 export const R_WARMUP=40;
-export const DASH={name:'Dash',kind:'dash',color:'#faf0c1',cooldown:45,range:3.9,radius:DUEL_RADIUS,
+export const DASH={name:'Dash',icon:'dash',kind:'dash',color:'#faf0c1',cooldown:45,range:3.9,radius:DUEL_RADIUS,
   text:'Dash up to 3.9m toward your aim and escape slows.'};
 const bolt=(name,text,color,cooldown,range,radius,speed,damage,extra={})=>
   ({name,text,color,cooldown,range,radius,speed,damage,kind:extra.pierce?'wave':'bolt',...extra});
@@ -197,3 +197,9 @@ export const DUEL_SKILLS={
     ring('Penitent swing','Sweep nearby enemies for 157 and slow for 2.4s.','#eac27b',60,0,4.2,157,{slow:24,delay:2}),
     ring('Judgment Bell','Bash nearby enemies for 171 and stun for 0.9s. Shield allies within 5m for 140.','#ffefab',164,0,4.6,171,{stun:9,teamWard:140,delay:3})),
 };
+
+// Keep the identity on the spell itself. Derived kits retain it when an
+// upgrade changes range or cooldown, regardless of the player's bindings.
+for(const [hero,skills] of Object.entries(DUEL_SKILLS)){
+  for(const slot of ['trait','q','w','e','r'])skills[slot].icon=hero+'-'+slot;
+}

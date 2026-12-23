@@ -1,4 +1,5 @@
 import { TIERS, canLearn, emptyBuild, readyTier, options, laneUltimate } from './evolution.js';
+import { rune } from './spell-art.js';
 
 const glyphs=[
   'M12 1l3 7 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1Z',
@@ -57,10 +58,11 @@ export function createTalentTree({panel,match,owner,order,spells}){
     const list=options(id,tier,current);
     if(choices.dataset.offer!==String(tier)){
       choices.dataset.offer=tier;
-      choices.innerHTML=list.map((t,i)=>'<button type="button" data-choice="'+(i+1)+'"><b></b><span></span></button>').join('');
+      choices.innerHTML=list.map((t,i)=>'<button type="button" data-choice="'+(i+1)+'">'+
+        (t.icon?rune(t):'')+'<b></b><span></span></button>').join('');
     }
     for(const [i,button] of [...choices.children].entries()){
-      button.firstChild.textContent=list[i].name;
+      button.querySelector('b').textContent=list[i].name;
       button.lastChild.textContent=list[i].text;
       button.setAttribute('aria-pressed',i+1===value);
       button.disabled=!!learned;

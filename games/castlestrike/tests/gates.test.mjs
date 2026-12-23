@@ -64,6 +64,43 @@ test('Gate saves reject invalid openings or missing walls and preserve older mat
   assert.equal(older.state.structures.length,10);
 });
 
+test('Every faction can hit attackers in the center of both walls, on either bank',()=>{
+  for(const faction of Object.keys(TROOPS))for(const team of ['player','enemy']){
+    const west=team==='player';
+    const g=battle(west?faction:'alliance',{opponentFaction:west?'alliance':faction});
+    recruit(g,'archer',west?3:0);
+    g.update(WAVE/10);
+    for(const line of ['outer','inner']){
+      const copy=restore(g),s=copy.state,[u]=s.units,b=gate(copy,team,line);
+      if(line==='inner')for(const t of s.structures)if(t.team===team&&Math.abs(t.x)<Math.abs(b.x))t.hp=0;
+      Object.assign(u,{x:b.x+(west?1:-1)*(u.range+1),z:0});
+      copy.update(.1);
+      const shots=s.pendingAttacks.filter(a=>a.targetId===u.id);
+      assert.equal(shots.length,2,faction+' '+team+' '+line);
+      assert.ok(shots.every(a=>a.sourceKind==='tower'&&a.sourceId.includes('inner')===(line==='inner')));
+      const replay=restore(copy);
+      copy.update(1.5);replay.update(1.5);
+      assert.equal(s.telemetry.events.filter(e=>e.targetId===u.id&&e.kind==='damage').length,2);
+      assert.ok(copy.serialize()===replay.serialize());
+    }
+  }
+});
+
+test('Tower support covers the near half of a wall and stops when it falls',()=>{
+  for(const z of [-1,1])for(const breached of [false,true]){
+    const g=battle();
+    recruit(g,'footman');
+    g.update(WAVE/10);
+    const s=g.state,[u]=s.units,b=gate(g);
+    Object.assign(u,{x:b.x-u.range-1,z:z*.25});
+    if(breached)b.hp=0;
+    g.update(.1);
+    const shots=s.pendingAttacks.filter(a=>a.targetId===u.id);
+    assert.equal(shots.length,breached?0:1);
+    if(!breached)assert.equal(shots[0].sourceId,'enemy-tower-'+(z*7));
+  }
+});
+
 test('The second commander marches through both friendly gates, even with a different faction',()=>{
   const g=battle('alliance',{teamSize:2,humans:[0,1,3,4],allies:['horde']});
   recruit(g,'grunt',1);

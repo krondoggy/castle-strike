@@ -1,11 +1,13 @@
 import {lastReplay,recording,playback,storeReplay} from './replay.js';
 import {WAVE,KEEP_X,CAMPS} from './lineup.js';
 import {ARMIES} from './armies.js';
+import {skyClock} from './sky-clock.js';
 const $=id=>document.getElementById(id);
 const stamp=ticks=>[Math.floor(ticks/600),Math.floor(ticks/10)%60].map(n=>String(n).padStart(2,'0')).join(':');
 const fmt=n=>Math.ceil(n).toLocaleString('en-US');
 
 export function createPlayback({prepare,show,duel}){
+  const dayClock=skyClock($('film-clock'));
   const panel=$('playback'),slider=$('film-slider'),play=$('film-play'),camera=$('film-camera'),speed=$('film-speed');
   let current,session,field,back,previous,focus,frame=0,playing=false,pending=null,partial=0,first=false,lastDraw=0;
   const updateArchive=()=>{$('last-replay').hidden=!lastReplay();};
@@ -60,6 +62,7 @@ export function createPlayback({prepare,show,duel}){
       banner(end?'End of replay':phase?.kind==='pick'?'Hero selection · '+Math.ceil((phase.duration-phase.tick)/10)+'s':'');
       if(slider.valueAsNumber!==session.tick)slider.value=session.tick;
       $('film-time').textContent=stamp(session.tick);
+      dayClock(s.time);
       $('film-wave').textContent=s.wave?'Wave '+s.wave:'Opening';
       for(const b of s.structures)if(b.kind==='castle'){
         const west=b.team==='player',army=ARMIES[west?s.faction:s.enemyFaction];

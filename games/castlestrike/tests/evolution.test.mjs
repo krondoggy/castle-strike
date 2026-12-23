@@ -223,19 +223,23 @@ test('Repairs skip ruins and clamp standing buildings to their maximum',()=>{
 });
 
 test('Reinforcements resume exactly once, live for at most 70s and never consume slots',()=>{
-  const g=won(),s=g.state,slots=JSON.stringify(s.muster.leaders[0].slots);
+  // A hero can take damage during the spawn delay. Compare the same tick
+  // without the reward so the service record includes those hits too.
+  const g=won(),control=restore(g);
   order(g,reward('reinforcements'));
   const copy=restore(g);
-  tick(copy,5);
+  tick(copy,5);tick(control,5);
   const guards=copy.state.units.filter(u=>u.retainer);
   assert.equal(guards.length,2);
-  assert.equal(JSON.stringify(copy.state.muster.leaders[0].slots),slots);
+  assert.deepEqual(copy.state.muster.leaders[0].slots,control.state.muster.leaders[0].slots);
   assert.ok(guards.every(u=>u.lifespan===70&&u.team==='player'));
   invalid(copy,save=>save.units.find(u=>u.retainer).damage++);
-  restore(copy);
-  tick(copy,720);
-  assert.equal(copy.state.units.filter(u=>u.retainer&&u.hp>0).length,0);
-  restore(copy);
+  const resumed=restore(copy);
+  tick(resumed,1);
+  assert.deepEqual(resumed.state.units.filter(u=>u.retainer).map(u=>u.id),guards.map(u=>u.id));
+  tick(resumed,719);
+  assert.equal(resumed.state.units.filter(u=>u.retainer&&u.hp>0).length,0);
+  restore(resumed);
 });
 
 test('Arcane Blessing applies to the next hero and no other units',()=>{

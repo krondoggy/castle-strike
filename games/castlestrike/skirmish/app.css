@@ -1,3 +1,4 @@
+@import './cursors.css';
 @font-face{font-family:Cinzel;src:url(../assets/cinzel.ttf);font-weight:400 900}
 @font-face{font-family:Inter;src:url(../assets/inter.ttf);font-weight:100 900}
 :root{--ink:#0b1017;--rim:#715730;--gold:#f2cf86;--sand:#c2b697;--teal:#7cdbc3;--serif:Cinzel,Georgia,serif;--slate:#18212a;--small:clamp(11px,.82vw,14px);color-scheme:dark;font:14px Inter,system-ui,sans-serif;color:#f3ecda;background:var(--ink)}

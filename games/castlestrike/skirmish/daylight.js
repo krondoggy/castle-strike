@@ -1,16 +1,24 @@
 import * as THREE from '../vendor/three.module.js';
 import { ease } from '../src/render-motion.js';
 
-// Use the presentation clock, never frame counts, timers or combat RNG.
-// Changing speed, pausing and resuming all preserve the hour and weather.
+// One local day per six minutes of battle. Noon is 15 seconds after
+// the match starts. Read the match time even when motion is reduced.
 export const DAY=360;
+const startHour=11;
+const dawn=5*60,day=8*60,dusk=17*60,night=20*60;
+export const minuteOfDay=seconds=>(startHour*60+Math.floor(Math.max(0,seconds)%DAY*1440/DAY))%1440;
+export const skyPhase=minute=>minute<dawn||minute>=night?'Night':minute<day?'Dawn':minute<dusk?'Day':'Dusk';
+// Distance along the current arc. The moon crosses midnight on its way to dawn.
+export const skyProgress=minute=>minute>=dawn&&minute<night?
+  (minute-dawn)/(night-dawn):(minute+1440-night)%1440/(1440-night+dawn);
+const at=hour=>(hour+24-startHour)%24*DAY/24;
 const arch=(t,a,b,c,d)=>ease((t-a)/(b-a))*ease((d-t)/(d-c));
 export function weatherAt(seconds,still=false,out={}){
   const t=Math.max(0,seconds)%DAY;
   out.time=still?0:seconds;
-  out.dusk=arch(t,55,110,115,155);
-  out.night=arch(t,100,161,240,319);
-  out.dawn=arch(t,252,303,307,350);
+  out.dusk=arch(t,at(15),at(18),at(19),at(21));
+  out.night=arch(t,at(18),at(21.5),at(3),at(8));
+  out.dawn=arch(t,at(4),at(6.5),at(7.5),at(10));
   out.rain=arch(t,163,183,219,240);
   out.cloud=arch(t,141,174,225,258);
   out.mist=arch(t,211,255,294,336);
@@ -23,10 +31,10 @@ export function weatherAt(seconds,still=false,out={}){
 }
 
 const palette=hex=>hex.map(value=>new THREE.Color(value));
-const sun=palette([0xffcf93,0xffa649,0x9ebafa,0xffba79]);
-const sky=palette([0xa7bfeb,0xc191ca,0x91a6e6,0xe8c0cc]);
+const sun=palette([0xffcf93,0xff953e,0x91b5ff,0xffcb92]);
+const sky=palette([0xa7bfeb,0xc19ace,0x91a6e6,0xffc2cf]);
 const earth=palette([0x344d3b,0x743e42,0x253061,0x644848]);
-const air=palette([0x68717c,0xb07767,0x213a65,0xc6a795]);
+const air=palette([0x68717c,0xc3684f,0x1a305c,0xe2adb1]);
 const ground=palette([0xdedbda,0xd7bdad,0x8298cb,0xdac8b6]);
 const mist=new THREE.Color(0x93acb7);
 const flash=new THREE.Color(0xbcd8ff);

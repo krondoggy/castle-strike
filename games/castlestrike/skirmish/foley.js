@@ -100,10 +100,12 @@ function bake(context, name, seed) {
   return buffer;
 }
 
-export function makeFoley(context) {
-  const bank = new Map();
+export function* foleyLayers(context) {
   for (const name of Object.keys(lengths)) {
-    for (let i=0;i<(name==='horn'?1:3);i++) bank.set(name+i,bake(context,name,301+37*i));
+    for (let i=0;i<(name==='horn'?1:3);i++) yield [name+i,bake(context,name,301+37*i)];
   }
-  return bank;
+}
+
+export function makeFoley(context) {
+  return new Map(foleyLayers(context));
 }

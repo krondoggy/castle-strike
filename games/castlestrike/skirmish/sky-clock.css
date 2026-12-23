@@ -1,0 +1,51 @@
+.sky-clock{
+  --zenith:#15537e;--horizon:#83d4ec;--rim:#fff1a0;--ridge:#496380;
+  display:flex;flex:none;align-items:center;justify-content:center;gap:7px;
+  padding-left:10px;border-left:1px solid #b388536e;text-align:center;white-space:nowrap;
+  text-shadow:0 2px 2px #050303;color:#fff1ca
+}
+.sky-clock[data-phase="Dusk"]{--zenith:#442960;--horizon:#e96526;--rim:#ffc079;--ridge:#70273b}
+.sky-clock[data-phase="Night"]{--zenith:#080820;--horizon:#233a79;--rim:#addfff;--ridge:#182641}
+.sky-clock[data-phase="Dawn"]{--zenith:#524782;--horizon:#ed8f84;--rim:#ffe2ab;--ridge:#69486b}
+.sky-face{
+  width:54px;aspect-ratio:1;border-radius:50%;overflow:hidden;display:block;
+  background:linear-gradient(var(--zenith) 3%,var(--horizon) 51%,var(--rim) 68%);
+  box-shadow:0 0 0 1px #b68d4c,0 0 0 2px #201209,0 2px 5px 2px #000b
+}
+.sky-face svg{display:block;width:100%;height:100%;stroke:none}
+.sky-face .sky-ridge{fill:var(--ridge)}
+.sky-clock:not([data-phase="Night"]) :is(.sky-stars,.sky-moon),
+.sky-clock[data-phase="Night"] .sky-sun{display:none}
+.sky-reading{display:grid;gap:3px;width:68px}
+.sky-phase{font:800 11px/1 var(--serif);letter-spacing:.06em;color:var(--rim)}
+.sky-time{font:750 13px/1.14 Inter,sans-serif;font-variant-numeric:tabular-nums}
+#playback .film-center{display:flex;align-items:center;gap:12px}
+#film-clock .sky-face{width:44px}
+@media(max-width:1200px),(max-height:640px){
+  .sky-clock{padding-left:6px;gap:4px}
+  .sky-face{width:43px}
+  .sky-reading{width:60px}
+  .sky-time{font-size:12px}
+}
+@media(max-width:900px),(max-height:520px){
+  #day-clock{flex-direction:column;padding:0;gap:3px;border:none}
+  #day-clock .sky-face{width:32px}
+  #day-clock .sky-phase{display:none}
+  #day-clock .sky-reading{width:52px}
+  #day-clock .sky-time{font-size:10px}
+}
+@media(max-width:650px){
+  #arena .time:has(#day-clock){grid-template-columns:49px 29px 29px 51px}
+  #day-clock{grid-area:1/4/3/5}
+  #day-clock .sky-face{width:35px}
+  #film-clock{flex-direction:column;gap:3px;padding-left:0;border:none}
+  #film-clock .sky-face{width:32px}
+  #film-clock .sky-phase{display:none}
+  #film-clock .sky-reading{width:50px}
+  #film-clock .sky-time{font-size:10px}
+  #playback .film-center{gap:6px}
+  #playback header small{font-size:9px;letter-spacing:.04em}
+}
+@media(max-height:520px) and (min-width:651px){
+  #day-clock{flex-direction:row;gap:4px}
+}

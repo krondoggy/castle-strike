@@ -1,6 +1,6 @@
 import { FACTIONS, UNITS, UNIT_MAP, RESEARCH, SPELLS, WAVE_INTERVAL, DAMAGE_MULTIPLIERS, INCOME_INTERVAL, BASE_INCOME, MINE_INCOME, SHRINE_INCOME, MINE_COOLDOWN, ABILITY_RULES, counterScore } from './data.js';
 import { buildTacticalContext, chooseTacticalTarget, moveTactically, resolveBodies, getAttackReach, hasEngagementSlot, bodyRadius } from './tactics.js';
-import { gateFronts, gatePoint, gateDamage, behindWall, stopAtGate } from './gates.js';
+import { gateFronts, gatePoint, gateDamage, behindWall, stopAtGate, WALL_SETBACK } from './gates.js';
 
 const CLASSIC_UNITS = Object.assign(Object.create(null), Object.fromEntries(UNITS.map(u=>[u.id,u])));
 const validFaction = (rules, id) => rules?.factions ? rules.factions.includes(id) : FACTIONS.some(f=>f.id===id);
@@ -474,7 +474,7 @@ function makeEngine(state, rules) {
     }
   };
   const tickTime = time => Math.ceil((time - EPSILON) / STEP) * STEP;
-  const attack = (u, target, startedAt = state.time, counter = false) => {
+  const attack = (u, target, startedAt = state.time, counter = false, range = u.range) => {
     const def = u.kind ? null : UNIT_MAP[u.unitId];
     const chargeDistance = def && ABILITY_RULES[def.abilityId]?.minDistance;
     const attackPeriod = u.kind ? (u.kind === 'castle' ? 1 : 1.2) : period(u);
@@ -486,7 +486,7 @@ function makeEngine(state, rules) {
       id: id('attack'), sourceId: u.id, targetId: target.id, unitId: u.unitId || null, team: u.team,
       startedAt, releaseAt, impactAt: releaseAt, kind, abilityId: crew ? null : def?.abilityId || null,
       ...(u.siegeKit ? {siegeKit:u.siegeKit} : {}),
-      x: u.x, z: u.z, tx: target.x, tz: target.kind === 'gate' ? u.z : target.z, range: u.range || (u.kind === 'castle' ? 15 : counter ? 19 : 13), sourceKind: u.kind || null,
+      x: u.x, z: u.z, tx: target.x, tz: target.kind === 'gate' ? u.z : target.z, range, sourceKind: u.kind || null,
       damage: u.kind ? (u.kind === 'castle' ? 74 + 8*((u.tier||1)-1) : 58 * (mode?.towerPower(u) ?? 1) * (counter ? 1.6 : 1)) : u.damage * (u.curseTime > 0 ? 1 - ABILITY_RULES.curse.damageReduction : 1),
       attackType: crew ? 'piercing' : def?.attackType || 'magic', attackNumber: (u.attacks || 0) + 1,
       charge: !!chargeDistance && !u.chargeUsed && u.chargeDistance >= chargeDistance,
@@ -819,20 +819,31 @@ function makeEngine(state, rules) {
       tower.cooldown = Math.max(0, tower.nextAttackAt - state.time);
       if (tower.attackPose && tower.attackPose.recoveryAt <= state.time + EPSILON) tower.attackPose = null;
       if (tower.cooldown > EPSILON || winding.has(tower.id)) continue;
-      let target = null, nearest = tower.kind === 'castle' ? 15 : 13, counter = false;
+      // Both posts sit 13 m off center, so a 13 m circle misses even the
+      // gate itself. Each tower can also answer attacks on its half of the
+      // standing wall. A breach leaves just its normal circular range.
+      const gate = context.fronts[other(tower.team)];
+      const guardsWall = tower.kind === 'tower' && gate?.hp > 0 && Math.abs(gate.x - tower.x) === WALL_SETBACK;
+      const baseReach = tower.kind === 'castle' ? 15 : 13;
+      let target = null, nearest = Infinity, counter = false, range;
       for (const u of teams[other(tower.team)]) {
         const priority = !!tower.battery && UNIT_MAP[u.unitId].role === 'siege' && u.siegeKit !== 'crew';
-        if (counter && !priority) continue;
-        const reach = priority && !counter ? 19 : nearest;
-        if (u.hp <= 0 || Math.abs(u.x - tower.x) > reach || Math.abs(u.z - tower.z) > reach) continue;
+        if (u.hp <= 0 || (counter && !priority)) continue;
+        const reach = priority ? 19 : baseReach;
+        const covering = guardsWall && u.targetId === gate.id && u.z * tower.z >= 0 &&
+          u.range <= reach && Math.abs(u.x - gate.x) <= getAttackReach(u, gate) + EPSILON;
+        if (!covering && (Math.abs(u.x - tower.x) > reach || Math.abs(u.z - tower.z) > reach)) continue;
         const d = distance(u, tower);
-        if (d < reach || (d === reach && (!target || priority !== counter || u.id.localeCompare(target.id) < 0))) {
+        if (!covering && d > reach) continue;
+        if (priority !== counter || d < nearest || (d === nearest && u.id.localeCompare(target.id) < 0)) {
           nearest = d;
           target = u;
           counter = priority;
+          // The windup rechecks the real diagonal to the target.
+          range = Math.max(reach, d);
         }
       }
-      if (target) attack(tower, target, Math.max(previousTime, tower.nextAttackAt), counter);
+      if (target) attack(tower, target, Math.max(previousTime, tower.nextAttackAt), counter, range);
     }
     mode?.bastions?.(spellTools);
     mode?.objectives?.(spellTools);
@@ -1042,6 +1053,7 @@ export function restoreGame(json, rules = null) {
       for (const key of ['nextAttackAt', 'rootUntil', 'stunUntil', 'controlRecoveryUntil', 'targetCommitUntil', 'retreatUntil', 'retreatCooldownUntil']) if (!absolute(u[key])) reject();
       for (const key of ['rootTime', 'armorBreak', 'chargeDistance', 'stationaryTime']) if (!number(u[key], 0, 100000)) reject();
       if (typeof u.chargeUsed !== 'boolean' || ![-1, 0, 1].includes(u.flankSide)) reject();
+      if (u.passing != null && (!u.passing.id || !reference(u.passing.id) || ![-1, 1].includes(u.passing.side))) reject();
       validatePose(u.attackPose);
       for (const field of ['poisons', 'slows', 'armorBreaks']) {
         if (!Array.isArray(u[field]) || u[field].length > maxUnits * 2) reject();

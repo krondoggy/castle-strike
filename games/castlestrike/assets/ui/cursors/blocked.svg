@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="29" height="29" viewBox="0 0 58 58">
+  <defs>
+    <linearGradient id="ember" x2=".15" y2="1">
+      <stop stop-color="#ffdd86"/><stop offset=".35" stop-color="#ff6543"/>
+      <stop offset=".76" stop-color="#db3226"/><stop offset="1" stop-color="#ff8862"/>
+    </linearGradient>
+  </defs>
+  <g fill="none">
+    <circle cx="29" cy="29" r="20" stroke="#160d18" stroke-width="11"/>
+    <circle cx="29" cy="29" r="20" stroke="url(#ember)" stroke-width="6"/>
+  </g>
+  <path fill="url(#ember)" stroke="#200e1e" stroke-width="2.6" d="M8 8 18 10 49 41 50 50 40 48 9 17Z"/>
+  <path fill="#ffe79d" d="M11 11 16 12 37 35Z"/>
+</svg>

@@ -35,6 +35,7 @@
           <span id="next-clock" role="timer"><small id="clock-label">Starts in</small><strong id="clock">00:35</strong></span>
           <span id="match-clock"><small>Scores</small><span id="elapsed">00:00</span></span>
         </button>
+        <div class="sky-clock" id="day-clock" role="timer" aria-label="Battlefield time" data-hint="One day lasts six minutes of battle."></div>
         <button class="icon" id="speed" data-hint="Change battle speed" aria-label="Change speed">1×</button>
       </div>
       <button class="side" id="enemy" aria-label="East castle"></button>
@@ -110,7 +111,7 @@
           <span id="line-tip"></span>
           <button id="refit-engine" aria-haspopup="dialog" title="Refit for your next march" hidden>Refit</button>
           <button id="service-button" aria-haspopup="dialog" title="Service record" hidden>Record</button>
-          <button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button>
+          <button id="close-unit" title="Clear selection (Esc)" aria-keyshortcuts="Escape" hidden>← Recruits</button>
           <button id="scout" aria-haspopup="dialog" data-hint="Scout enemy waves (R)" hidden>Scout</button>
           <button class="codex" aria-label="Open unit guide" data-hint="Unit guide · Compare abilities, training and counters.">Units</button>
         </header>
@@ -488,7 +489,8 @@
           <summary><i data-icon="march"></i>Formation</summary>
           <p><b>Front line.</b> The right edge marches first. Place guards there and archers behind them. Use the top and bottom rows to flank.</p>
           <p><b>Spacing.</b> Rings can touch. A red cross means overlap. A star marks a faction bonus. Spread out against splash damage or group up for healing.</p>
-          <p><b>Move or swap.</b> Drag a troop or tap it and its destination. Tokens shows portraits. Repeat keeps a card selected.</p>
+          <p><b>Move or swap.</b> Drag a troop or tap it and its destination. Right-click, press Esc or tap Cancel to clear your selection. Drag off the board and release to cancel a move.</p>
+          <p><b>Tokens</b> shows portraits. <b>Repeat</b> keeps a card selected after placement.</p>
           <p class="village-chapter"><b>Orders.</b> Select a placed recruit and tap Orders. Choose that troop or All of this type, then tap an order to set it immediately. Symbols mark orders on the board. Standard clears an order.</p>
           <p class="village-chapter"><b>Guard the line.</b> Hold the line protects shooters. Escort guards a nearby engine or support troop. Try Escort on infantry beside a ram and Siege focus on the ram to break a gate.</p>
           <p class="village-chapter"><b>Attack.</b> Flank goes around the front. Aggressive hunts wounded foes. Troops fight automatically and keep the orders they took at the horn. Rival commanders watch the road and adjust their next march.</p>
@@ -613,7 +615,9 @@
     <button class="gold" id="rematch">Rematch</button><button id="back">Main menu</button>
   </dialog>
   <section id="playback" aria-label="Battle replay" hidden>
-    <header><b id="film-west"></b><div><small>Battle replay</small><strong id="film-wave"></strong></div><b id="film-east"></b></header>
+    <header><b id="film-west"></b><div class="film-center"><div><small>Battle replay</small><strong id="film-wave"></strong></div>
+      <div class="sky-clock" id="film-clock" role="timer" aria-label="Battlefield time"></div>
+    </div><b id="film-east"></b></header>
     <div id="film-overlay" role="status" hidden></div>
     <footer>
       <div class="film-time"><time id="film-time"></time><input type="range" id="film-slider" min="0" step="1" value="0" aria-label="Replay position"><time id="film-end"></time></div>

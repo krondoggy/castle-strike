@@ -48,6 +48,10 @@ try{
       assert.notEqual(alternate,hero.name);
       assert.equal(await page.textContent('#hero-power h3'),alternate);
       assert.equal(await page.textContent('#hero-spellbook .spell-row:nth-child(4) strong'),alternate);
+      for(const root of ['#hero-power','#hero-tiers [data-choice="2"]','#hero-spellbook .spell-row:nth-child(4)']){
+        assert.equal(await page.getAttribute(root+' [data-spell-icon]','data-spell-icon'),id+'-alt');
+      }
+      await page.locator('#hero-panel .spell-rune img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
       await shot(id);
       assert.deepEqual(await page.locator('#hero-panel, #hero-panel :is(fieldset,button,h2,h3,p,legend):visible').evaluateAll(nodes=>
         nodes.filter(n=>n.scrollWidth>n.clientWidth+2||n.getBoundingClientRect().right>innerWidth+1).map(n=>n.textContent.slice(0,30))),[]);
@@ -71,6 +75,7 @@ try{
     assert.equal(await page.textContent('#duel-west b'),'Fenrik');
     await page.waitForSelector('[data-duel-action=q]:enabled');
     assert.equal(await page.textContent('[data-duel-action=r] b'),ultimate);
+    assert.equal(await page.getAttribute('[data-duel-action=r] [data-spell-icon]','data-spell-icon'),'fenrik-alt');
     await shot('training');
     if(touch)await click('#duel-leave');else await page.keyboard.press('Escape');
     await page.waitForSelector('#duel-practice',{state:'detached'});

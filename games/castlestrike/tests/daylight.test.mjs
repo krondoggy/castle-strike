@@ -1,8 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
-import { DAY, weatherAt, siegeMask, valleyLights } from '../skirmish/daylight.js';
+import { DAY, minuteOfDay, skyPhase, weatherAt, siegeMask, valleyLights } from '../skirmish/daylight.js';
 import { wearKey, roadWear, WEAR_LIMIT } from '../skirmish/road-wear.js';
+
+test('The clock wraps at midnight and the same battle time always gives the same sky',()=>{
+  for(const [seconds,minute,name] of [
+    [0,660,'Day'],[15,720,'Day'],[90,1020,'Dusk'],[135,1200,'Night'],
+    [194.9,1439,'Night'],[195,0,'Night'],[270,300,'Dawn'],[315,480,'Day'],
+  ]){
+    assert.equal(minuteOfDay(seconds),minute);
+    assert.equal(minuteOfDay(seconds+3*DAY),minute);
+    assert.equal(skyPhase(minute),name);
+  }
+  for(const t of [105,195,300]){
+    const phase=skyPhase(minuteOfDay(t)).toLowerCase();
+    assert.equal(weatherAt(t,true)[phase],1);
+  }
+});
 
 test('Daylight passes smoothly through dusk, moonlight, storm, fog and dawn using game seconds',()=>{
   assert.equal(weatherAt(0).night,0);

@@ -103,13 +103,21 @@ function rainfall(c,w,h,v,lean){
 export function paintWeather(field,k){
   const v=field.weather,c=field.ink,w=field.viewWidth,h=field.viewHeight;
   const lean=field.quality==='low'||field.budget?.tier===1||w<650||k<4,still=field.reducedMotion;
-  // Preserve contrast and position cues on the interactive formation grid.
-  if(field.editing&&!field.baseOnly)return;
+  const placing=field.editing&&!field.baseOnly;
   c.save();
   if(field.fallback){
-    c.fillStyle='#0d2057';c.globalAlpha=.42*v.night+.1*v.cloud;c.fillRect(0,0,w,h);
-    c.fillStyle='#ff8742';c.globalAlpha=.19*v.dusk+.1*v.dawn;c.fillRect(0,0,w,h);
+    c.fillStyle='#0a1950';c.globalAlpha=(placing?.23:.42)*v.night+.07*v.cloud;c.fillRect(0,0,w,h);
+    c.fillStyle='#ff8742';c.globalAlpha=.16*v.dusk+.09*v.dawn;c.fillRect(0,0,w,h);
   }
+  // Light spills in from the eastern bank at dawn and the west at dusk.
+  // Use one corner of a cached glow so the center of the lane stays clear.
+  if(v.dusk+v.dawn>.01){
+    const east=v.dawn>v.dusk;
+    c.globalAlpha=(placing?.18:.37)*(v.dusk+v.dawn);
+    c.drawImage(lamp(east?'#ffb88b':'#ff7329'),east?0:32,32,32,32,east?w*.36:0,0,w*.64,h*.85);
+  }
+  // Keep rain and fog off the interactive formation grid.
+  if(placing){c.restore();return;}
   const fogLevel=v.mist+.4*v.cloud;
   if(fogLevel>.02&&!field.overview&&k>=3){
     const count=lean?3:7;

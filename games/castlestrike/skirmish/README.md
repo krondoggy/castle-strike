@@ -27,9 +27,13 @@ The first win over each local rival adds 50 XP. Defeat all six in a rank for ano
 
 ### Siege and weather
 
-The valley moves through a six-minute cycle with changing light, wind, rain, lightning, mist and dawn. The weather follows the match clock. It leaves visibility rules and combat stats unchanged. Craters and ruined defenses mark the fighting. Losing the last tower exposes a castle under siege.
+The sun and moon dial beside the wave timer shows the time in the valley. Battles start at 11 AM. One full day takes six minutes of battle time. The clock stops during hero selection and duels and follows the action when you rewind a replay.
+
+Watch the lamps come on at dusk and the mist lift after dawn. Light, wind, rain and lightning leave visibility rules and combat stats unchanged. Craters and ruined defenses mark the fighting. Losing the last tower exposes a castle under siege.
 
 New Frontier battles have a 28-meter crossing. Both sides contest its full length. Each pair of towers guards a wall across the lane. The doors open for all allied commanders, including other factions. The barrier holds enemy troops, flyers and summons until the wall falls. You can hit it along any file. Breaches are permanent.
+
+Each tower covers its half of the standing wall. Both can hit troops attacking the center. Artillery can bombard the wall from beyond ordinary tower fire. Counterbattery lets the towers return fire against siege engines, but a trebuchet at full range stays safe. After a breach, each tower defends only its immediate surroundings.
 
 The outer gate has 2,800 HP and the inner gate has 3,400 HP. Gates take 14% of ordinary attack damage, 320% from siege engines including legends, and 640% from rams. Late-match pressure can double those amounts. Select a castle under attack to jump to the threatened line.
 
@@ -202,6 +206,8 @@ Your formation table sits behind the shared castle. Drag a troop card onto the t
 Put a frontliner near the gold edge and a ranged unit behind it. Stagger a second line, leave a gap between squads to limit splash damage, or send a group down one flank. Troops keep their spacing on a clear march, close on nearby enemies, then regroup when the road clears.
 
 Drag a troop or tap it and then tap its destination. Drop it on another troop to swap if both fit. Use the arrow keys for fine adjustments and hold Shift to take larger steps. **Grid** toggles the guides. **Snap** centers new placements and moves in a square. Free placement is the default, and the browser remembers your preference. **Tokens** switches between models and portraits. **Undo** and **Redo** reverse moves, swaps and pre-battle recruitment. Once battle starts, changes affect your next wave. Press **B** for the base and **F** to return to the formation.
+
+Right-click the board, press **Esc** or tap **Cancel** to clear a troop or recruit card. During a drag, you can also release outside the board. Cancelling leaves your formation, treasury and undo history intact.
 
 A green countdown on a recruit card shows how long until deliveries cover its cost before your next march. Tap a card to see what you still need. The estimate excludes bridge income and future purchases. It never spends your resources automatically.
 
@@ -412,7 +418,7 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 | G | Open upgrades for your current tier |
 | F | Switch between formation and battle |
 | Space | Pause or resume after the first march |
-| Esc | Clear selection |
+| Esc, right-click the board or tap Cancel | Clear selection or cancel a drag |
 | Click or tap a fighter in battle | Show live health and attack |
 | Wheel, pinch or zoom buttons | Change view |
 | Right-drag or swipe | Pan |

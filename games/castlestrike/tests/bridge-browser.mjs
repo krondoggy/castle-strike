@@ -40,6 +40,8 @@ try{
     await click('#hero-duel-preview');
     assert.ok((await page.textContent('#hero-detail')).includes(spell));
     assert.equal(await page.locator('#hero-detail .spell-row').count(),5);
+    const art=selector=>page.locator(selector+' [data-spell-icon]').evaluateAll(nodes=>nodes.map(n=>n.dataset.spellIcon));
+    assert.deepEqual(await art('#hero-detail .spell-row'),['q','e','w','r','trait'].map(k=>pick+'-'+k));
     await snap('preview');await click('#hero-claim');
     await page.waitForSelector('#hero-choice[open]',{state:'hidden'});
     await advance(20);
@@ -50,11 +52,15 @@ try{
     await page.waitForFunction(()=>castleStrike.state.muster.interlude?.tick>=31);
     assert.equal(await page.locator('[data-duel-action]').count(),5);
     assert.ok(await page.isVisible('#duel-trait'));
+    assert.deepEqual(await art('#duel-trait'),[pick+'-trait']);
+    assert.deepEqual(await art('#duel-actions'),[pick+'-q',pick+'-e',pick+'-w',pick+'-r','dash']);
+    assert.equal(await page.textContent('[data-duel-action=w] kbd'),'F');
     assert.ok(await page.isDisabled('[data-duel-action="r"]'));
     assert.ok(await page.locator('.duel-tools').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await snap('fight');
     const portrait=height>width;
     if(!touch){
+      assert.match(await page.locator('#duel-field canvas').first().evaluate(el=>getComputedStyle(el).cursor),/^url\(.*\) 16 16, crosshair$/);
       await page.keyboard.down('d');
       await page.waitForFunction(()=>castleStrike.state.muster.interlude?.fighters[0].x>-12);
       await page.keyboard.up('d');
@@ -64,6 +70,8 @@ try{
       if(webgl){
         await click('#duel-bind');
         assert.match(await page.textContent('#duel-bind'),/QWER/);
+        assert.deepEqual(await art('#duel-actions'),[pick+'-q',pick+'-w',pick+'-e',pick+'-r','dash']);
+        assert.equal(await page.textContent('[data-duel-action=w] kbd'),'W');
         await page.mouse.move(Math.round(width*.78),Math.round(height*.45));
         await page.keyboard.press('w');
       }else await page.keyboard.press('f');
@@ -128,10 +136,15 @@ try{
     },tape.waves[19]+33);
     await page.waitForSelector('#duel-overlay.duel-review:not([hidden])');
     assert.ok(await page.isHidden('#duel-bar'));
+    // Wave 20 freezes the sky at 700 battle seconds. Replay ticks also
+    // include time spent choosing a hero and fighting the duel.
+    assert.equal(await page.textContent('#film-clock .sky-time'),'9:40 AM');
     await page.click('#film-next');
     await page.waitForSelector('#duel-overlay',{state:'hidden'});
     assert.equal(await page.textContent('#film-wave'),'Wave 21');
+    assert.equal(await page.textContent('#film-clock .sky-time'),'12:00 PM');
     await page.click('#film-back');await page.waitForSelector('#duel-overlay.duel-review:not([hidden])');
+    assert.equal(await page.textContent('#film-clock .sky-time'),'9:40 AM');
     await page.click('#film-exit');
     assert.ok(await page.isHidden('#duel-overlay'));
     assert.equal(await page.locator('#duel-field canvas').count(),0);

@@ -1,5 +1,6 @@
 import { TroopBatches } from './troop-batches.js';
-import { warTable } from './war-table.js';
+import { inSlices, yieldToBrowser } from './loading.js';
+import { paintTable } from './war-table.js';
 import { equip } from './regalia.js';
 import { localLivery } from './mastery-colors.js';
 import { paintStandards } from './standards.js';
@@ -194,7 +195,7 @@ export class WarField extends Battlefield {
     this.combatText=new CombatText();
     this.lessonPoses=new Map();
     this.clock=0;this.dust=[];this.cameraTarget=null;
-    this.table=warTable();
+    this.table=document.createElement('canvas');
     this.projection=new THREE.Vector3();
     this.fx=document.createElement('canvas');this.fx.className='atmosphere';this.fx.setAttribute('aria-hidden','true');
     container.appendChild(this.fx);this.ink=this.fx.getContext('2d');
@@ -665,16 +666,41 @@ export class WarField extends Battlefield {
     this.quality=this.budget.tier===0?'low':'high';
     this.resize();
   }
+  *prepareGround(size){
+    // A cancelled briefing must never leave a half-painted map marked ready.
+    this.sizePerSide=null;
+    if(!this.tableReady){
+      yield* paintTable(this.table);
+      this.tableReady=true;
+    }
+    if(!this.camps){this.sizePerSide=size;return;}
+    yield* paintRoad(this.world,this.frontier,this.budget,size);
+    this.camps.forEach((group,i)=>group.visible=i%3<size);
+    if(this.frontier&&size<3)this.woods??=reserveWoods(this.scene);
+    this.woods?.forEach((group,i)=>group.visible=i+1>=size);
+    this.sizePerSide=size;
+    this.sun.shadow.needsUpdate=true;
+  }
+  async warm(preview,current){
+    let shaders;
+    if(this.renderer){
+      // Start shader compilation before the road so the driver and CPU can
+      // work in parallel. The normal first render also covers older drivers.
+      this._syncStructures(preview,true);
+      shaders=this.renderer.compileAsync(this.scene,this.camera).catch(()=>{});
+    }
+    if(!await inSlices(this.prepareGround(teamSize(preview)),current))return;
+    if(this.renderer){
+      this.renderer.initTexture(this.world.ground.material.map);
+      await shaders;
+    }
+    await yieldToBrowser();
+    if(current())this.draw(preview,0);
+  }
   draw(s,dt,events=[]){
-    // One renderer survives rematches. Keep only the occupied camps and
-    // their roads on the map, even when switching formats without a reload.
-    if(this.camps&&this.sizePerSide!==teamSize(s)){
-      this.sizePerSide=teamSize(s);
-      this.camps.forEach((group,i)=>group.visible=i%3<this.sizePerSide);
-      if(this.frontier&&this.sizePerSide<3)this.woods??=reserveWoods(this.scene);
-      this.woods?.forEach((group,i)=>group.visible=i+1>=this.sizePerSide);
-      paintRoad(this.world,this.frontier,this.budget,this.sizePerSide);
-      this.sun.shadow.needsUpdate=true;
+    // Direct resumes, practice, and replays can enter without a briefing.
+    if(this.sizePerSide!==teamSize(s)){
+      for(const _ of this.prepareGround(teamSize(s))){ /* finish before rendering */ }
     }
     if(this.lastState!==s){
       this.standardBearers=[];
