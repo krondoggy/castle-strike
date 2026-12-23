@@ -34,8 +34,8 @@ export async function request(action, payload={}, keepalive=false) {
 // orders. Replaying inputs keeps traffic independent of the unit count.
 export function replica(initial){
   // Ranked vs AI reports one human seat and the AI tier's difficulty and edge.
-  const {teamSize,faction,opponentFaction,seed,seat,humans=[0,3],difficulty,edge=0}=initial;
-  const simulation=teams({frontier:true,teamSize,faction,opponentFaction,seed,humans,difficulty,edge});
+  const {teamSize,faction,opponentFaction,allies,rivals,seed,seat,humans=[0,3],difficulty,edge=0}=initial;
+  const simulation=teams({frontier:true,teamSize,faction,opponentFaction,allies,rivals,seed,humans,difficulty,edge});
   const source=simulation.state;
   const state=perspective(source,seat,true);
   let offset=0;
@@ -67,6 +67,7 @@ export function replica(initial){
     if(d&&cmd.type!=='hero')return {ok:false,message:'The battlefield is paused.'};
     const m=camp.state.muster;
     m.tick=state.muster.tick;
+    if(state.muster.turn)m.turn=state.muster.turn;
     camp.state.wave=state.wave;
     m.leaders[0]=structuredClone(state.muster.leaders[0]);
     if(cmd.type==='reward'){
@@ -104,7 +105,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
   const pending=[];
   let running=false,timer,offline=false,leaving=false;
   const match={
-    online:true,friendly:!!initial.friendly,solo:!!initial.solo,seat,opponent,state:game.state,update(){},
+    online:true,friendly:!!initial.friendly,players:initial.players,solo:!!initial.solo,seat,opponent,state:game.state,update(){},
     drainAudioEvents:game.drainAudioEvents,
     command(cmd){
       if(offline||leaving||match.result||pending.length>=12)return {ok:false,message:'Waiting for the battle to sync.'};
@@ -116,7 +117,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
   };
   function finish(data){
     match.result=data;
-    if(data.winner!==null)game.state.status=data.winner===seat?'victory':'defeat';
+    if(data.winner!==null)game.state.status=(data.winner<3)===(seat<3)?'victory':'defeat';
     connection(false);
     done(data);
   }
@@ -129,7 +130,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
     let data;
     try{
       const cmd=action==='order'?pending[0]:undefined;
-      const mirrored=seat===3&&cmd?.type==='duel'&&Number.isFinite(cmd.x);
+      const mirrored=seat>=3&&cmd?.type==='duel'&&Number.isFinite(cmd.x);
       data=await send(action,{id,after:game.offset,cmd:mirrored?{...cmd,x:-cmd.x}:cmd});
     }catch(error){
       if(error.status===401||error.status===404){

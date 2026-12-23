@@ -1,7 +1,7 @@
 import { counterFor, responseTo, summarizeMarch, threatOrder } from './matchups.js';
 export { counterFor, responseTo } from './matchups.js';
 import { ARMIES, CARDS } from './armies.js';
-import { NAMES, COLORS, teamSize, timeToTurn } from './lineup.js';
+import { NAMES, COLORS, teamSize, timeToTurn, marchPair, nextPair } from './lineup.js';
 import { portrait } from './cards.js';
 import { typeIcon } from '../src/unit-types.js';
 import { lumberPrice, spendableGold, population, populationLimit, populationMessage } from './frontier.js';
@@ -132,7 +132,7 @@ export function initScout({match,show,inspect,edit,choose}){
       button.append(document.createElement('small'));
       return button;
     }));
-    select(3+Math.max(0,s.wave-1)%size);
+    select(3+(s.wave?marchPair(s):nextPair(s)));
     show(panel);panel.scrollTop=list.scrollTop=0;
   };
   return function refresh(){

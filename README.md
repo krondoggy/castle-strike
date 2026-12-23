@@ -16,7 +16,7 @@ Under **Battle effects**, **Graphics** defaults to **Auto**. It adjusts 3D resol
 
 ## Invite a friend
 
-[Open a friend lobby](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/#invite) and send the link. Each human commands one camp and AI allies fill the others. The lobby and the battle run on the arena server, so either player can reload without losing the match. Friend battles leave your solo save and ranked record untouched. Anyone with the link can take the open seat, so share it only with your opponent.
+[Open a friend lobby](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/#invite) and send the link. Each human commands one camp and AI allies fill the others. The lobby and the battle run on the arena server, so anyone can reload without losing the match. A lobby seats up to six friends on two teams. Friend battles leave your solo save and ranked record untouched. Anyone with the link can take an open seat, so share it only with the friends you want to play.
 
 A copy of the site built without `ARENA_URL` connects the two browsers directly instead. It uses PeerJS Cloud for signaling and a WebRTC data channel, and falls back to encrypted orders through the public Mosquitto test broker. `npm run test:friends` covers that path.
 

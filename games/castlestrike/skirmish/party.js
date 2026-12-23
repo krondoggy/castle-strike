@@ -4,6 +4,7 @@ import { request } from './online.js';
 
 const $=id=>document.getElementById(id);
 const PARTY_KEY='frontier-party';
+const MOST=6;
 const hero=f=>TROOPS[f].find(unit=>unit.hero).id;
 const clean=name=>name.replace(/[^a-zA-Z0-9_]/g,'');
 export const readParty=hash=>/^#party=([a-f0-9]{16})$/.exec(hash)?.[1]??null;
@@ -24,33 +25,42 @@ export function initParty({show,options,identity,negotiate,found}){
   function clearHash(){
     if(/^#(invite$|join=|party=)/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
   }
+  function seat(m,me,host){
+    const note=m.busy?'In battle':m.away?'Away':'';
+    return '<li>'+portrait(hero(m.faction))+'<div><b>'+clean(m.name)+(m.name===me?' (you)':'')+'</b><small>'+
+      ARMIES[m.faction].name+(m.name===host?' · Host':'')+'</small></div>'+(note?'<span>'+note+'</span>':'')+'</li>';
+  }
   function render(){
     const {members,teamSize,host}=party,me=identity.commander.name;
-    const leading=host===me,rival=members.find(m=>m.name!==me);
+    const leading=host===me,others=members.filter(m=>m.name!==me),mine=members.find(m=>m.name===me);
     $('party-mode').textContent='Unranked · '+teamSize+'v'+teamSize;
     for(const b of $('party-formats').children){
       b.setAttribute('aria-pressed',Number(b.dataset.format)===teamSize);
-      b.disabled=!leading;
+      b.disabled=!leading||members.length>2*Number(b.dataset.format);
     }
-    $('party-rule').textContent=teamSize===1?'Just the two of you.':
-      'Each of you leads a team with '+(teamSize===2?'one AI ally.':'two AI allies.');
-    const seats=[0,1].map(i=>{
-      const m=members[i];
-      if(!m)return '<li class="empty"><i aria-hidden="true">?</i><div><b>Open seat</b><small>Waiting for your friend</small></div></li>';
-      const note=m.busy?'In battle':m.away?'Away':'';
-      return '<li>'+portrait(hero(m.faction))+'<div><b>'+clean(m.name)+(m.name===me?' (you)':'')+'</b><small>'+
-        ARMIES[m.faction].name+(m.name===host?' · Host':'')+'</small></div>'+(note?'<span>'+note+'</span>':'')+'</li>';
+    const teams=[0,1].map(side=>members.filter(m=>m.side===side));
+    const spare=2*teamSize-members.length;
+    $('party-rule').textContent=!others.length?'':teams.some(t=>!t.length)?'You are all on one team, against the AI.':
+      spare?'The AI plays the open '+(spare===1?'seat.':'seats.'):'';
+    const vacant='<li class="empty"><i aria-hidden="true">?</i><div><b>Open seat</b><small>'+
+      (others.length?'AI plays if empty':'Waiting for your friend')+'</small></div></li>';
+    const seats=teams.map((team,side)=>{
+      const open=teamSize-team.length;
+      return '<section><h3>Team '+(side+1)+(side!==mine.side&&open?'<button data-side="'+side+'">Join</button>':'')+'</h3><ul>'+
+        team.map(m=>seat(m,me,host)).join('')+
+        vacant.repeat(open)+
+        '</ul></section>';
     }).join('');
     if($('party-seats').lastHTML!==seats)$('party-seats').innerHTML=$('party-seats').lastHTML=seats;
-    const mine=members.find(m=>m.name===me);
     if(document.activeElement!==army)army.value=mine.faction;
-    $('party-share').hidden=!!rival;
+    $('party-share').hidden=members.length>=MOST;
     $('party-start').hidden=!leading;
-    $('party-start').disabled=!rival||rival.away||rival.busy;
-    $('party-wait').textContent=!rival?'You can switch apps to send the link. This lobby stays open.':
-      rival.away?clean(rival.name)+' is away. They need to come back to this page.':
-      rival.busy?clean(rival.name)+' is still in a battle.':
-      leading?'Everyone is here.':'Waiting for '+clean(host)+' to start the battle.';
+    const away=others.find(m=>m.away),busy=others.find(m=>m.busy);
+    $('party-start').disabled=!others.length||!!away||!!busy;
+    $('party-wait').textContent=!others.length?'You can switch apps to send the link. This lobby stays open.':
+      away?clean(away.name)+' is away. They need to come back to this page.':
+      busy?clean(busy.name)+' is still in a battle.':
+      leading?'Everyone is here. Start when your teams are set.':'Waiting for '+clean(host)+' to start the battle.';
   }
   function closed(message){
     party=null;
@@ -67,7 +77,7 @@ export function initParty({show,options,identity,negotiate,found}){
     try{
       const result=await request(action,{id:party?.id,...payload});
       if(current!==sequence||!dialog.open)return;
-      const joined=party?.id===result.party.id&&party.members.length<2&&result.party.members.length===2;
+      const joined=party?.id===result.party.id&&result.party.members.find(m=>!party.members.some(v=>v.name===m.name));
       party=result.party;
       remember(party.id);
       $('party-content').hidden=false;
@@ -86,7 +96,7 @@ export function initParty({show,options,identity,negotiate,found}){
           fail:open,
           back:open,
         });
-      }else if(joined)found('Your friend joined!');
+      }else if(joined)found(clean(joined.name)+' joined!');
     }catch(error){
       if(current!==sequence||!dialog.open)return;
       const known=error.status&&error.status<500;
@@ -105,8 +115,8 @@ export function initParty({show,options,identity,negotiate,found}){
   }
   const create=()=>{
     party=null;
-    const {faction,size}=options();
-    void update('host',{teamSize:size,faction});
+    // A lobby starts small and grows as friends join.
+    void update('host',{teamSize:1,faction:options().faction});
   };
   // Reopen this tab's lobby, or join the one in an invite link.
   async function open(message='',invite=null){
@@ -139,6 +149,10 @@ export function initParty({show,options,identity,negotiate,found}){
   dialog.oncancel=e=>{e.preventDefault();leave();};
   $('party-new').onclick=()=>{$('party-new').hidden=true;status.textContent='Connecting…';create();};
   $('party-start').onclick=()=>void update('launch');
+  $('party-seats').onclick=e=>{
+    const side=e.target.closest('[data-side]')?.dataset.side;
+    if(side)void update('arrange',{side:Number(side)});
+  };
   army.onchange=()=>void update('arrange',{faction:army.value});
   for(const b of $('party-formats').children)b.onclick=()=>void update('arrange',{teamSize:Number(b.dataset.format)});
   link.onclick=()=>link.select();
