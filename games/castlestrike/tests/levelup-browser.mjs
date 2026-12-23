@@ -49,8 +49,8 @@ try{
     await level(2);
     await page.waitForSelector('.tray-pick:visible');
     assert.match(await page.textContent('.tray-pick header'),/Level 2.*Choose 2 abilities/);
-    assert.ok(await fits(),'Tray must fit the battlefield');
     await shot('choose');
+    assert.ok(await fits(),'Tray must fit the battlefield');
     if(touch){
       await page.tap('[data-pick="0"]');
       assert.deepEqual((await leader()).ranks,[0,0,0,0],'The first tap only explains');

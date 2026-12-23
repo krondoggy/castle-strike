@@ -165,3 +165,31 @@
   #hero-tray .tray-row .ultimate{grid-column:auto}
 }
 #hero-post:has(.tray-pick:not([hidden])) #hero-training output{display:none}
+/* Names move to the explanation line where a tile is narrower than a word. */
+@media(max-width:370px),(max-height:530px){
+  #hero-tray .tray-row button>span:not(.rank-marks){display:none}
+}
+/* Clear the second row of battlefield controls on an upright phone. */
+@media(max-width:700px) and (orientation:portrait){
+  #field:not(.editing) #hero-post{top:88px}
+}
+@media(max-width:370px){
+  .tray-pick header{margin-bottom:4px}
+  .tray-pick header b{font-size:13px;white-space:nowrap}
+  .tray-row :is(.spell-rune,.ability-icon){width:34px;height:34px}
+  .tray-row .plus{top:23px;left:calc(50% + 5px)}
+  .tray-detail{font-size:11px}
+}
+/* A sideways phone has barely 160px of battlefield, so an open choice covers
+   the banners above it for a moment. */
+@media(max-height:530px){
+  #field #hero-post:has(.tray-pick:not([hidden])){top:49px!important}
+  #hero-tray:has(.tray-pick:not([hidden])){top:-42px}
+  .tray-pick{width:min(520px,calc(100vw - 150px));padding:5px 8px}
+  .tray-pick header{margin-bottom:3px}
+  .tray-pick header b{font-size:14px}
+  #hero-tray .tray-later{height:22px}
+  .tray-row :is(.spell-rune,.ability-icon){width:34px;height:34px}
+  .tray-row .plus{top:23px;left:calc(50% + 7px)}
+  .tray-detail{margin-top:4px;min-height:30px;font-size:11px}
+}
