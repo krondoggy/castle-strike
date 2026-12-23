@@ -25,7 +25,7 @@ export const EDGE_INCOME = [0, .1, .2, .3, .4];
 // slows growth more than it helps, because early walls hold.
 // Once live, changing a row breaks replays recorded with it. Add a new flag.
 export const GROWTH = [
-  {hire:.9, cap:15, guard:.45},
+  {hire:.7, cap:12, guard:.45},
   {hire:1.45, cap:21, guard:.5},
   {hire:2.3, cap:30, guard:.5},
   {hire:3.2, cap:36, guard:.4},
