@@ -78,12 +78,43 @@ try{
   console.log('Matchmaking paired both commanders and survived a cancelled match.');
   // Friend invites reuse the commander instead of asking for a name again.
   await a.click('#lobby .close');
+  await b.click('#lobby .close');
   await a.click('#invite');
-  await a.waitForSelector('#friendly[open] #friend-as:not([hidden])');
-  assert.match(await a.innerText('#friend-as'),/Amber/);
-  assert.ok(await a.isHidden('#friend-name'));
-  assert.ok(await a.isHidden('#friend-avatars'));
-  await a.click('#friendly .close');
+  await a.waitForSelector('#party[open] #party-seats .empty');
+  assert.match(await a.innerText('#party-seats'),/Amber/);
+  assert.ok(await a.isDisabled('#party-start'));
+  const invite=await a.inputValue('#party-link');
+  assert.ok(!invite.includes('Amber'));
+  // The friend opens the link in a browser that already has a commander.
+  await b.goto('about:blank');
+  await b.goto(invite);
+  await b.waitForSelector('#party[open] #party-seats li:nth-child(2) .art');
+  assert.ok(await b.isHidden('#party-start'));
+  await b.selectOption('#party-faction','undead');
+  await a.waitForFunction(()=>/Veilborn|Veilbound/.test(document.querySelector('#party-seats').textContent));
+  for(const p of [a,b])assert.ok(await p.locator('#party').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await a.click('#party-start');
+  await Promise.all([a,b].map(p=>p.waitForSelector('#briefing[open]')));
+  await a.click('#begin');
+  await b.click('#begin');
+  await Promise.all([a,b].map(p=>p.waitForFunction(()=>window.castleStrike?.game?.friendly&&castleStrike.state.muster.tick>0)));
+  assert.equal(await b.evaluate(()=>castleStrike.state.faction),'undead');
+  await b.reload();
+  await b.waitForFunction(()=>window.castleStrike?.game?.friendly&&castleStrike.state.muster.tick>0);
+  await b.click('#home');
+  await b.click('#accept');
+  for(const p of [a,b]){
+    await p.waitForSelector('#result[open]');
+    assert.match(await p.textContent('#reason'),/Unranked/);
+    await p.click('#back');
+    await p.waitForSelector('#party[open] #party-seats li:nth-child(2) .art');
+  }
+  await a.waitForSelector('#party-start:enabled');
+  await b.click('#party .close');
+  await a.waitForSelector('#party-seats .empty');
+  await a.click('#party .close');
+  assert.deepEqual(await a.locator('#commander-card .ratings b').allTextContents(),['1000','1000','1000','1000']);
+  console.log('Friends played an unranked battle and returned to their lobby.');
   await a.click('#online');
   await a.waitForSelector('#lobby[open] #identity');
   const saved=teams({frontier:true,teamSize:1,seed:369}).serialize();

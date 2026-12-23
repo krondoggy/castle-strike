@@ -269,9 +269,11 @@ function infantry(id,add,c) {
       const cord=add(d===1?'upperString':'lowerString','handL',0,d*.851,-.315);
       put(cord,'box',bone,0,-d*.425,0,.023,.851,.021);
     }
-    const arrow=add('arrow','handL',0,0,-.319);
-    put(arrow,'cylinder',bone,0,0,0,.048,1.528,.048,Math.PI/2);
-    put(arrow,'cone',steel,0,0,.817,.161,.269,.153,Math.PI/2);
+    // Its tail sits on the string, leaving the head clear of the bow hand.
+    const arrow=add('arrow','handL',0,0,.449);
+    put(arrow,'cylinder',bone,0,0,0,.062,1.528,.062,Math.PI/2);
+    put(arrow,'cone',steel,0,0,.817,.2,.32,.2,Math.PI/2);
+    put(arrow,'pyramid',cloth,0,0,-.62,.2,.32,.2,Math.PI/2);
   }
   if(caster){
     const orb=add('spark',ghost?'handL':'handR',0,ghost?.33:1.724,.033);
