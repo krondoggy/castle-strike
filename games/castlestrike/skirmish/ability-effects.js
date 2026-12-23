@@ -525,7 +525,7 @@ export function paintCast(c,spell,age,scale,project,reduced=false,compact=false)
 
 // The true reach of an area ability, drawn where the simulation measured it.
 function paintZone(b,z,project){
-  const {c}=b,k=b.hold(.45);
+  const {c}=b,k=b.hold(.12);
   c.beginPath();
   if(z.length){
     const w=z.width,nx=-z.dz*w,nz=z.dx*w,ex=z.x+z.dx*z.length,ez=z.z+z.dz*z.length;
@@ -536,8 +536,8 @@ function paintZone(b,z,project){
     c[i?'lineTo':'moveTo'](p.x,p.y);
   }
   c.closePath();
-  b.alpha(.16*k,()=>{c.fillStyle=b.ink;c.fill();});
-  b.alpha(.85*k,()=>{c.lineWidth=Math.max(2.4,.2*b.s);c.strokeStyle='#17121c90';c.stroke();c.lineWidth=Math.max(1.2,.09*b.s);c.strokeStyle=b.ink;c.stroke();});
+  b.alpha(.1*k,()=>{c.fillStyle=b.ink;c.fill();});
+  b.alpha(.5*k,()=>{c.lineWidth=Math.max(1.2,.055*b.s);c.strokeStyle=b.ink;c.stroke();});
 }
 
 // The last .4s before release. A missile or meteor reaches the target on the
