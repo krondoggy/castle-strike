@@ -5,6 +5,7 @@ import {liveMatch,replica} from '../skirmish/online.js';
 import {PICK_TICKS,WAVE,matchTick} from '../skirmish/lineup.js';
 import {mirrorDuel} from '../skirmish/duel-combat.js';
 import {recording,playback} from '../skirmish/replay.js';
+import {heroLevel,SPELL_TIER,ULTIMATE_TIER,ULTIMATE_LEVEL} from '../skirmish/lane-training.js';
 
 const draft=5*WAVE;
 const pick=id=>({type:'hero',id});
@@ -96,8 +97,14 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
   const b=battle('alliance'),delay=PICK_TICKS-20,bridge=20*WAVE+delay;
   b.advance(draft);b.order(0,pick('aurelia'));
   b.advance(draft+delay);b.order(3,pick('aurelia'));
-  b.advance(7*WAVE+delay);
+  b.order(0,{type:'learn',tier:SPELL_TIER,choice:1});
+  b.order(3,{type:'learn',tier:SPELL_TIER,choice:2});
+  const ultimate={type:'learn',tier:ULTIMATE_TIER,choice:1};
+  assert.throws(()=>b.order(3,ultimate));
+  // Allow the two heroes to earn XP fighting their opposing marches.
+  b.advance(18*WAVE+delay);
   for(const seat of [0,3])b.order(seat,{type:'learn',tier:0,choice:1});
+  b.order(3,ultimate);
   b.advance(bridge);
   const failures=[],connections=[];
   let loseReply=false;
@@ -130,7 +137,15 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
     await Promise.resolve();
   }
   assert.equal(west.interlude.kind,'duel');
-  for(const hero of west.interlude.fighters)assert.deepEqual(hero.build,[1,0,0,0,0]);
+  const east=guest.state.muster.leaders[0];
+  assert.ok(heroLevel(east)>=ULTIMATE_LEVEL);
+  assert.deepEqual(east.spellRanks,[0,1,0,0]);
+  assert.deepEqual(west.leaders[0].spellRanks,[1,0,0,0]);
+  assert.deepEqual(west.leaders[3],east);
+  const xp=east.heroXp;
+  assert.deepEqual(west.interlude.fighters[0].build,[1,0,0,0,0]);
+  assert.deepEqual(west.interlude.fighters[1].build,[1,0,1,0,0]);
+  assert.ok(west.interlude.fighters[0].ultimateLocked);
   assert.equal(guest.command(duel('q',8,0)).ok,false);
   assert.throws(()=>b.order(0,duel('move',999,0)));
   assert.throws(()=>b.order(3,{...duel('move',1,2),seat:0}));
@@ -187,7 +202,9 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
   assert.deepEqual(rejoined.duels,guest.state.muster.duels);
   assert.equal(rejoined.leaders[0].gold,gold+50);
   assert.equal(rejoined.leaders[0].lumber,lumber+20);
-  assert.deepEqual(rejoined.leaders[0].build,[1,0,0,0,0]);
+  assert.deepEqual(rejoined.leaders[0].build,[1,0,1,0,0]);
+  assert.equal(rejoined.leaders[0].heroXp,xp);
+  assert.deepEqual(rejoined.leaders[0].spellRanks,[0,1,0,0]);
   assert.throws(()=>b.order(3,reward));
   const next=bridge+fired.duration+WAVE;
   await sync(next);
@@ -203,9 +220,16 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
     const film=playback(tape);
     assert.deepEqual(film.advance(next).muster.duels,m.duels);
     const mid=film.advance(combat+1).muster;
+    assert.equal(mid.leaders[3-client.seat].heroXp,xp);
+    assert.deepEqual(mid.leaders[3-client.seat].spellRanks,[0,1,0,0]);
     assert.deepEqual(mid.interlude,client.seat===3?fired:mirrorDuel(fired));
     assert.equal(film.advance(draft+1).muster.interlude.kind,'pick');
-    assert.deepEqual(film.advance(next).muster.duels,m.duels);
+    const replayed=film.advance(next).muster;
+    assert.deepEqual(replayed.duels,m.duels);
+    for(const i of [0,3]){
+      assert.equal(replayed.leaders[i].heroXp,m.leaders[i].heroXp);
+      assert.deepEqual(replayed.leaders[i].spellRanks,m.leaders[i].spellRanks);
+    }
   }
   assert.deepEqual(tapes[0].log,tapes[1].log);
 });

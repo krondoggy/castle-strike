@@ -23,6 +23,7 @@ test('The roster, guide and inspection share eight types and point to real count
       assert.equal(types.get(d.job)??icon,icon);
       types.set(d.job,icon);
       const recruit=card(d,i,true),guide=description(d.id,1);
+      assert.doesNotMatch(recruit,/\blumber\b/);
       assert.ok(recruit.includes(icon)&&recruit.includes('. '+d.job+'. '));
       assert.ok(guide.includes(icon+d.job));
       assert.ok(guide.includes(typeIcon(counter.role)+counter.name+' ('+counter.job+')'));

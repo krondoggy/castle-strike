@@ -1,7 +1,6 @@
 import {animateUnit,createUnitModel,setHeroStage} from '../src/unit-models.js';
 import {miniature} from '../src/figure-view.js';
-import {bridgeArt,webglBridge,standards,flags,hearths,deckX,deckZ,railCount,railWidth,terrainMesh,stoneStage} from './duel-bridge.js';
-import {DUEL_X as X,DUEL_Z as Z} from './duel-skills.js';
+import {bridgeArt,webglBridge,standards,terrainMesh,stoneStage} from './duel-bridge.js';
 import { PILLAR_HP,intercept,VENTS,untilFlare,WARNING } from './duel-terrain.js';
 import {fighterKit} from './evolution.js';
 import {duelPose,duelShot} from './duel-motion.js';
@@ -30,7 +29,7 @@ function ring(c,v,x,z,r,color,thickness=1.65){
   circle(c,v.x(x,z),v.y(x,z),v.scale*r,color,thickness,v.sin);
 }
 function target(c,v,p,aim,cover){
-  const {scale:k,sin}=v;
+  const {scale:k,sin,layout:{X,Z}}=v;
   if(p.f.goal){
     const g=p.f.goal;
     c.setLineDash([3,5]);
@@ -229,13 +228,15 @@ function numbers(c,v,d,partial,bars){
   }
   c.restore();
 }
+// Leave space for taller helmets and crests on evolved hero models.
+const heroHeight=stage=>4.35+.38*stage;
 function status(c,v,p,bars){
   const {f}=p;
   if(!f.hp)return;
   const local=f.seat===0,blue=teamColor(f);
   const width=Math.max(local?28:21,Math.min(59,v.scale*(local?1.42:1.08)));
   const x=v.x(p.x,p.z),y=v.y(p.x,p.z),h=local?5:4;
-  const natural=y-v.scale*p.size*(3.88+.357*(f.heroStage||1))*v.cos-7;
+  const natural=y-v.scale*p.size*heroHeight(f.heroStage||1)*v.cos-7;
   let bar=natural;
   // Reserve the text and commander marker, too. A later hero's health strip
   // should never paint over an earlier hero's status in a crowded melee.
@@ -274,7 +275,7 @@ function status(c,v,p,bars){
   }
 }
 function fire(c,v,time){
-  for(const {x,z} of hearths){
+  for(const {x,z} of v.layout.hearths){
     const px=v.x(x,z),py=v.y(x,z,1.25),r=v.scale;
     const f=Math.sin(time*9+x+z);
     glow(c,px,py,r*1.8,'#ff791cab');
@@ -288,6 +289,7 @@ function fire(c,v,time){
   }
 }
 function illustrated(c,art){
+  const {Z,flags,hearths,deckX,deckZ,railCount,railWidth}=art.layout;
   // The lane sprites only face east or west. Keep one software pose per
   // duelist so every player can actually see which way their hero is aiming.
   const figures=new Map(),terrain=new Map();
@@ -384,17 +386,17 @@ function illustrated(c,art){
   };
 }
 
-export function createDuelField(container){
+export function createDuelField(container,duel){
   const compact=container.clientWidth<760;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const art=bridgeArt(),actors=new Map();
+  const art=bridgeArt(duel?.version),actors=new Map(),{X,Z}=art.layout;
   const canvas=()=>{
     const layer=document.createElement('canvas');
     layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     layer.setAttribute('aria-hidden','true');container.append(layer);return layer;
   };
   const base=canvas(),overlay=canvas(),c=overlay.getContext('2d');
-  const v={width:0,height:0,cx:0,cy:0,scale:1,sin:.71,cos:.704,portrait:false,
+  const v={layout:art.layout,width:0,height:0,cx:0,cy:0,scale:1,sin:.71,cos:.704,portrait:false,
     x(x,z){return this.cx+(this.portrait?z:x)*this.scale;},
     y(x,z,h=0){return this.cy+this.scale*((this.portrait?-x:z)*this.sin-h*this.cos);}};
   let scene,flat,time=0,stamp=-1,partial=0,closed=false;
@@ -425,18 +427,30 @@ export function createDuelField(container){
     detail=detail===1 ? .8 : .65;
     sizeScene();
   }
-  function resize(){
+  function resize(count){
     const w=container.clientWidth||1,h=container.clientHeight||1;
     if(v.width===w&&v.height===h)return;
-    v.width=w;v.height=h;v.cx=w*.5;v.cy=h*.489;
+    v.width=w;v.height=h;v.cx=w*.5;
     v.portrait=w<h*.92;
-    if(v.portrait)v.cy=h*.471;
     v.halfWidth=v.portrait?Z:X;v.halfDepth=v.portrait?X:Z;
-    v.pitch=v.portrait?.744:.71;
-    // Leave a strip on each side for the low walls. On short screens the
-    // header and hotbar set the available area before the side walls do.
-    const usableHeight=h*(v.portrait?.64:.604);
-    v.fit=Math.min(w/(2*v.halfWidth+(v.portrait?3.5:5.4)),usableHeight/(2*v.halfDepth*v.pitch));
+    // Only measure the HUD at a resize. Ignore its translucent fades and
+    // leave extra headroom for the hero, health bar and local-player arrow.
+    const hud=container.parentElement;
+    const band=(selector,padding)=>{
+      const el=hud?.querySelector(selector);
+      return el?.offsetHeight?el.offsetHeight-parseFloat(getComputedStyle(el)[padding]):0;
+    };
+    const top=band('#duel-header','paddingBottom'),bottom=band('#duel-bar','paddingTop');
+    const available=Math.max(h*.42,h-top-bottom-24);
+    const widthFit=w/(2*v.halfWidth+(v.portrait?3.5:4.5));
+    const pitch=available/(2*v.halfDepth*widthFit+4);
+    v.pitch=v.portrait?Math.min(.79,Math.max(.67,pitch)):Math.min(.73,Math.max(.55,pitch));
+    // Keep models legible when a larger floor has to fit a small viewport.
+    const base=count>4?.619:count>2?.686:.763;
+    v.size=base*(duel?.version===2?1:1.21)*(widthFit<18?1.11:1);
+    const rise=v.size*heroHeight(3)*Math.sqrt(1-v.pitch*v.pitch);
+    v.fit=Math.min(widthFit,available/(2*v.halfDepth*v.pitch+rise+1));
+    v.cy=(top+20+rise*v.fit+h-bottom-4-v.fit)/2;
     const ratio=Math.min(window.devicePixelRatio||1,1.75,Math.sqrt(1700000/(w*h)));
     overlay.width=Math.round(w*ratio);overlay.height=Math.round(h*ratio);
     c.setTransform(ratio,0,0,ratio,0,0);c.lineCap='round';
@@ -449,7 +463,7 @@ export function createDuelField(container){
   }
   function draw(d,dt,aim,fraction,interval=0){
     if(closed)return;
-    resize();
+    resize(d.fighters.length);
     if(d.cover&&!d.winner)adapt(dt);
     dt=Math.min(.1,Math.max(0,dt||0));time+=dt;
     partial=Number.isFinite(fraction)?Math.min(1,Math.max(0,fraction)):
@@ -459,7 +473,6 @@ export function createDuelField(container){
     const portrait=v.portrait;
     v.sin=lerp(.591,v.pitch,entrance);v.cos=Math.sqrt(1-v.sin*v.sin);
     v.scale=v.fit*lerp(.715,1,entrance);
-    v.size=(d.fighters.length>4?.619:d.fighters.length>2?.686:.763)*(v.fit<18?1.09:1);
     c.clearRect(0,0,v.width,v.height);
     const poses=d.fighters.map(f=>duelPose(actors,d,f,partial,dt,v.size,reduced,interval)).sort((a,b)=>portrait?b.x-a.x:a.z-b.z);
     if(flat)flat(v,poses,time,reduced,d.cover);else scene.draw(v,poses,time,reduced,d.cover);

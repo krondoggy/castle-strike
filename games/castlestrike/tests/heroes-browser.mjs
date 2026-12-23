@@ -121,6 +121,16 @@ try{
       const m=castleStrike.state.muster,l=m.leaders[0];
       return [l.heroChoice,l.keep,m.ledger.rows[0].spent,l.slots.filter(p=>p?.id==='astrid').length];
     }),['astrid',1,spent,1]);
+    await page.waitForSelector('#hero-training.can-learn');
+    assert.equal(await page.textContent('#board .hero-level'),'1');
+    assert.equal(await page.getAttribute('#hero-training [role="progressbar"]','aria-valuetext'),'0 / 80 XP');
+    await click('#hero-training');
+    await shot('spellbook');
+    assert.equal(await page.locator('#hero-lessons [data-learn="5"]:enabled').count(),4);
+    assert.equal(await page.locator('#hero-lessons [data-learn="2"]:disabled').count(),2);
+    await click('#hero-lessons [data-learn="5"][data-spell="1"]');
+    await page.waitForSelector('#hero-lessons',{state:'hidden'});
+    assert.deepEqual(await page.evaluate(()=>castleStrike.state.muster.leaders[0].spellRanks),[1,0,0,0]);
     if(await page.isHidden('#form-up'))await click('#march');
     const points=()=>page.evaluate(()=>castleStrike.state.muster.leaders[0].slots.filter(Boolean).map(p=>p.point||null));
     const previous=await points();
@@ -149,12 +159,10 @@ try{
     await click('#hero-tiers [data-choice="2"]');
     assert.ok(await page.isHidden('#hero-adopt'));
     await click('#hero-tiers [data-tier="0"]');
-    // The next wave should unlock a choice while the hero panel stays open.
-    await page.evaluate(wave=>{
-      const {game:g,state:s}=castleStrike;
-      for(let i=0;i<3&&s.wave<7;i++)g.update(Math.min(wave/10,(7*wave-s.muster.tick)/10));
-    },WAVE);
+    // Cross a level boundary while the hero panel stays open.
+    await page.evaluate(()=>{castleStrike.state.muster.leaders[0].heroXp=80;});
     await page.waitForSelector('#hero-tiers [data-tier="0"][data-state="Available"]');
+    assert.equal(await page.textContent('#board .hero-level'),'2');
     assert.ok(await page.isDisabled('#hero-adopt'));
     await click('#hero-tiers [data-choice="2"]');
     await shot('choice');

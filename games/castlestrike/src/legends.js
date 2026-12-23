@@ -2,7 +2,7 @@
 // ordinary formation space. One surviving engine stays on the road.
 function legend(id,faction,name,hp,damage,armor,attackSpeed,range,speed,attackType,armorType,ability,text,counter){
   const role=id==='leviathan'?'flying':'siege';
-  return {id,faction,name,model:id,legendary:true,hero:false,role,tier:3,cost:720,lumber:130,supply:6,
+  return {id,faction,name,model:id,legendary:true,hero:false,role,tier:3,cost:720,lumber:0,supply:6,
     hp,damage,armor,attackSpeed,range,speed,attackType,armorType,abilityId:id,ability,text,abilityDescription:text,
     counter,canHitAir:id==='leviathan'||id==='archon',job:'Legendary siege',
     targeting:{structureHunter:true,clusterHunter:role==='siege',antiAir:role==='flying'}};

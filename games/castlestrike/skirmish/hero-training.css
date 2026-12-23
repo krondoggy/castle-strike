@@ -1,0 +1,82 @@
+#hero-training{
+  position:absolute;top:58px;left:13px;width:59px;height:65px;z-index:5;
+  background:linear-gradient(145deg,#ffe5a0,#80502e 35%,#c39555 78%,#ffeea1);padding:3px;
+  border:1px solid #271711;border-radius:5px;box-shadow:0 3px 7px #090806be;
+  color:#ffedb4;text-shadow:1px 1px 2px #090708;font:700 15px var(--serif)
+}
+#hero-training .hero-face,.signature-face{display:block;position:relative;overflow:hidden;aspect-ratio:1;border:1px solid #201713;background:#171819}
+#hero-training .art,.signature-face .art{display:block;position:absolute;inset:0;width:100%;height:100%}
+#hero-training strong,#hero-training b,#arena :is(#board,#mini) .square .hero-level{
+  display:grid;place-items:center;position:absolute;bottom:5px;left:-6px;width:23px;height:23px;
+  border:1px solid #edc675;border-radius:50%;background:radial-gradient(at top,#374659,#100f16);box-shadow:0 1px 3px #000;
+  font:700 14px var(--serif);color:#fff6da;text-shadow:1px 1px 1px #000;opacity:1
+}
+#hero-training strong{inset:-7px -9px auto auto;border-radius:4px;background:linear-gradient(#ffd96d,#c48525);color:#281304;text-shadow:none;font:900 14px system-ui}
+#hero-training strong:empty{display:none}
+#field.editing:has(#lane:not([hidden])) #hero-training{top:100px}
+#field:not(.editing):has(#objective-banner:not([hidden])) #hero-training{top:118px}
+#field.editing:has(> #objective-banner:not([hidden])):has(#board:not([hidden])) #hero-training{top:153px}
+@media(max-width:950px){
+  #field:not(.editing):has(#wave-flash:not([hidden])):has(#objective-banner:not([hidden])) #hero-training{top:157px}
+}
+#hero-training .xp-track:after{
+  content:attr(data-xp);position:absolute;top:9px;left:50%;transform:translateX(-50%);width:max-content;
+  padding:2px 5px;font:700 10px/1.25 system-ui;color:#e5d7ff;white-space:nowrap;
+  background:#121120ed;border:1px solid #85709d;border-radius:2px;pointer-events:none
+}
+#hero-training output{position:absolute;left:calc(100% + 8px);top:34%;white-space:nowrap;color:#efdaff;text-shadow:0 1px 2px #000,0 0 6px #290652;opacity:0;pointer-events:none}
+#hero-training output.level-up{color:#ffe895;font-size:18px}
+.xp-track,#arena :is(#board,#mini) .square .hero-level:after{display:block;position:relative;background:#181322;border:1px solid #050811;height:8px;box-shadow:inset 0 1px 3px #000}
+.xp-track:before{content:"";display:block;height:100%;width:var(--xp);background:linear-gradient(#eddcff,#a893ff 44%,#7353ff)}
+#arena :is(#board,#mini) .square .hero-level{width:19px;height:18px;font-size:12px;left:50%;transform:translateX(-50%);bottom:104%;z-index:2;pointer-events:none}
+#arena #board:not(.tokens) .square .hero-level{bottom:137%}
+#arena :is(#board,#mini) .square .hero-level:after{content:"";position:absolute;bottom:-5px;height:3px;width:111%;box-shadow:none;background:linear-gradient(90deg,#b598ff var(--xp),#181322 var(--xp))}
+#arena #mini .square .hero-level{bottom:58%;left:10%;width:13px;height:13px;font-size:9px}
+#arena #mini .square .hero-level:after{display:none}
+#hero-lessons{
+  position:fixed;z-index:24;top:50%;left:85px;transform:translateY(-50%);width:min(377px,calc(100vw - 98px));
+  border:1px solid #dbb263;border-radius:6px;box-shadow:0 0 0 3px #151417,0 14px 54px #000c,inset 0 0 14px #06070a;
+  background:radial-gradient(ellipse at top left,#393333,transparent 50%),#151921fa;
+  padding:14px;color:#f8e9c5;max-height:calc(100dvh - 28px);overflow:auto;overscroll-behavior:contain;
+  font:500 12px/1.35 system-ui;scrollbar-width:thin
+}
+#hero-lessons header,#hero-lessons h4{display:flex;align-items:center;justify-content:space-between}
+#hero-lessons h3{font:700 21px var(--serif);margin:0}
+#hero-lessons header button{font-size:21px;min-width:34px;padding:2px}
+#hero-lessons h4{margin:13px 0 6px;font:700 15px var(--serif);color:#ffe4a3}
+#hero-lessons h4 span,#hero-lessons .spell-cost{color:#ffcf6e;font:700 11px system-ui}
+#hero-lessons small,#hero-lessons p{margin:3px 0;color:#c1c9d9;font:500 11px/1.32 system-ui;display:block}
+#hero-lessons .xp-track{margin:8px 0 6px;border-radius:4px;overflow:hidden}
+#hero-lessons header small{color:#d2befe}
+#hero-lessons .learn-rows button{
+  display:grid;align-items:center;grid-template-columns:37px 1fr auto;gap:9px;width:100%;margin:4px 0;
+  padding:6px;text-align:left;white-space:normal;background:linear-gradient(100deg,#42331f,#262424);
+  border:1px solid #977445;color:#fff3ce;font:600 13px var(--serif)
+}
+#hero-lessons .learn-rows button:disabled{opacity:1;filter:none;background:#0e11179c;border-color:#393a3d;color:#d0d3df}
+#hero-lessons button:disabled .spell-cost{color:#a3a9b6}
+#hero-lessons .learn-rows button.trained{border-left:3px solid #b69bff}
+#hero-lessons .learn-rows button:enabled:hover{border-color:#fff7ab;background:linear-gradient(100deg,#77502e,#342f27)}
+#hero-lessons .spell-rune,#hero-lessons .signature-face{width:37px;height:37px;border-radius:4px}
+#hero-lessons .spell-rune img{width:100%;height:100%}
+#hero-lessons .spell-cost{text-align:center}
+#hero-lessons .rank-marks{display:flex;gap:3px;justify-content:center;margin-top:5px}
+#hero-lessons .rank-marks i{background:#0b0c11;width:10px;height:5px;border:1px solid #786749}
+#hero-lessons .rank-marks .filled{background:#ffdc75;border-color:#fff7c4}
+#hero-lessons .talent-link{width:100%;margin-top:8px;padding:8px;color:#fedb8c;font:700 14px var(--serif)}
+@keyframes learn-glow{to{box-shadow:0 0 13px #ffbf32,0 0 2px 2px #ffe48a}}
+@media(prefers-reduced-motion:no-preference){
+  #hero-training.can-learn{animation:learn-glow 1.15s ease-in-out infinite alternate}
+  .xp-track:before{transition:width .26s}
+}
+@media(max-width:650px),(max-height:530px){
+  #hero-training .xp-track:after{display:none}
+  #field:not(.editing):has(#objective-banner:not([hidden])) #hero-training{top:96px}
+  #field:not(.editing):has(#wave-flash:not([hidden])):has(#objective-banner:not([hidden])) #hero-training{top:125px}
+  #hero-training{top:49px;left:9px;width:43px;height:49px;padding:2px}
+  #hero-training strong,#hero-training b{font-size:11px;width:18px;height:18px}
+  #hero-lessons{left:62px;width:min(365px,calc(100vw - 71px));padding:10px}
+}
+@media(max-width:490px){
+  #hero-lessons{left:9px;width:calc(100vw - 18px)}
+}

@@ -2,18 +2,22 @@ import * as THREE from '../vendor/three.module.js';
 import {part, bake} from '../src/model-parts.js';
 import {animateUnit,createUnitModel} from '../src/unit-models.js';
 import {equip} from './regalia.js';
-import {DUEL_X as X,DUEL_Z as Z,DUEL_SPAWN as spawn} from './duel-skills.js';
-import { PILLAR_HP, VENTS } from './duel-terrain.js';
+import { arenaBounds, PILLAR_HP, VENTS } from './duel-terrain.js';
 
 const TAU=Math.PI*2;
 const sides=[-1,1];
 export const standards=['#65ceff','#ff7964'];
-// A one-metre lip beyond each inlaid boundary hides the seam to the steps.
-export const deckX=X+1,deckZ=Z+1;
-const hearthX=X-2,railLength=2*deckX+.5;
-export const railCount=Math.round(railLength/1.47),railWidth=railLength/railCount;
-export const hearths=sides.flatMap(i=>[-hearthX,0,hearthX].map(x=>({x,z:(Z+1.05)*i})));
-export const flags=sides.flatMap(i=>sides.map(j=>({x:(X+.85)*j,z:(Z+.51)*i,side:j})));
+function bridgeLayout(version){
+  // A one-metre lip beyond the playable boundary hides the seam to the steps.
+  const arena=arenaBounds(version),{X,Z}=arena,deckX=X+1,deckZ=Z+1;
+  const railLength=2*deckX+.5,railCount=Math.round(railLength/1.47);
+  const hearthX=X-2,spacing=version===2?hearthX:hearthX/2;
+  const hearths=[];
+  for(const side of sides)for(let x=-hearthX;x<=hearthX;x+=spacing)
+    hearths.push({x,z:(Z+1.05)*side});
+  const flags=sides.flatMap(i=>sides.map(j=>({x:(X+.85)*j,z:(Z+.51)*i,side:j})));
+  return {...arena,deckX,deckZ,railLength,railCount,railWidth:railLength/railCount,hearths,flags};
+}
 function noise(seed){
   // Keep all scuffs in the same places after a resize, reconnect or replay.
   return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -44,11 +48,39 @@ function light(c,x,y,r,color){
   c.fillStyle=grad;c.fillRect(x-r,y-r,r*2,r*2);
 }
 
+// A recessed team-colored runner extends from the approach steps. Its
+// split point and metal badge face the center, leaving the flanks clear.
+function runner(c,d,X,spawn,hue){
+  c.save();
+  c.translate(X,0);
+  const tip=spawn-X+1,badge=tip*.49;
+  const cloth=[0,-2.68,tip+2.15,-2.68,tip,0,tip+2.15,2.68,0,2.68];
+  line(c,'#211a28df',.42,cloth);
+  polygon(c,d<0?'#192f5ecd':'#6a262acc',cloth);
+  line(c,'#cb9e61',.088,cloth);
+  for(const side of sides){
+    c.save();c.scale(1,side);
+    line(c,'#c7a870',.07,[0,2.25,tip+2.39,2.25,tip+.61,0]);
+    polygon(c,hue+'ab',[0,1.95,tip+2.61,1.95,tip+1.1,0,tip+2.8,1.48,0,1.48]);
+    for(let x=-.5;x>tip+2.5;x-=.72)
+      polygon(c,'#efc372', [x-.14,2.46,x,2.36,x+.14,2.46,x,2.56]);
+    c.restore();
+  }
+  c.translate(badge,0);
+  polygon(c,'#1b192b',[-2,0,0,-2,2,0,0,2]);
+  line(c,'#d3ae6d',.094,[-2,0,0,-2,2,0,0,2,-2,0]);
+  polygon(c,'#b57841',[-1.47,0,.22,-1.09,1.08,-.9,.93,0,1.08,.9,.22,1.09]);
+  polygon(c,'#ffe098',[-1.47,0,.22,-1.09,1.08,-.9,.93,0]);
+  polygon(c,hue,[-.85,0,.22,-.61,.73,0,.22,.61]);
+  c.restore();
+}
+
 // Both renderers use the same illustrated bridge deck. Work in world metres
 // so the rims, seam shadows and inlaid boundary coincide with the hit tests.
-export function bridgeArt(){
+export function bridgeArt(version){
+  const layout=bridgeLayout(version),{X,Z,spawn,deckX,deckZ,hearths}=layout;
   // Keep the texture close to one megapixel as the arena grows.
-  const px=32,c=surface(2*deckX*px,2*deckZ*px),rand=noise(7192);
+  const px=version===2?32:24,c=surface(2*deckX*px,2*deckZ*px),rand=noise(7192);
   c.scale(px,px);c.translate(deckX,deckZ);
   c.fillStyle='#292834';c.fillRect(-deckX,-deckZ,deckX*2,deckZ*2);
   const shades=['#655d5a','#726760','#75665b','#7a6d62','#695e59','#605b5a','#6c6159'];
@@ -65,7 +97,8 @@ export function bridgeArt(){
     x+=w;
   }
   for(let i=0;i<136;i++)light(c,(rand()*2-1)*deckX,(rand()*2-1)*deckZ,.24+rand()*2.9,i%3?'#251f2f2e':'#ce955028');
-  const crestScale=1.26;
+  const crestScale=version===2?1.26:1.46;
+  for(const {x,z} of hearths)light(c,x,z,3.7,'#ff812e9f');
   for(const d of sides){
     const hue=d<0?'#267cca':'#af3e28';
     for(const edge of [Z-.12,Z+.05]){
@@ -84,14 +117,13 @@ export function bridgeArt(){
     }
     line(c,'#20191e',.211,[X,-Z,X,Z]);
     line(c,'#edc077',.077,[X,-Z,X,Z]);
+    if(version!==2)runner(c,d,X,spawn,hue);
     // The colored keys at the edge of each side mark the teams' starting lines.
     for(const z of sides){
       c.save();c.translate(spawn,z*(Z-.18));c.scale(1,-z);
       polygon(c,'#e8c17f',[0,1.76,-1.15,0,1.15,0]);
       polygon(c,hue,[0,1.43,-.87,.11,.87,.11]);
       polygon(c,'#eed7a5',[0,.99,-.27,.29,.27,.29]);c.restore();
-      light(c,hearthX,deckZ*z,3.7,'#ff812e9f');
-      light(c,0,deckZ*z,3.2,'#ff883d68');
     }
     c.scale(crestScale,crestScale);
     for(const r of [2.51,3.01,3.16])circle(c,0,0,r,'#292331b2',.111);
@@ -131,12 +163,12 @@ export function bridgeArt(){
     const x=rand()*512,y=rand()*512;
     polygon(water,['#37869828','#56c2c523','#19425e52','#0a1f2d8f'][i%4],[x,y,x+6,y-2,x+7,y+6,x+4,y+12+rand()*24]);
   }
-  return {deck:c.canvas,river:water.canvas};
+  return {layout,deck:c.canvas,river:water.canvas};
 }
 
 // Build the abutments, raised coping, flagpoles and fire bowls in
 // one static mesh. Fighter geometry belongs to the shared battlefield cache.
-function stonework(){
+function stonework({X,Z,deckX,deckZ,railLength,railCount,railWidth,hearths,flags}){
   const blocks=[],rand=noise(1931);
   const add=(...args)=>part(blocks,...args);
   const iron='#2d2730',brass='#d09241';
@@ -239,6 +271,7 @@ export function terrainMesh(stage,material){
   return new THREE.Mesh(bake(blocks),material);
 }
 export function webglBridge(canvas,gl,art,compact){
+  const {deckX,deckZ}=art.layout;
   const renderer=new THREE.WebGLRenderer({canvas,context:gl,antialias:true,alpha:false});
   const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,250);
   const owned=new Set(),own=asset=>{owned.add(asset);return asset;};
@@ -246,14 +279,14 @@ export function webglBridge(canvas,gl,art,compact){
     const t=own(new THREE.CanvasTexture(image));t.colorSpace=THREE.SRGBColorSpace;return t;
   }
   const water=texture(art.river);
-  water.wrapS=water.wrapT=THREE.RepeatWrapping;water.repeat.set(7,7);
+  water.wrapS=water.wrapT=THREE.RepeatWrapping;water.repeat.set(12,12);
   function floor(tex,w,h,y){
     const mat=own(new THREE.MeshBasicMaterial({map:tex}));
     const mesh=new THREE.Mesh(own(new THREE.PlaneGeometry(w,h)),mat);
     mesh.rotation.x=-Math.PI/2;mesh.position.y=y;scene.add(mesh);
   }
-  floor(water,160,160,-1.64);floor(texture(art.deck),2*deckX,2*deckZ,0);
-  const piers=new THREE.Mesh(own(stonework()),own(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true})));
+  floor(water,256,256,-1.64);floor(texture(art.deck),2*deckX,2*deckZ,0);
+  const piers=new THREE.Mesh(own(stonework(art.layout)),own(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true})));
   scene.add(piers);
   const sun=new THREE.DirectionalLight('#ffe8c1',2.15);
   sun.position.set(-10,17,11);

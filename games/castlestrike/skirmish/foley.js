@@ -1,6 +1,6 @@
 // Bake short, original mono layers once at unlock. A handful of irregular
 // impacts can then share a single mixer voice, even when several units fall.
-const lengths = {cut:.35, crack:.43, rubble:1.22, thud:.4, frost:.62, cinders:.6, haunt:.8, steps:1.48, horn:2.12};
+const lengths = {cut:.35, crack:.43, rubble:1.22, thud:.4, frost:.62, cinders:.6, haunt:.8, steps:1.48, horn:2.12, tabor:.56};
 
 function bake(context, name, seed) {
   const rate = 24000, buffer = context.createBuffer(1,Math.ceil(rate*lengths[name]),rate);
@@ -39,6 +39,13 @@ function bake(context, name, seed) {
     grain(0,.26,335,57,.86,.21);
     grain(.006,.3,1080,210,.82,1);
     grain(.04,.32,200,85,.5,.82);
+  } else if (name === 'tabor') {
+    // A wooden stick, two head resonances and the buzz of a gut snare.
+    grain(0,.062,5400,1600,.46,.96);
+    grain(.002,.52,233,166,.88,.06);
+    grain(.002,.32,361,272,.43,.19);
+    grain(.005,.43,3410,1480,.48,1);
+    grain(.04,.35,1980,820,.23,1);
   } else if (name === 'rubble') {
     grain(0,.9,1600,90,.61,1);
     grain(.015,1.16,228,52,.89,.92,.024);

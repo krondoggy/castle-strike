@@ -10,6 +10,7 @@ import { REWARD_TICKS, REWARDS, pendingReward, rotationReward } from '../skirmis
 import { inspectUnit } from '../skirmish/inspection.js';
 import { serviceSheet } from '../skirmish/reports.js';
 import { laneCooldown } from '../skirmish/lane-spells.js';
+import { SPELL_TIER, XP_THRESHOLDS } from '../skirmish/lane-training.js';
 
 const learn=(tier,choice)=>({type:'learn',tier,choice});
 const reward=id=>({type:'reward',id});
@@ -30,9 +31,9 @@ function invalid(g,edit){
   edit(save);
   assert.throws(()=>resume(JSON.stringify(save)));
 }
-function draft(size=1,ai=false){
+function draft(size=1,ai=false,laneTraining=true){
   const humans=ai?[0]:size===1?[0,3]:[0,1,2,3,4,5];
-  const g=teams({frontier:true,faction:'alliance',opponentFaction:'alliance',teamSize:size,humans,seed:70});
+  const g=teams({frontier:true,faction:'alliance',opponentFaction:'alliance',teamSize:size,humans,seed:70,laneTraining});
   tick(g,WAVE*5);
   order(g,{type:'hero',id:'cassian'});
   if(!ai)order(g,{type:'hero',id:'paladin'},3);
@@ -70,8 +71,8 @@ test('All 30 heroes keep their own base spells and can switch to a distinct lane
   assert.equal(names.size,30);
 });
 
-test('Wave talents are free and permanent. Lane snapshots wait for a march, the duel copies the latest build',()=>{
-  const g=draft(),s=g.state,m=s.muster,l=m.leaders[0];
+test('Archived wave talents are free and permanent. Lane snapshots wait for a march, the duel copies the latest build',()=>{
+  const g=draft(1,false,false),s=g.state,m=s.muster,l=m.leaders[0];
   assert.equal(g.command({type:'talent',id:'cassian',branch:1,capstone:1}).ok,false);
   // This fixture gives only one side talents. Keep the castles alive long
   // enough to test the second duel regardless of when the gate is breached.
@@ -123,8 +124,8 @@ test('Wave talents are free and permanent. Lane snapshots wait for a march, the 
   restore(g);
 });
 
-test('AI trains as tiers unlock without waiting for the next duel',()=>{
-  const g=draft(1,true),m=g.state.muster;
+test('Archived AI trains as wave tiers unlock without waiting for the next duel',()=>{
+  const g=draft(1,true,false),m=g.state.muster;
   for(let i=6;i<=17;i++){
     for(const b of g.state.structures)if(b.hp>0)b.hp=b.maxHp;
     tick(g,WAVE);
@@ -135,13 +136,14 @@ test('AI trains as tiers unlock without waiting for the next duel',()=>{
 
 test('The lane automatically casts the alternative ultimate without manual input',()=>{
   const g=draft();
-  tick(g,WAVE*12);
+  g.state.muster.leaders[0].heroXp=XP_THRESHOLDS[4];
+  order(g,learn(SPELL_TIER,1));
   order(g,learn(2,2));
   tick(g,WAVE);
   const u=g.state.units.findLast(u=>u.commander===0&&u.hero);
   assert.equal(u.build[2],2);
   assert.equal(g.command({type:'duel',action:'r'}).ok,false);
-  // Put the two fresh heroes on the crossing, clear of the ongoing siege.
+  // Put both first-march heroes on the crossing.
   const enemy=g.state.units.findLast(u=>u.commander===3&&u.hero);
   for(const [actor,x] of [[u,-9],[enemy,-6]])Object.assign(actor,{x,z:0,formed:false});
   tick(g,100);
@@ -161,6 +163,7 @@ test('Every alternate ultimate casts from a live lane hero after two attacks wit
     s.wave=s.stats.waves=30;
     m.tick=31*WAVE-1;s.time=m.tick/10;
     m.leaders[0].sent=m.leaders[0].heroMarches=2;
+    m.leaders[0].heroXp=XP_THRESHOLDS[8];
     order(g,learn(2,2));order(g,learn(4,1));
     tick(g,1);
     const u=s.units.find(u=>u.commander===0),foe=s.units.find(u=>u.commander===3);

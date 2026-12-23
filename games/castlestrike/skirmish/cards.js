@@ -34,9 +34,10 @@ export function factionButton(f){
     '<i class="crest '+f+'" aria-hidden="true"></i><span>'+army.name+'</span></button>';
 }
 
-export function card(d,i,frontier=false){
+export function card(d,i,frontier=false,muster){
+  const wood=lumberPrice(d.id,muster);
   return '<button class="troop '+(d.legendary?'legendary':d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
-    'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(frontier?' and '+lumberPrice(d.id)+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
+    'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(wood?' and '+wood+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
     '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(d.legendary?'L':(i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i>'+
     (frontier?'<small class="recruit-eta" hidden></small>':'')+typeIcon(d.role)+'</div>'+
     '<b>'+(d.legendary?d.name.split(' ').at(-1):d.name)+'</b><div class="stats"></div><div class="purchase"></div></button>';
@@ -46,14 +47,15 @@ const life=p=>Math.ceil(p.health)+' / '+p.maxHp+' HP'+(p.shield?'  +'+Math.ceil(
 const skillRank=tier=>tier?tier+' / 3':'Base';
 const stat=(label,value,detail)=>'<span><small>'+label+'</small><b>'+value+'</b><small>'+detail+'</small></span>';
 
-export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,record,nextLesson,siegeKit,prize}){
+export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,record,nextLesson,siegeKit,prize,xp,spellRanks}){
   const kit=KITS[siegeKit],specialist=kit&&siegeKit!=='trebuchet';
   const path=veteran(id,branch);
   const d=CARDS[id],skill=SPECIALS[id],summon=tier===null;
-  const role=typeIcon(d.role)+d.job+(d.hero?' Lv '+p.level:'')+(summon?' · Summoned':d.legendary?'':' · Rank '+rank);
+  const role=typeIcon(d.role)+d.job+(d.hero?' Lv '+p.level:'')+
+    (xp?(xp.needed?' · '+xp.earned+'/'+xp.needed+' XP':' · Max'):summon?' · Summoned':d.legendary?'':' · Rank '+rank);
   const counter=CARDS[d.counter];
   const effects=p.statuses.length?p.statuses.join(' · '):'Weak to '+typeIcon(counter.role)+counter.name;
-  const subtitle=summon?'Cannot cast':skillRank(tier)+' · '+(live?readiness:cooldownOf(skill.seconds,path)+'s cooldown');
+  const subtitle=summon?'Cannot cast':spellRanks?.[3]===0?'Unlearned':skillRank(tier)+' · '+(live?readiness:cooldownOf(skill.seconds,path)+'s cooldown');
   return '<span class="likeness">'+portrait(id)+frame(d.faction)+'<em>Guide ↗</em></span>'+
     '<span class="combat-sheet">'+
       '<span class="standing"><b>'+role+'</b><span>'+effects+'</span></span>'+
@@ -92,7 +94,7 @@ export function description(id,wave,rank=1,paired=false,forge,tier=0,inspection,
       '<div class="counter">'+weakness+'</div>')+'</div>';
 }
 
-export function initBook(show,listen,frontier=false){
+export function initBook(show,listen,frontier=false,match){
   const $=id=>document.getElementById(id);
   const tabs=$('book-tabs'),units=$('book-units'),entry=$('book-entry');
   const display=createDisplay($('codex'),$('figure'),$('pose-controls'),listen);
@@ -101,6 +103,7 @@ export function initBook(show,listen,frontier=false){
     for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
     const d=CARDS[id];
     const counter=CARDS[d.counter];
+    const wood=lumberPrice(id,match?.());
     display(d,id===inspectedId?inspectedTeam:undefined,id===inspectedId?training?.inspection:null);
     const own=d.faction===training?.faction;
     const chosen=own&&training.unit?.id===id;
@@ -110,7 +113,7 @@ export function initBook(show,listen,frontier=false){
       '<div class="unit-info"><small>'+typeIcon(d.role)+d.job+' · '+ARMIES[d.faction].name+'</small><strong>'+d.name+'</strong>'+
       '<div class="skill-copy" style="--spell:'+SPECIALS[id].color+'"></div></div>':
       description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,tier,focus,true)+
-      '<div class="book-cost">'+(frontier&&d.hero?'Free choice · Wave 5':'<i class="coin"></i>'+d.cost+(frontier?' gold · '+lumberPrice(id)+' lumber':'')+' · '+keepName(unlock(d)))+'</div>'+
+      '<div class="book-cost">'+(frontier&&d.hero?'Free choice · Wave 5':'<i class="coin"></i>'+d.cost+' gold'+(wood?' · '+wood+' lumber':'')+' · '+keepName(unlock(d)))+'</div>'+
       (frontier&&d.hero?'<button type="button" data-hero-info="'+id+'" aria-haspopup="dialog">Hero talents &amp; evolution ›</button>':'');
     if(!lessonPreview)$('counter-link').onclick=()=>browse(counter.faction,counter.id);
     if(tier===null)return;

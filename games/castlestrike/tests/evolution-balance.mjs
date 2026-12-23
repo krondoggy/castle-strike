@@ -9,7 +9,7 @@ import {FACTION, ARMIES, HERO_OPTIONS, CARDS} from '../skirmish/armies.js';
 import {challengeOptions} from '../skirmish/campaign.js';
 import {AI_TIERS} from '../skirmish/ai-tiers.js';
 import {createDuel, stepDuel} from '../skirmish/duel-combat.js';
-import {TIERS} from '../skirmish/evolution.js';
+import {TIERS,canLearn} from '../skirmish/evolution.js';
 
 const rewards=['banner','treasury','reinforcements','fortification','arcane'];
 const cutoff=2400;
@@ -57,10 +57,10 @@ function simulate(fixture){
   }
   const commanders=m.leaders.filter((_,i)=>i%3<fixture.teamSize);
   const duels=m.duels||[];
-  for(const l of commanders)if(s.wave>7){
-    assert.ok(l.heroChoice&&l.build?.length===5,'Expected a hero build');
-    for(const [i,tier] of TIERS.entries())if(s.wave>tier.wave){
-      assert.ok(l.build[i]>0&&l.build[i]<=(i===2?2:3),'Missing unlocked AI talent');
+  for(const l of commanders)if(s.wave>=5){
+    assert.ok(l.heroChoice&&l.heroXp>=0,'Expected a drafted hero');
+    for(const i of TIERS.keys())if(canLearn(s.wave,i,l)){
+      assert.ok(l.build?.[i]>0&&l.build[i]<=(i===2?2:3),'Missing unlocked AI talent');
     }
   }
   for(const d of duels){
@@ -108,7 +108,7 @@ function tournament(wave,smoke){
   let games=0,draws=0,timeouts=0,westWins=0;
   function fight(i,j,left,right){
     const leaders=[{...heroes[i],build:left},null,null,{...heroes[j],build:right}];
-    const d=createDuel({wave:wave||30,difficulty:'normal',muster:{evolution:true,teamSize:1,leaders}});
+    const d=createDuel({wave:wave||30,difficulty:'normal',muster:{evolution:true,laneTraining:true,teamSize:1,leaders}});
     assert.ok(d.cover?.length,'Expected bridge cover');
     assert.deepEqual(d.fighters[0].build,left);
     assert.deepEqual(d.fighters[1].build,right);

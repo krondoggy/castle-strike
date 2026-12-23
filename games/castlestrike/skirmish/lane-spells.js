@@ -6,12 +6,14 @@ import { lanePower } from './alternate-ultimates.js';
 // Bridge spells use the duel's short, isolated health pools. On the road
 // heroes also have basic attacks, their innate ability and Academy combos.
 // Share the spell definitions and targeting shapes, scale the lane impact.
-export const BASICS=['q','w','e'];
+import { training, hasUltimate, BASICS, ranks } from './lane-training.js';
+export { BASICS };
 const duration=skill=>Math.ceil(skill.cooldown*1.45);
-const recharge=(skill,arcane)=>Math.ceil(duration(skill)*(arcane?.75:1));
-export const laneCooldown=(skill,arcane=false)=>recharge(skill,arcane)/10;
+const recharge=(skill,arcane,rank)=>Math.ceil(duration(skill)*(arcane?.75:1)*(1-.12*(rank-1)));
+export const laneCooldown=(skill,arcane=false,rank=1)=>recharge(skill,arcane,rank)/10;
 const strength=.28;
 const scale=n=>Math.round((n||0)*strength);
+export {scale as laneAmount};
 const weakest=(a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id.localeCompare(b.id);
 const byRange=(p,tools)=>(a,b)=>tools.distance(p,a)-tools.distance(p,b)||a.id.localeCompare(b.id);
 
@@ -21,6 +23,7 @@ export function validLaneSpells(m,u){
   if(!m.heroDraft||!u.heroStage||!timers||typeof timers!=='object'||Array.isArray(timers))return false;
   const kit=DUEL_SKILLS[u.unitId];
   return !!kit&&['next',...BASICS].every(k=>Number.isSafeInteger(timers[k])&&timers[k]>=0&&
+    (!training(m)||!timers[k]||k==='next'||ranks(m.leaders[u.commander])[BASICS.indexOf(k)]>0)&&
     timers[k]<=m.tick+(k==='next'?10:duration(kit[k])));
 }
 
@@ -109,6 +112,8 @@ function strike(u,targets,skill,key,tools,scalePower=scale){
 // Called by the simulation, never by a player order. All timers belong to
 // this deployment and use the lane clock, which stops for drafts and duels.
 export function autoCast(s,u,target,tools){
+  const learned=training(s.muster)?ranks(s.muster.leaders[u.commander]):null;
+  if(learned&&!learned[0]&&!learned[1]&&!learned[2])return;
   const tick=s.muster.tick,kit=fighterKit(u);
   if(!kit||u.hp<=0||u.stunTime>0||u.castAt||u.laneSpells?.next>tick)return;
   const enemy=target&&!target.kind&&target.hp>0&&target.team!==u.team&&
@@ -121,7 +126,8 @@ export function autoCast(s,u,target,tools){
   const urgent=u.hp<u.maxHp*.5||u.poisonTime||u.slowTime;
   const keys=urgent?['w','e','q']:BASICS;
   for(const k of keys){
-    if(timers[k]>tick)continue;
+    const rank=learned?learned[BASICS.indexOf(k)]:1;
+    if(!rank||timers[k]>tick)continue;
     const spell=kit[k];
     let recipients;
     if(spell.kind==='ward'){
@@ -133,7 +139,7 @@ export function autoCast(s,u,target,tools){
       if(recipients.length)strike(u,recipients,spell,k,tools);
     }
     if(!recipients.length)continue;
-    timers[k]=tick+recharge(spell,u.boon==='arcane');
+    timers[k]=tick+recharge(spell,u.boon==='arcane',rank);
     timers.next=tick+10;
     battleCue(s,k,u,recipients);
     return k;
@@ -141,7 +147,7 @@ export function autoCast(s,u,target,tools){
 }
 
 export function castAlternate(s,u,target,tools){
-  if(u.heroStage!==3||u.ultimateUsed||u.attacks<(u.build[4]===1?2:3)||!target||target.kind||target.hp<=0)return false;
+  if(!hasUltimate(s.muster,u)||u.ultimateUsed||u.attacks<(u.build[4]===1?2:3)||!target||target.kind||target.hp<=0)return false;
   const r=fighterKit(u).r;
   let touched;
   if(r.kind==='ward'){

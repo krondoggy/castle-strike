@@ -4,6 +4,7 @@ import {teams,resume,WAVE,PICK_TICKS,matchTick} from '../skirmish/lineup.js';
 import {CAPACITY} from '../skirmish/board.js';
 import {MAX_HOUSES,population,populationLimit} from '../skirmish/frontier.js';
 import {practiceBattle} from '../skirmish/formation-library.js';
+import {XP_THRESHOLDS,ULTIMATE_LEVEL,ULTIMATE_TIER} from '../skirmish/lane-training.js';
 
 const pick=id=>({type:'hero',id});
 const recruit=(slot,id='footman')=>({type:'recruit',slot,id});
@@ -112,17 +113,23 @@ test('3v3 duels at waves 20 and 30 preserve active casts, lane state and both cl
   advance(g,5*WAVE);
   for(const seat of [0,3])order(g,pick('aurelia'),seat);
   advance(g,PICK_TICKS);
+  // Start the first march at level five so all lane copies share the
+  // correct stats, then choose a real ultimate before entering the duel.
+  g.state.muster.leaders[0].heroXp=XP_THRESHOLDS[ULTIMATE_LEVEL-1];
   let breaks=PICK_TICKS;
   const results=[];
   for(const wave of [20,30]){
     const m=g.state.muster;
     advance(g,wave*WAVE-m.tick-1);
+    if(wave===20)order(g,{type:'learn',tier:ULTIMATE_TIER,choice:1});
     assert.equal(m.interlude,undefined);
     assert.equal(matchTick(m),wave*WAVE+breaks-1);
     advance(g,1);
     const d=m.interlude,frozen=lane(g);
     assert.deepEqual([d.kind,d.wave,d.tick],['duel',wave,0]);
     assert.deepEqual(d.fighters.map(f=>[f.seat,f.unitId]),m.leaders.map((l,i)=>[i,l.heroChoice]));
+    assert.equal(d.fighters[0].ultimateLocked,undefined);
+    assert.equal(d.fighters[3].ultimateLocked,true);
     assert.equal(g.command(recruit(22)).ok,false);
     order(g,duel('move',-4,0));
     advance(g,d.start);

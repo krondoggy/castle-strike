@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import { WAVE } from '../skirmish/lineup.js';
+import { XP_THRESHOLDS,ULTIMATE_LEVEL } from '../skirmish/lane-training.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
 const url=new URL('../../../dist/Castle-Strike-Frontier.html',import.meta.url).href;
 for(const [width,height,gl] of [[1366,800,true],[390,844,false],[320,667,false],[740,360,false]]){
@@ -29,17 +30,18 @@ for(const [width,height,gl] of [[1366,800,true],[390,844,false],[320,667,false],
     await page.selectOption('#foe1','horde');
     await click('#new');await click('#begin');
     await page.waitForFunction(()=>castleStrike.battlefield?.renderedState&&!castleStrike.battlefield.cameraTarget);
-    await page.evaluate(wave=>{
+    await page.evaluate(([wave,xp])=>{
       const {game:g,state:s}=castleStrike;
       for(let n=0;n<5&&s.wave<5;n++)g.update(Math.min(wave,5*wave-s.muster.tick)/10);
       if(!g.command({type:'hero',id:'cassian'}).ok)throw Error('Missing hero');
+      s.muster.leaders[0].heroXp=xp;
+      if(!g.command({type:'learn',tier:2,choice:2}).ok)throw Error('Missing alternate ultimate');
       while(s.wave<20){
         if(s.status!=='playing'||s.muster.interlude)throw Error('Unexpected interruption');
         for(const b of s.structures)b.hp=b.maxHp;
         g.update(wave/10);
-        if(s.wave===17)g.command({type:'learn',tier:2,choice:2});
       }
-    },WAVE);
+    },[WAVE,XP_THRESHOLDS[ULTIMATE_LEVEL-1]]);
     await page.waitForSelector('#duel-field canvas:visible');
     assert.match(await page.textContent('[data-duel-action=r]'),/Iron Citadel/);
     await page.evaluate(()=>{

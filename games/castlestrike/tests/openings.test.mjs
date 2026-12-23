@@ -38,7 +38,8 @@ test('Manual starts preserve the treasury, both paid openings deploy on time in 
       assert.ok(result.ok,faction+' '+choice+' '+result.message);
     }
     assert.equal(l.gold,300-gold);
-    assert.equal(l.lumber,100-lumber);
+    assert.equal(lumber,0);
+    assert.equal(l.lumber,100);
     assert.equal(population(l),expected?3:0);
     assert.deepEqual(l.peasants.map(p=>p.job),!expected?[]:expected===1?['gold','lumber']:['gold']);
     assert.equal(l.slots.filter(Boolean).length,expected);
@@ -128,7 +129,7 @@ test('Recruit estimates respect a pending transfer and exclude the instant of de
   g.update(due/10);
   assert.equal(recruitWait(l,'footman',WAVE),'');
   l.lumber=10;
-  assert.match(recruitWait(l,'archer',WAVE),/20 gold and 35 lumber/);
+  assert.equal(recruitWait(l,'archer',WAVE),'Need 20 gold. Assign a miner.');
 });
 
 test('Hard AI remembers the opposing march after combat and cannot see a replacement in camp',()=>{

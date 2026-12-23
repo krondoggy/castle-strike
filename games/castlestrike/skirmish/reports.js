@@ -24,12 +24,12 @@ export function serviceSheet(focus){
   const {id,stats:p,record:r,rank,branch,live}=focus,d=CARDS[id],path=veteran(id,branch);
   const kit=focus.autoSpells&&fighterKit({unitId:id,build:focus.build});
   const sequence=focus.tier==null?'':'<section class="cast-record"><h3>Abilities used</h3>'+
-    (focus.autoSpells?BASICS.map(k=>'<div><span>Auto</span><b>'+kit[k].name+
-      ' · '+(live?(focus.autoSpells[k]?focus.autoSpells[k]+'s':'Ready'):laneCooldown(kit[k],focus.boon==='arcane')+'s')+'</b><span>'+fmt(r?.heroCasts?.[k]||0)+'</span></div>').join(''):'')+
-    [SPECIALS[id],...(LESSONS[id]||[]).slice(0,focus.tier)].map((move,i)=>
+    (focus.autoSpells?BASICS.map((k,i)=>focus.spellRanks?.[i]===0?'':'<div><span>'+(focus.spellRanks?'R'+focus.spellRanks[i]:'Auto')+'</span><b>'+kit[k].name+
+      ' · '+(live?(focus.autoSpells[k]?focus.autoSpells[k]+'s':'Ready'):laneCooldown(kit[k],focus.boon==='arcane',focus.spellRanks?.[i])+'s')+'</b><span>'+fmt(r?.heroCasts?.[k]||0)+'</span></div>').join(''):'')+
+    (focus.spellRanks?.[3]===0?[]:[SPECIALS[id],...(LESSONS[id]||[]).slice(0,focus.tier)]).map((move,i)=>
       '<div><span>'+['Base','I','II','III'][i]+'</span><b>'+move.name+'</b><span>'+fmt(r?.casts?.[i]||0)+'</span></div>').join('')+
-    (focus.heroStage===3?'<div><span>Ult.</span><b>'+laneUltimate(id,focus.build).name+'</b><span>'+fmt(r?.ultimates||0)+'</span></div>':'')+'</section>';
-  const hero=focus.heroStage?[FORMS[focus.heroStage],heroPath(id,focus.heroTalents)?.name,
+    ((focus.xp?focus.build?.[2]:focus.heroStage===3)?'<div><span>Ult.</span><b>'+laneUltimate(id,focus.build).name+'</b><span>'+fmt(r?.ultimates||0)+'</span></div>':'')+'</section>';
+  const hero=focus.heroStage?[focus.xp&&('Level '+focus.xp.level+' · '+(focus.xp.needed?focus.xp.earned+'/'+focus.xp.needed+' XP':'Max level')),FORMS[focus.heroStage],heroPath(id,focus.heroTalents)?.name,
     focus.heroStage===3&&capstone(id,focus.heroTalents)?.name,
     ...(focus.build||[]).map((v,i)=>v&&options(id,i,focus.build)[v-1].name)].filter(Boolean).join(' · '):'';
   const legend=ranges(id,p.range,focus.tradition,focus.aura).map(r=>'<span style="--ring:'+r.color+'">'+r.name+' · '+r.radius+'m</span>').join('');

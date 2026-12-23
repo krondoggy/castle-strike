@@ -6,6 +6,7 @@ import { locate } from './contacts.js';
 import { foleyLayers } from './foley.js';
 import { inSlices, yieldToBrowser } from './loading.js';
 import { BattleScore } from './battle-score.js';
+import { DuelScore, duelPhase } from './duel-score.js';
 
 const signatureKey=(id,style,level)=>style?'lesson-'+style+'-'+level:'special-'+id;
 
@@ -14,15 +15,23 @@ const signatureKey=(id,style,level)=>style?'lesson-'+style+'-'+level:'special-'+
 export class SkirmishAudio extends BattleAudio {
   // Frontier has a live score. Never load the legacy media playlist.
   _ensureMusic(){}
+  _musicLevel(){
+    // The lane is paused while the duel is live.
+    return this.duelPhase?this.settings.musicVolume:super._musicLevel();
+  }
+  silenceScore(){
+    this.score?.stop();
+    this.duelScore=null;
+  }
   configure(settings){
     const result=super.configure(settings);
-    if(!result.sound||!result.music||!result.masterVolume||!result.musicVolume)this.score?.stop();
+    if(!result.sound||!result.music||!result.masterVolume||!result.musicVolume)this.silenceScore();
     return result;
   }
   setActivity(changes){
     const wasPaused=this.activity.paused;
     super.setActivity(changes);
-    if((this.activity.paused&&!wasPaused)||this.activity.ended||this.activity.hidden)this.score?.stop();
+    if((this.activity.paused&&!wasPaused)||this.activity.ended||this.activity.hidden)this.silenceScore();
   }
   async previewBattle(){
     const playback=super.previewBattle(),generation=this.previewGeneration;
@@ -33,10 +42,43 @@ export class SkirmishAudio extends BattleAudio {
     this.score.preview();
   }
   conduct(cues){
-    if(!this.enabled||!this.settings.music||!this.settings.musicVolume||!this.settings.masterVolume||
+    if(this.duelPhase||!this.enabled||!this.settings.music||!this.settings.musicVolume||!this.settings.masterVolume||
       this.context?.state!=='running'||this.activity.paused||this.activity.hidden||this.activity.ended)return;
     this.score??=new BattleScore(this.context,this.musicGain);
     this.score.update(cues);
+  }
+  duel(d){
+    if(!d&&!this.duelPhase)return;
+    const previous=this.duelPhase,phase=d?duelPhase(d):null;
+    if(previous!==phase){
+      this.duelPhase=phase;
+      if(!previous||!phase||d.winner){
+        this.silenceScore();
+        this._stopVoices(true);
+        this._updateGains();
+      }
+    }
+    if(!d||!this.enabled||this.activity.hidden||!this.settings.masterVolume||this.context?.state!=='running')return;
+    // Count off in effects even when the music slider is at zero. Online
+    // snapshots can replace the state object every frame, so compare phases.
+    if(previous!==phase&&this.settings.effectsVolume){
+      if(phase==='fight'&&d.tick-d.start<6){
+        this._sample(RECORDINGS.clash,.22,{rate:.94});
+        this.layer('thud',.23,.72);
+        this.tone(145,.64,'sine',.2,0,44,true);
+      }else if(d.winner){
+        this.layer('thud',.19,.7);
+        this.layer(d.winner==='player'?'frost':'rubble',.15,.93,.06);
+      }else if(typeof phase==='number'&&phase<=3){
+        this.layer('thud',.2,1.1-.08*phase);
+        this.tone(172,.4,'sine',.14,0,52,true);
+        this.tone([0,440,349.23,293.66][phase],.48,'triangle',.065,.025,undefined,true);
+      }
+    }
+    if(!this.settings.music||!this.settings.musicVolume)return;
+    this.score??=new BattleScore(this.context,this.musicGain);
+    this.duelScore??=new DuelScore(this.score,this.effectBuffers);
+    this.duelScore.update(d,phase,phase!==previous);
   }
   preloadEffects(){
     const loading=super.preloadEffects();
@@ -122,6 +164,13 @@ export class SkirmishAudio extends BattleAudio {
         bell([1318,1760,1975][i],.32,.092*level,i*.072);
       }
       if(kind==='mine')this.tone(154,.37,'triangle',.14,0,72);
+    }else if(kind==='duel-warning'){
+      if(!this.settings.effectsVolume||!this.settings.masterVolume)return;
+      this.layer('horn',.19,1.5);
+      this.layer('thud',.2,.85);
+      this._sample(RECORDINGS.clash,.12,{delay:.34,rate:.85,maxDuration:.72});
+      bell(293.66,.62,.064);
+      bell(440,.85,.07,.32);
     }else if(kind==='wave'){
       this.layer('horn',.138);
       for(const d of [0,.16,.43]){

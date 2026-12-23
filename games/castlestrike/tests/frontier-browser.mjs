@@ -169,7 +169,8 @@ async function check(width,height,touch){
   const x=board.x+board.width*.75,y=board.y+board.height*.47;
   if(touch)await page.touchscreen.tap(x,y);
   else await page.mouse.click(x,y);
-  assert.equal(await page.textContent('#lumber'),'80');
+  assert.equal(await page.textContent('#lumber'),'100');
+  assert.equal(await page.locator('#roster .purchase .wood').count(),0);
   assert.equal(await page.textContent('#population'),'Pop. 2/10');
   assert.equal(await page.evaluate(()=>castleStrike.state.gold-castleStrike.state.stats.goldEarned),130);
   await click('#undo');
@@ -180,7 +181,7 @@ async function check(width,height,touch){
   assert.equal(await page.evaluate(()=>castleStrike.state.wave),0);
   await advance(due);
   await page.waitForFunction(()=>document.getElementById('gold').textContent==='150');
-  assert.equal(await page.textContent('#lumber'),'80');
+  assert.equal(await page.textContent('#lumber'),'100');
   await shot('deposit');
   await click('#keep');
   await advance(34.2);
@@ -474,9 +475,9 @@ async function check(width,height,touch){
   await click('#accept');
   assert.equal(await page.getAttribute('[data-plan=manual]','aria-pressed'),'true');
   await click('[data-plan=settle]');
-  assert.match(await page.textContent('#plan-cost'),/245 gold and 20 lumber/);
+  assert.equal(await page.textContent('#plan-cost'),'Spend 245 gold at the start.');
   await click('[data-plan=strike]');
-  assert.match(await page.textContent('#plan-cost'),/285 gold and 65 lumber/);
+  assert.equal(await page.textContent('#plan-cost'),'Spend 285 gold at the start.');
   assert.ok(await page.evaluate(([key,save])=>localStorage.getItem(key)===save,[FRONTIER_KEY,stored]));
   await click('#begin');
   await ready();

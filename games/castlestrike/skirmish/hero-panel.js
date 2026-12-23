@@ -30,7 +30,8 @@ export function initHeroes({show,order,leader,practice,match}){
       '<p>'+h.text+' <em>'+cadence+'</em></p>';
     $('hero-spellbook').innerHTML='<summary>Spells · Lane &amp; duel</summary><div class="spell-chapter">'+
       '<h3>Lane · Automatic</h3>'+laneBasics(id,build)+
-      '<p>Heroes move and cast independently. Basic spells use lane damage and cooldowns. '+h.name+' unlocks on the third march.</p>'+
+      (build?'<p>Enemy deaths within 14 m grant XP. Use the portrait on the left to learn spells. Choose an ultimate at level 5.</p>':
+        '<p>Heroes move and cast independently. '+h.name+' unlocks on the third march.</p>')+
       (build?'<p class="talent-power">'+h.text+' '+cadence+'</p>':'')+
       '<h3>Bridge · Direct control</h3>'+spellList(id,build)+
       '<p>Basic attacks fire automatically. Aim and cast your spells. Dash with Space to dodge an attack.</p></div>';

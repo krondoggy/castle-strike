@@ -13,7 +13,40 @@ const label=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 const stamp=ticks=>(ticks/10).toFixed(1);
 const aimTypes={dash:'Move',wave:'Pierce',bolt:'Shot',ring:'Area'};
 const aimType=d=>d.range===0?'Self':aimTypes[d.kind]||'Aim';
-export function initBridgeDuel(match){
+const veterans=(team,heroes)=>'<div class="duel-party '+team+'">'+heroes.map(id=>
+  '<span>'+portrait(id)+'<b>'+CARDS[id].name+'</b></span>').join('')+'</div>';
+
+// Count the final marching wave on the simulation clock. Pausing the
+// match, resuming a save and changing speed all keep the warning in sync.
+function duelWarning(audio){
+  const call=document.createElement('aside');
+  call.hidden=true;call.id='duel-call';call.setAttribute('aria-label','Upcoming bridge duel');
+  document.getElementById('field').append(call);
+  let wave,last;
+  return function warn(s,seconds){
+    if(!s){
+      if(!call.hidden){call.hidden=true;wave=last=null;}
+      return;
+    }
+    if(wave!==s.wave){
+      wave=s.wave;last=Infinity;
+      const {teamSize:n,leaders}=s.muster;
+      const names=start=>leaders.slice(start,start+n).map(l=>l.heroChoice);
+      call.innerHTML=veterans('west',names(0))+
+        '<div class="challenge"><small>Wave '+(wave+1)+' · '+n+' vs '+n+'</small><strong>Bridge duel</strong>'+
+        '<span>Take control in <b></b></span></div>'+veterans('east',names(3));
+      call.hidden=false;
+    }
+    if(last===seconds)return;
+    if(last===Infinity||last>10&&seconds<=10)audio.play('duel-warning');
+    last=seconds;
+    label(call.querySelector('.challenge b'),seconds+'s');
+    call.classList.toggle('imminent',seconds<=10);
+    call.classList.toggle('crossing-over',seconds===1);
+  };
+}
+export function initBridgeDuel(match,audio){
+  const warn=duelWarning(audio);
   const wrap=document.createElement('section');
   wrap.hidden=true;
   wrap.id='duel-overlay';
@@ -48,7 +81,7 @@ export function initBridgeDuel(match){
     }).join('');
   }
   let renderer,duel,me,kit,aim,armed,hovered,capture,drag,previous=-1,direction='',notice='',expires=0,film=false;
-  const interactive=()=>duel&&!film&&!duel.winner&&me?.hp>0;
+  const interactive=()=>duel&&duel.tick>=duel.start&&!film&&!duel.winner&&me?.hp>0;
   function say(text,ms=950){
     notice=text;expires=performance.now()+ms;
   }
@@ -90,7 +123,7 @@ export function initBridgeDuel(match){
   function cast(action,target){
     armed=null;drag=null;
     if(!interactive())return;
-    if(duel.tick<duel.start){say('Wait for the signal');return;}
+    if(action==='r'&&me.ultimateLocked){say('Learn an ultimate at level 5 in the lane');return;}
     if(me.cd[action]){say(kit[action].name+' · '+stamp(me.cd[action])+'s');return;}
     if(!target&&action==='dash'&&direction){
       const [x,z]=direction.split('/').map(Number);
@@ -174,6 +207,9 @@ export function initBridgeDuel(match){
   },true);
   window.addEventListener('keyup',e=>{if(held.delete(e.code))movement();},true);
   function open(d,review){
+    warn(null);
+    banner.removeAttribute('data-phase');
+    wrap.classList.remove('leaving');
     film=review;
     if(!film&&!training){
       for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
@@ -183,7 +219,7 @@ export function initBridgeDuel(match){
     wrap.hidden=false;
     wrap.classList.toggle('duel-review',review);
     wrap.dataset.size=d.fighters.length/2;
-    renderer=createDuelField(field);
+    renderer=createDuelField(field,d);
     kit=fighterKit(me);
     leave.hidden=!training;
     label($('#duel-title small'),training?'Practice':'Duel · Wave '+d.wave);
@@ -200,7 +236,11 @@ export function initBridgeDuel(match){
     buttons();
   }
   function close(){
+    warn(null);
     if(!duel)return;
+    if(!film)audio.duel(null);
+    if(!film&&!training&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      document.getElementById('arena').animate([{opacity:.15},{opacity:1}],{duration:480,easing:'ease-out'});
     if(training){
       cancelAnimationFrame(trainingFrame);
       training.close();document.body.append(wrap);training.remove();training=null;
@@ -228,13 +268,37 @@ export function initBridgeDuel(match){
     }
     const seconds=Math.ceil(Math.max(0,(before?d.start:d.end)-d.tick)/10);
     label($('#duel-title b'),d.winner?'Final':before?'Ready':seconds+'s');
-    const status=d.winner?({player:'Duel won',enemy:'Duel lost',draw:'Draw'})[d.winner]:
-      before?'Get ready · '+seconds:d.tick<d.start+7?'Fight!':'';
-    banner.hidden=!status;label(banner,status);
-    if(banner.dataset.outcome!==(d.winner||''))banner.dataset.outcome=d.winner||'';
+    const phase=d.winner||(before?'count':d.tick<d.start+9?'fight':'live');
+    if(phase!==banner.dataset.phase){
+      banner.dataset.phase=phase;banner.dataset.outcome=d.winner||'';
+      banner.hidden=phase==='live';
+      if(before){
+        const side=team=>d.fighters.filter(f=>f.team===team).map(f=>f.unitId);
+        banner.innerHTML='<small>Prepare for battle</small><div class="face-off">'+veterans('west',side('player'))+
+          '<strong></strong>'+veterans('east',side('enemy'))+'</div><em>Bridge duel · '+d.fighters.length/2+' vs '+d.fighters.length/2+'</em>';
+      }else label(banner,({player:'Duel won',enemy:'Duel lost',draw:'Draw',fight:'Fight!',live:''})[phase]);
+    }
+    if(before){
+      const count=banner.querySelector('strong');
+      if(count.textContent!==String(seconds)){
+        count.textContent=seconds;
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          count.animate([{opacity:.3,transform:'scale(1.45)'},{opacity:1,transform:'scale(1)'}],{duration:340,easing:'ease-out'});
+      }
+    }
+    if(d.winner&&d.duration-d.tick<=5)wrap.classList.add('leaving');
     if(!review){
+      audio.duel(d);
       for(const [i,k] of actions.entries()){
         const b=bar.children[i],cool=me.cd[k];
+        if(k==='r'&&me.ultimateLocked){
+          if(!b.disabled){
+            b.disabled=true;b.classList.add('unlearned');
+            b.setAttribute('aria-label','Ultimate locked · Learn one in lane at level 5');
+            label(b.lastElementChild,'Locked');
+          }
+          continue;
+        }
         if(b.disabled&&!locked&&!cool)b.classList.add('charged');
         if(cool||locked)b.classList.remove('charged');
         if(b.disabled!==!!(locked||cool))b.disabled=!!(locked||cool);
@@ -251,6 +315,7 @@ export function initBridgeDuel(match){
       }
       label(hint,d.winner?(training?'Returning to heroes':d.winner==='player'&&me.build?'Choose a team reward after the duel':'Returning to the battlefield'):!me.hp?'Fallen · Watching your allies':
         performance.now()<expires?notice:armed?'Aim '+kit[armed].name+' · Release or tap to cast':
+        hovered==='r'&&me.ultimateLocked?'Ultimate locked · Learn one in lane at level 5':
         hovered?kit[hovered].name+' · '+kit[hovered].text:
         before?kit.trait.name+' · '+kit.trait.text:
         touch?'Tap to move · Drag a skill to aim and release':(walk?'WASD':'Arrows')+' or click to move · Aim with mouse · Auto attack');
@@ -271,7 +336,7 @@ export function initBridgeDuel(match){
       leaders[0].build=build.slice();
       leaders[3].build=build.map((v,i)=>v?[1,3,1,2,2][i]:0);
     }
-    const s={wave:0,muster:{teamSize:1,leaders,evolution:true}};
+    const s={wave:0,muster:{teamSize:1,leaders,evolution:true,laneTraining:true}};
     const d=s.muster.interlude=createDuel(s);
     training=document.createElement('dialog');
     training.id='duel-practice';
@@ -292,5 +357,5 @@ export function initBridgeDuel(match){
     }
     trainingFrame=requestAnimationFrame(frame);
   }
-  return {draw,close,practice,get active(){return !!duel;}};
+  return {draw,close,warn,practice,get active(){return !!duel;}};
 }

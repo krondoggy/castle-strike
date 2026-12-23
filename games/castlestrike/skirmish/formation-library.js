@@ -84,10 +84,10 @@ export function deleteFormation(plan,storage=localStorage){
   list.splice(index,1);
   storage.setItem(KEY+plan.faction,JSON.stringify(list));
 }
-export function formationCost(plan){
+export function formationCost(plan,muster){
   return plan.troops.reduce((c,p)=>({
     gold:c.gold+valueOf(p)-(CARDS[p.id].hero?CARDS[p.id].cost:0),
-    lumber:c.lumber+(CARDS[p.id].hero?0:lumberPrice(p.id)),keep:Math.max(c.keep,CARDS[p.id].hero?1:unlock(CARDS[p.id])),
+    lumber:c.lumber+(CARDS[p.id].hero?0:lumberPrice(p.id,muster)),keep:Math.max(c.keep,CARDS[p.id].hero?1:unlock(CARDS[p.id])),
   }),{gold:0,lumber:0,keep:1});
 }
 

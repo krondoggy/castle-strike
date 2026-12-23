@@ -1,13 +1,14 @@
 import { DUEL_SKILLS } from './duel-skills.js';
 import { HEROES } from './heroes.js';
 import { ALTERNATES, describeUltimate } from './alternate-ultimates.js';
+import { training, points, study, studyBot, ULTIMATE_TIER, SPELL_TIER, ULTIMATE_LEVEL, heroLevel } from './lane-training.js';
 
 export const TIERS=[
-  {wave:7,name:'Passive'},
-  {wave:12,name:'Basic spell'},
-  {wave:17,name:'Ultimate'},
-  {wave:25,name:'Specialization'},
-  {wave:30,name:'Legendary'},
+  {wave:7,level:2,name:'Passive'},
+  {wave:12,level:3,name:'Basic spell'},
+  {wave:17,level:ULTIMATE_LEVEL,name:'Ultimate'},
+  {wave:25,level:7,name:'Specialization'},
+  {wave:30,level:9,name:'Legendary'},
 ];
 const node=(name,text)=>({name,text});
 const spellNode=({name,icon},text)=>({name,icon,text});
@@ -28,25 +29,35 @@ const legendary=[
 ];
 const basics=['q','w','e'];
 export const emptyBuild=()=>[0,0,0,0,0];
-export const canLearn=(wave,tier)=>Number.isInteger(tier)&&!!TIERS[tier]&&wave>=TIERS[tier].wave-(tier===4?1:0);
-export const readyTier=(wave,build)=>TIERS.findIndex((_,i)=>canLearn(wave,i)&&!build?.[i]);
-export const validBuild=(b,wave)=>Array.isArray(b)&&b.length===5&&b.every((v,i)=>
-  Number.isInteger(v)&&v>=0&&v<=(i===2?2:3)&&(!v||canLearn(wave,i)));
+export const canLearn=(wave,tier,l)=>Number.isInteger(tier)&&!!TIERS[tier]&&
+  (l?.heroXp!==undefined?heroLevel(l)>=TIERS[tier].level:wave>=TIERS[tier].wave-(tier===4?1:0));
+export const readyTier=(wave,build,l)=>TIERS.findIndex((_,i)=>canLearn(wave,i,l)&&!build?.[i]&&
+  (i!==ULTIMATE_TIER||l?.heroXp===undefined||points(l)>0));
+export const validBuild=(b,wave,l)=>Array.isArray(b)&&b.length===5&&b.every((v,i)=>
+  Number.isInteger(v)&&v>=0&&v<=(i===2?2:3)&&(!v||canLearn(wave,i,l)));
 export function learn(s,i,cmd){
   const {tier,choice}=cmd,m=s.muster,l=m.leaders[i];
   const no=message=>({ok:false,message});
   if(!m.evolution||!l.heroChoice||m.practice)return no('Choose a hero first.');
-  if(!canLearn(s.wave,tier))return no('This talent is still locked.');
+  if(training(m)&&tier===SPELL_TIER)return study(s,l,choice);
+  if(!canLearn(s.wave,tier,l))return no('This talent is still locked.');
   if(!Number.isInteger(choice)||choice<1||choice>(tier===2?2:3))return no('Choose an available talent.');
   if(l.build?.[tier])return no('That choice is locked for this battle.');
+  if(training(m)&&tier===ULTIMATE_TIER){
+    if(points(l)<1)return no('Save a spell point for your ultimate.');
+    // Heroes already on the road learn the same ultimate immediately.
+    // Leave their stat talents, health and cooldowns untouched.
+    for(const u of s.units)if(u.commander===i&&u.heroStage&&u.hp>0)
+      (u.build??=emptyBuild())[tier]=choice;
+  }
   (l.build??=emptyBuild())[tier]=choice;
-  return {ok:true,message:options(l.heroChoice,tier,l.build)[choice-1].name+' · '+(tier===4&&s.wave===29?'Ready for wave 30':'Learned')};
+  return {ok:true,message:options(l.heroChoice,tier,l.build)[choice-1].name+' · '+(!training(m)&&tier===4&&s.wave===29?'Ready for wave 30':'Learned')};
 }
 
-// The old forms still advance by personal march. New choices belong to
-// the match clock, independent of army size, deployment order and gold.
+// Archived matches use the original wave schedule.
 export function activeBuild(l,wave){
   if(!l.build)return;
+  if(l.heroXp!==undefined)return l.build.slice();
   return l.build.map((n,i)=>wave>=TIERS[i].wave?n:0);
 }
 export function trainHero(p,b){
@@ -123,7 +134,7 @@ export function trainBot(s,i,difficulty){
   const kit=DUEL_SKILLS[l.heroChoice];
   const style=(m.seed+17*i)%3;
   for(let tier=0;tier<TIERS.length;tier++){
-    if(!canLearn(s.wave,tier)||l.build?.[tier])continue;
+    if(!canLearn(s.wave,tier,l)||l.build?.[tier])continue;
     const roll=(m.seed+7*i+5*tier)%17;
     let choice=1+roll%(tier===2?2:3);
     if(difficulty==='hard'){
@@ -138,4 +149,5 @@ export function trainBot(s,i,difficulty){
     }
     learn(s,i,{tier,choice});
   }
+  if(training(m))studyBot(s,i,difficulty);
 }

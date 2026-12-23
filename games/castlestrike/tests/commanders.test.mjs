@@ -6,7 +6,6 @@ import { TROOPS, CARDS, FACTION, covered } from '../skirmish/armies.js';
 import { LEGEND } from '../src/legends.js';
 import { AI_ORDERS, commandAI, commandStyle, personality, strategy } from '../skirmish/commanders.js';
 import { AI_TIERS } from '../skirmish/ai-tiers.js';
-import { lumberPrice } from '../skirmish/frontier.js';
 import { WAVE } from '../skirmish/campaign.js';
 
 test('Personality stays with a commander across marches and reloads and varies by seat and seed',()=>{
@@ -29,16 +28,16 @@ test('Personality stays with a commander across marches and reloads and varies b
 
 // Let the real shop execute an isolated AI decision on an established base.
 // All human seats prevent a second buyer from acting in the same test.
-function camp({faction='alliance',seed=3,seat=3,tier=1,keep=2,gold=1500,army,evolution=true}={}){
+function camp({faction='alliance',seed=3,seat=3,tier=1,keep=2,gold=1500,army,evolution=true,lumber=500,cutters}={}){
   const {edge,difficulty}=AI_TIERS[tier];
   const g=teams({frontier:true,evolution,humans:[0,1,2,3,4,5],seed,edge,difficulty,
     allies:[faction],opponentFaction:faction});
   const s=g.state,m=s.muster,l=m.leaders[seat];
-  l.gold=gold;l.lumber=500;l.houses=4;l.keep=keep;
+  l.gold=gold;l.lumber=lumber;l.houses=4;l.keep=keep;
   l.industry={gold:keep,lumber:keep};
   const line=army||['footman','archer'];
   line.forEach((id,j)=>l.slots[j+34]={id,rank:1});
-  const cutters=tier<=1&&line.length<4?1:3;
+  cutters??=tier<=1&&line.length<4?1:3;
   l.peasants=Array.from({length:18},(_,j)=>{
     const job=j<cutters?'lumber':'gold';
     return {site:job,job,distance:0,work:0};
@@ -126,7 +125,7 @@ test('Ally orders override the flank and commanders skip marches that would arri
 test('The four ally requests produce distinct paid reinforcements and lapse on schedule',()=>{
   const expected={attack:'knight',guard:'priest',siege:'ballista',counter:'spearman'};
   for(const id of Object.keys(AI_ORDERS)){
-    const {s,l,decide}=camp({seat:1,tier:0});
+    const {s,l,decide}=camp({seat:1,tier:0,lumber:0,cutters:6});
     const initial=strategy(s,1);
     // The request can refer to the other captain's last wave.
     s.muster.leaders[3].lastMarch={wave:1,troops:[{id:'raider',rank:1}]};
@@ -135,7 +134,7 @@ test('The four ally requests produce distinct paid reinforcements and lapse on s
     const next=decide();
     assert.equal(next.id,expected[id]);
     assert.equal(l.gold,1500-CARDS[next.id].cost);
-    assert.equal(l.lumber,500-lumberPrice(next.id));
+    assert.equal(l.lumber,0);
     s.muster.tick=40;
     assert.deepEqual(strategy(s,1),initial);
   }
@@ -187,11 +186,11 @@ test('The Emperor aims the battery at the less defended side of a castle',()=>{
 
 test('Each legacy commander buys its own legendary engine and excludes it from Academy training',()=>{
   for(const faction of FACTION){
-    const {l,decide}=camp({faction,evolution:false,keep:3,tier:0,army:TROOPS[faction].map(d=>d.id)});
+    const {l,decide}=camp({faction,evolution:false,keep:3,tier:0,army:TROOPS[faction].map(d=>d.id),lumber:0,cutters:7});
     const legend=LEGEND[faction],order=decide();
     assert.equal(order.id,legend.id);
     assert.equal(l.gold,1500-legend.cost);
-    assert.equal(l.lumber,500-lumberPrice(legend.id));
+    assert.equal(l.lumber,0);
     assert.ok(l.heroTalents);
     for(let j=0;j<5;j++){
       l.gold=2000;l.lumber=500;

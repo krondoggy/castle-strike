@@ -34,17 +34,18 @@ const improvements={
 export const loadSize=(l,job)=>YIELD[job]+INDUSTRY_BONUS*(l.industry?.[job]??0)+loadBonus(l,job);
 export const industryCost=(l,job)=>jobs.includes(job)?improvements[job][l.industry[job]]??null:null;
 
-// Siege engines and bows take more timber than infantry of the same price.
-export function lumberPrice(id){
-  if(CARDS[id].legendary)return CARDS[id].lumber;
+// Recruits use only gold. Old Frontier saves and their seed-based replays
+// need the former prices so that past purchases and AI orders still match.
+export function lumberPrice(id,muster){
+  if(!muster?.frontier||muster.laneTraining)return 0;
+  if(CARDS[id].legendary)return 130;
   const {role,cost}=CARDS[id];
   const share=role==='siege' ? .55 : role==='ranged' ? .4 : role==='frontline' ? .2 : .3;
   return Math.round(cost*share/5)*5;
 }
 export const opening=s=>s.muster?.timedStart===true&&s.wave===0;
 export const beforeMarch=s=>s.status==='preparation'||opening(s);
-export const lumberRefund=(s,p)=>s.muster.frontier
-  ?Math.floor(lumberPrice(p.id)*(beforeMarch(s)?1:.75)):0;
+export const lumberRefund=(s,p)=>Math.floor(lumberPrice(p.id,s.muster)*(beforeMarch(s)?1:.75));
 export const workers=(leader,job)=>leader.peasants.filter(p=>p.job===job).length;
 // Assign permanent tracks by crew index, so moving a worker to another job
 // never slides everyone else sideways. Tracks end at the keep's loading apron.
@@ -99,8 +100,8 @@ export function forecast(l,ticks){
 }
 // Count only guaranteed deliveries strictly before this commander's march.
 // The first affordable tick is shared by the card countdown and tap hint.
-export function recruitTicks(l,id,turnTicks,pending){
-  const gold=CARDS[id].cost-spendableGold(l),lumber=lumberPrice(id)-l.lumber;
+export function recruitTicks(l,id,turnTicks,pending,muster){
+  const gold=CARDS[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
   if(gold<=0&&lumber<=0)return 0;
   pending??=forecast(l,turnTicks);
   if(gold>pending.gold||lumber>pending.lumber)return Infinity;
@@ -116,12 +117,12 @@ export function recruitTicks(l,id,turnTicks,pending){
   }
   return lo;
 }
-export function recruitWait(l,id,turnTicks){
-  const gold=CARDS[id].cost-spendableGold(l),lumber=lumberPrice(id)-l.lumber;
+export function recruitWait(l,id,turnTicks,muster){
+  const gold=CARDS[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
   if(gold<=0&&lumber<=0)return '';
   const need='Need '+[gold>0&&gold+' gold',lumber>0&&lumber+' lumber'].filter(Boolean).join(' and ')+'. ';
   if(!l.peasants.length)return need+'Hire a peasant at the keep.';
-  const pending=forecast(l,turnTicks),due=recruitTicks(l,id,turnTicks,pending);
+  const pending=forecast(l,turnTicks),due=recruitTicks(l,id,turnTicks,pending,muster);
   if(Number.isFinite(due))return need+'Deliveries cover it in '+Math.ceil(due/10)+'s.';
   // A worker re-assigned in transit will still bring home the old load.
   if(gold>pending.gold&&!workers(l,'gold'))return need+'Assign a miner.';

@@ -64,13 +64,11 @@ function duel(faction){
   assert.equal(buy().ok,false);
   assert.ok(g.command({type:'keep'}).ok);
   assert.equal(buy(faction==='storm'?'titan':'leviathan').ok,false);
-  l.lumber=129;
-  assert.equal(buy().ok,false);
-  l.lumber=1000;
+  l.lumber=0;
   const gold=l.gold;
   assert.ok(buy().ok);
   assert.equal(gold-l.gold,720);
-  assert.equal(l.lumber,870);
+  assert.equal(l.lumber,0);
   assert.equal(buy(id,28).ok,false);
   assert.equal(g.command({type:'upgrade',slot:48}).ok,false);
   assert.equal(g.command({type:'skill',id}).ok,false);

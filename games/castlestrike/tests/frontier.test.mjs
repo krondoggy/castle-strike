@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { teams, resume, KEY, FACTION, TROOPS, earnings, bridgeState, timeToWave, timeToTurn } from '../skirmish/lineup.js';
 import { FRONTIER_KEY, workers, lumberPrice, MAX_CREW, output, workerPose, remaining, loaded, tripTicks, gather, YIELD, foundKeep, populationLimit } from '../skirmish/frontier.js';
 import { estate, estates, ESTATE_WIDTH, ESTATE_DEPTH } from '../skirmish/board.js';
+import { recording, playback, validRecording } from '../skirmish/replay.js';
 
 const create=()=>teams({frontier:true});
 const captain=g=>g.state.muster.leaders[0];
@@ -88,41 +89,50 @@ test('Troops placed during the countdown join wave one without starting it early
   assert.equal(g.state.units.find(u=>u.commander===0).unitId,'footman');
 });
 
-test('Paid troops refund both resources before wave one and the shop cannot sell heroes',()=>{
+test('Every faction can buy and refund troops with zero lumber and the shop cannot sell heroes',()=>{
   for(const faction of FACTION){
     const g=teams({faction,frontier:true}),l=captain(g);
-    g.state.gold=l.gold=l.lumber=2000;l.keep=3;
+    g.state.gold=l.gold=2000;l.lumber=0;l.keep=3;
     for(const {id,cost,hero} of TROOPS[faction]){
       if(hero){
         assert.equal(g.command({type:'recruit',id,slot:3}).ok,false);
-        assert.deepEqual(purse(g),[2000,2000]);
+        assert.deepEqual(purse(g),[2000,0]);
         continue;
       }
-      const wood=lumberPrice(id);
-      assert.ok(Number.isInteger(wood)&&wood>0);
+      assert.equal(lumberPrice(id,g.state.muster),0);
       order(g,'recruit',{id,slot:3});
-      assert.deepEqual(purse(g),[2000-cost,2000-wood]);
+      assert.deepEqual(purse(g),[2000-cost,0]);
       order(g,'sell',{slot:3});
-      assert.deepEqual(purse(g),[2000,2000]);
+      assert.deepEqual(purse(g),[2000,0]);
     }
   }
 });
 
 test('Failed recruitment spends neither resource, promotions cost gold and late sales refund 75%',()=>{
   const g=create(),l=captain(g);
-  l.lumber=19;
-  assert.match(g.command({type:'recruit',slot:0,id:'footman'}).message,/lumber/);
-  assert.deepEqual(purse(g),[300,19]);
-  l.lumber=100;
+  l.lumber=0;
   order(g,'recruit',{slot:0,id:'footman',point:{x:1,z:2}});
   assert.equal(g.command({type:'recruit',slot:1,id:'footman',point:{x:1,z:2}}).ok,false);
-  assert.deepEqual(purse(g),[205,80]);
+  assert.deepEqual(purse(g),[205,0]);
   order(g,'upgrade',{slot:0});
-  assert.deepEqual(purse(g),[138,80]);
+  assert.deepEqual(purse(g),[138,0]);
   g.update(35);
-  assert.deepEqual(purse(g),[138,80]);
+  assert.deepEqual(purse(g),[138,0]);
   order(g,'sell',{slot:0});
-  assert.deepEqual(purse(g),[259,95]);
+  assert.deepEqual(purse(g),[259,0]);
+});
+
+test('Saves and replays retain the troop prices of the match that created them',()=>{
+  for(const laneTraining of [true,false]){
+    const g=teams({frontier:true,laneTraining,teamSize:1,opponentFaction:'horde',humans:[0,3]});
+    placeGuard(g);
+    g.update(35);
+    const tape=recording(g),balance=laneTraining?100:80;
+    assert.equal(tape.setup.laneTraining,laneTraining||undefined);
+    assert.equal(captain(resume(g.serialize())).lumber,balance);
+    assert.equal(playback(tape).advance(tape.ticks).muster.leaders[0].lumber,balance);
+    assert.equal(validRecording({...tape,setup:{...tape.setup,laneTraining:'no'}}),false);
+  }
 });
 
 test('All six keeps have room for long, separate routes to the mines and woods',()=>{
@@ -201,19 +211,19 @@ test('Peasants finish the current delivery before switching jobs, even after rel
   assert.equal(loaded(miner),true);
   assert.equal(remaining(miner,0),1);
   assert.equal(captain(g).delivery,undefined);
-  assert.deepEqual(purse(g),[130,80]);
+  assert.deepEqual(purse(g),[130,100]);
   order(g,'assign',{job:'lumber'});
   assert.deepEqual([miner.site,miner.job],['gold','lumber']);
   const saved=resume(g.serialize());
   for(const match of [saved,g]){
     match.update(.1);
-    assert.deepEqual(purse(match),[150,80]);
+    assert.deepEqual(purse(match),[150,100]);
     assert.deepEqual(captain(match).delivery,{tick:199,gold:20,lumber:0});
     assert.deepEqual(captain(match).peasants[0],{site:'lumber',job:'lumber',distance:0,work:0,delivered:true});
     assert.equal(match.state.stats.goldEarned,20);
     assert.equal(match.state.muster.ledger.rows[0].earned,20);
-    match.update(21.5);assert.deepEqual(purse(match),[150,80]);
-    match.update(.1);assert.deepEqual(purse(match),[150,92]);
+    match.update(21.5);assert.deepEqual(purse(match),[150,100]);
+    match.update(.1);assert.deepEqual(purse(match),[150,112]);
   }
   assert.equal(saved.serialize(),g.serialize());
 });
@@ -223,8 +233,8 @@ test('Mid-battle hires start a full trip of their own and cannot be refunded',()
   placeGuard(g);g.update(36);
   order(g,'hire',{job:'gold'});
   assert.equal(g.command({type:'refundPeasant'}).ok,false);
-  g.update((tripTicks('gold',0)-1)/10);assert.deepEqual(purse(g),[130,80]);
-  g.update(.1);assert.deepEqual(purse(g),[150,80]);
+  g.update((tripTicks('gold',0)-1)/10);assert.deepEqual(purse(g),[130,100]);
+  g.update(.1);assert.deepEqual(purse(g),[150,100]);
 });
 
 function legacyCrew(l){
@@ -233,7 +243,7 @@ function legacyCrew(l){
 }
 
 test('Older Frontier setup saves keep their purchases and start the countdown once',()=>{
-  const g=create();
+  const g=teams({frontier:true,laneTraining:false});
   placeGuard(g);order(g,'hire',{job:'lumber'});
   const raw=JSON.parse(g.serialize());
   raw.muster.leaders.forEach(legacyCrew);
@@ -259,7 +269,7 @@ test('Older Frontier setup saves keep their purchases and start the countdown on
 test('Opening saves reject a paused clock, a premature wave or an invalid mode marker',()=>{
   const g=create();
   g.update(12);
-  for(const mutate of [s=>s.paused=true,s=>s.wave=1,s=>s.muster.timedStart='yes']){
+  for(const mutate of [s=>s.paused=true,s=>s.wave=1,s=>s.muster.timedStart='yes',s=>s.muster.laneTraining='yes']){
     const raw=JSON.parse(g.serialize());
     mutate(raw);
     assert.throws(()=>resume(raw));
@@ -280,7 +290,7 @@ function legacyBattle(){
   for(const [i,l] of raw.muster.leaders.entries()){
     foundKeep(l);
     legacyCrew(l);
-    for(const p of l.slots)if(p)l.lumber-=lumberPrice(p.id);
+    for(const p of l.slots)if(p)l.lumber-=lumberPrice(p.id,raw.muster);
     const {march}=raw.muster.ledger.rows[i];
     if(march)march.lumber=output(l,'lumber');
   }
@@ -324,9 +334,9 @@ test('Worker caps, single-resource crews and malformed saves',()=>{
   order(g,'house');
   placeGuard(g);const gold=l.gold;
   g.update(10);
-  assert.deepEqual(purse(g),[gold,30]);
+  assert.deepEqual(purse(g),[gold,50]);
   g.update(11.6);
-  assert.deepEqual(purse(g),[gold,150]);
+  assert.deepEqual(purse(g),[gold,170]);
   order(g,'assign',{job:'gold'});
   assert.equal(earnings(g.state,0),10);
   for(const change of [l=>l.startingCrew=-1,l=>l.lumber=-1,l=>l.peasants.push(...l.peasants),l=>l.peasants[0].job='mine',

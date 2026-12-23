@@ -143,8 +143,10 @@ export function placementHint(slots,slot,id,point,tradition){
   if(front(d)&&slots.some((u,j)=>u&&covered(plan,j)&&!covered(slots,j)))return 'guard';
   return '';
 }
-export function profile(id,rank=1,wave=1,paired=false,forge){
-  const d=CARDS[id],growth=d.hero?Math.floor((Math.max(1,wave)-1)/5):0;
+// New heroes gain half an old growth step per XP level.
+export const heroGrowth=level=>(level-1)/2;
+export function profile(id,rank=1,wave=1,paired=false,forge,level){
+  const d=CARDS[id],growth=d.hero?(level?heroGrowth(level):Math.floor((Math.max(1,wave)-1)/5)):0;
   const factor=1+(rank-1)*.32;
   return {
     maxHp:Math.round(d.hp*factor*(1+growth*.12)*multiplier(forge,1)),

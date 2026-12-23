@@ -8,6 +8,7 @@ import { heroStats, nextHeroStage, FORMS, heroPath } from './heroes.js';
 import { activeBuild, trainHero, laneUltimate } from './evolution.js';
 import { REWARDS, rotationReward } from './duel-rewards.js';
 import { BASICS } from './lane-spells.js';
+import { hasUltimate, heroLevel, ranks, training, xpProgress } from './lane-training.js';
 import { fittedProfile } from './siege-workshop.js';
 import { shrineBoost } from './objectives.js';
 import { TACTICS } from './battle-plans.js';
@@ -38,13 +39,14 @@ export function inspectUnit(s,target){
     if(u.heroStage){
       stats.statuses.push(FORMS[u.heroStage]);
       const limit=u.build?.[4]===1?2:3;
-      if(u.heroStage===3)stats.statuses.push(laneUltimate(u.unitId,u.build).name+' '+(u.ultimateUsed?'cast':Math.min(limit,u.attacks)+'/'+limit));
+      if(hasUltimate(s.muster,u))stats.statuses.push(laneUltimate(u.unitId,u.build).name+' '+(u.ultimateUsed?'cast':Math.min(limit,u.attacks)+'/'+limit));
       else if(u.heroTalents)stats.statuses.push(heroPath(u.unitId,u.heroTalents).name);
     }
     const lesson=u.specialReady>s.time?u.lesson:null;
     const seconds=Math.max(0,Math.ceil((lesson?.at??u.specialReady)-s.time));
     return {id:u.unitId,commander:u.commander,team:u.team,rank:u.rank,wave:s.wave,live:true,
       build:u.build,boon:u.boon,
+      ...(u.heroStage&&training(s.muster)?trainingInfo(s.muster.leaders[u.commander]):{}),
       tactic:u.tactic,aura,benefits,
       ...(u.prize?{prize:u.prize}:{}),
       ...(u.siegeKit?{siegeKit:u.siegeKit}:{}),
@@ -70,7 +72,8 @@ export function inspectUnit(s,target){
   if(near)statuses.push(near.name);
   if(perk)statuses.push(tradition(d.faction,perk).name);
   const stage=d.hero&&s.muster.frontier?nextHeroStage(leader):0;
-  const p=fittedProfile(heroStats(veteranStats(profile(id,rank,wave,paired,leader.forge),veteran(id,unit.branch)),id,stage,leader.heroTalents),unit.siegeKit,leader.skills[id]);
+  const level=stage&&training(s.muster)?heroLevel(leader):undefined;
+  const p=fittedProfile(heroStats(veteranStats(profile(id,rank,wave,paired,leader.forge,level),veteran(id,unit.branch)),id,stage,leader.heroTalents),unit.siegeKit,leader.skills[id]);
   const build=stage?activeBuild(leader,wave):undefined;
   trainHero(p,build);
   if(shrineBoost(s.muster,'player',wave)){
@@ -86,6 +89,7 @@ export function inspectUnit(s,target){
   }
   return {id,commander,team:'player',rank,wave,live:false,tier:leader.skills[id]||0,
     build,boon,
+    ...(level?trainingInfo(leader):{}),
     tactic:unit.tactic,aura,benefits:near?[near]:[],
     ...(unit.siegeKit?{siegeKit:unit.siegeKit}:{}),
     branch:unit.branch,record:unit.service,key:'plan-'+commander+'-'+slot,tradition:perk,
@@ -94,7 +98,10 @@ export function inspectUnit(s,target){
     stats:{
       health:p.maxHp,maxHp:p.maxHp,damage:p.damage,armor:p.armor,range:p.range,
       attackInterval:p.attackSpeed,attackType:unit.siegeKit==='crew'?'piercing':d.attackType,armorType:d.armorType,
-      level:d.hero?1+Math.floor((wave-1)/5):1,shield,
+      level:level??(d.hero?1+Math.floor((wave-1)/5):1),shield,
       statuses,
     }};
+}
+function trainingInfo(l){
+  return {spellRanks:ranks(l),xp:xpProgress(l)};
 }

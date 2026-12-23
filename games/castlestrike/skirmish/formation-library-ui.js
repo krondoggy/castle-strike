@@ -55,7 +55,7 @@ const markup=`
   <button id="library-practice" class="gold">Practice against this army</button>
 `;
 
-function preview(plan,house){
+function preview(plan,house,muster){
   const board=$('library-map');
   board.dataset.house=house;
   board.replaceChildren();
@@ -66,9 +66,9 @@ function preview(plan,house){
     board.setAttribute('aria-label','No saved formation');
     return;
   }
-  const cost=formationCost(plan);
+  const cost=formationCost(plan,muster);
   $('library-count').textContent=plan.troops.length+(plan.troops.length===1?' troop':' troops');
-  $('library-price').textContent=cost.gold+' gold · '+cost.lumber+' lumber · Keep '+['','I','II','III'][cost.keep];
+  $('library-price').textContent=cost.gold+' gold'+(cost.lumber?' · '+cost.lumber+' lumber':'')+' · Keep '+['','I','II','III'][cost.keep];
   const counts=new Map();
   for(const troop of plan.troops){
     const pos=pointOf(troop.slot,troop),node=document.createElement('span');
@@ -113,7 +113,7 @@ export function initFormationLibrary({show,match,faction,save,notify,practice,re
   function renderChoice(){
     stateMessage();transfer.hidden=true;
     const plan=chosen();
-    preview(plan,house);
+    preview(plan,house,active?match().state.muster:null);
     for(const id of ['library-delete','library-export'])$(id).disabled=!plan;
     drill.hidden=!!active||!plan;
     build.hidden=!active||!plan;

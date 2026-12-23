@@ -1,5 +1,6 @@
 import { TIERS, canLearn, emptyBuild, readyTier, options, laneUltimate } from './evolution.js';
 import { rune } from './spell-art.js';
+import { heroLevel,points,ULTIMATE_TIER } from './lane-training.js';
 
 const glyphs=[
   'M12 1l3 7 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1Z',
@@ -19,20 +20,23 @@ export function createTalentTree({panel,match,owner,order,spells}){
   const wave=()=>preview?0:match()?.wave||0;
   const owned=()=>owner()?.heroChoice===id;
   const saved=()=>owner()?.build||emptyBuild();
-  const ready=(i,build)=>!build[i]&&canLearn(wave(),i);
-  const stamp=stage=>preview?'practice':[stage,wave(),owned(),...saved()].join('/');
+  const leveled=()=>preview||owner()?.heroXp!==undefined;
+  const gate=t=>leveled()?'Level '+t.level:'Wave '+t.wave;
+  const ready=(i,build)=>!build[i]&&canLearn(wave(),i,owner())&&
+    (i!==ULTIMATE_TIER||!leveled()||points(owner())>0);
+  const stamp=stage=>preview?'practice':[stage,wave(),owned(),...saved(),...(owner()?.spellRanks||[]),owner()?.heroXp].join('/');
   function open(unit,browse){
     id=unit;
     pending=0;
     preview=browse?emptyBuild():null;
     const build=preview||saved();
-    const available=readyTier(wave(),build);
+    const available=readyTier(wave(),build,preview?null:owner());
     const first=build.indexOf(0);
     tier=available>=0?available:first>=0?first:TIERS.length-1;
     lastBook=null;
-    tiers.innerHTML='<div class="talent-steps" role="group" aria-label="Talent waves">'+
-      TIERS.map(({wave},i)=>'<button type="button" data-tier="'+i+'" aria-controls="talent-offer">'+
-        glyph(i)+'<span><small>Wave</small>'+wave+'</span><i aria-hidden="true"></i></button>').join('')+
+    tiers.innerHTML='<div class="talent-steps" role="group" aria-label="Talent unlocks">'+
+      TIERS.map((t,i)=>'<button type="button" data-tier="'+i+'" aria-controls="talent-offer">'+
+        glyph(i)+'<span><small>'+gate(t).replace(' ','</small>')+'</span><i aria-hidden="true"></i></button>').join('')+
       '</div><fieldset id="talent-offer"><legend></legend><div></div></fieldset>';
     strip=tiers.firstChild;
     choices=tiers.querySelector('fieldset>div');
@@ -44,10 +48,11 @@ export function createTalentTree({panel,match,owner,order,spells}){
     const learned=!preview&&build[tier],value=learned||preview?.[tier]||pending;
     const current=[...build];
     current[tier]=value;
-    const data=TIERS[tier],available=mine&&ready(tier,build),early=canLearn(wave(),tier)&&wave()<data.wave;
+    const data=TIERS[tier],available=mine&&ready(tier,build),early=!leveled()&&canLearn(wave(),tier)&&wave()<data.wave;
+    const costsPoint=leveled()&&tier===ULTIMATE_TIER;
     for(const [i,button] of [...strip.children].entries()){
       const state=build[i]?(preview?'Selected':'Learned'):preview?'Preview':mine&&ready(i,build)?'Available':'Locked';
-      const label='Wave '+TIERS[i].wave+' · '+TIERS[i].name+' · '+state;
+      const label=gate(TIERS[i])+' · '+TIERS[i].name+' · '+state;
       button.dataset.state=state;
       button.setAttribute('aria-label',label);
       button.title=label;
@@ -86,11 +91,12 @@ export function createTalentTree({panel,match,owner,order,spells}){
       title=list[learned-1].name+' · Learned';
       description=early?'Active from wave '+data.wave+'.':'Applies on future marches and duels.';
     }else if(!available){
-      title=tier===4?'Prepare at wave 29':'Unlocks at wave '+data.wave;
-      description='Wave '+wave()+' · Preview any talent.';
+      title=leveled()?(costsPoint&&heroLevel(owner())>=data.level?'Requires a spell point':'Unlocks at level '+data.level):
+        tier===4?'Prepare at wave 29':'Unlocks at wave '+data.wave;
+      description=(leveled()?'Level '+heroLevel(owner()):'Wave '+wave())+' · Preview any talent.';
     }else{
-      title=early?'Prepare for wave '+data.wave:pending?list[pending-1].name:'Wave '+data.wave+' · '+data.name;
-      description=pending?'Free · Permanent this match.':'Select a talent to learn it.';
+      title=early?'Prepare for wave '+data.wave:pending?list[pending-1].name:gate(data)+' · '+data.name;
+      description=costsPoint?'1 spell point · Choose one ultimate.':pending?'Free · Permanent this match.':'Select a talent to learn it.';
     }
     next.innerHTML='<b>'+title+'</b><span>'+description+'</span>';
   }

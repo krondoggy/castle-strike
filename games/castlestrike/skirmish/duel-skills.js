@@ -1,7 +1,7 @@
 // The main battle and bridge duel read the same spell list. All timers are
 // in tenths of a second, and ranges and radii are measured in meters.
 export const DUEL_RADIUS=.56;
-export const DUEL_X=18,DUEL_Z=11,DUEL_SPAWN=13;
+export const DUEL_X=26,DUEL_Z=15,DUEL_SPAWN=16;
 export const R_WARMUP=40;
 export const DASH={name:'Dash',icon:'dash',kind:'dash',color:'#faf0c1',cooldown:45,range:3.9,radius:DUEL_RADIUS,
   text:'Dash up to 3.9m toward your aim and escape slows.'};

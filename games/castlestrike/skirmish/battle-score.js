@@ -69,13 +69,37 @@ export class BattleScore {
     this.pressure=.8;
     for(let i=0;i<12;i++)this.beat(6+i,this.ctx.currentTime+.02+i*eighth);
   }
-  note(instrument,key,at,length,level,detune=0){
+  voice(source,amp,at,end){
+    source.connect(amp).connect(this.bus);
+    this.voices.add(source);
+    source.onended=()=>{
+      this.voices.delete(source);
+      source.disconnect();
+      amp.disconnect();
+    };
+    source.start(at);
+    source.stop(end+.01);
+  }
+  // The duel percussion uses the baked impact textures but routes them
+  // through the music bus so the whole composition shares one volume.
+  strike(buffer,at,level,rate){
+    if(this.voices.size>=40)return;
+    const source=this.ctx.createBufferSource(),amp=this.ctx.createGain();
+    source.buffer=buffer;
+    source.playbackRate.value=rate;
+    amp.gain.value=level;
+    this.voice(source,amp,at,at+buffer.duration/rate);
+  }
+  note(instrument,key,at,length,level,detune=0,pulse=eighth){
     if(level<.001||this.voices.size>=40)return;
     const osc=this.ctx.createOscillator(),amp=this.ctx.createGain();
     const drum=instrument==='drum',pluck=instrument==='harp';
     const hz=440*2**((key-69)/12);
-    const attack=drum?.005:pluck?.009:instrument==='bow'?.26:.083;
-    const end=at+length*eighth;
+    const end=at+length*pulse;
+    // The bridge ostinato uses short, bouncing bow strokes. Long notes
+    // keep the slower attack and overlapping tails of the marching theme.
+    const short=instrument==='bow'&&length*pulse<.35;
+    const attack=drum?.005:pluck?.009:short?.023:instrument==='bow'?.26:.083;
     if(drum){
       osc.frequency.setValueAtTime(hz*2.9,at);
       osc.frequency.exponentialRampToValueAtTime(hz,at+.064);
@@ -92,17 +116,9 @@ export class BattleScore {
     amp.gain.setValueAtTime(0,at);
     amp.gain.linearRampToValueAtTime(level,at+attack);
     if(!drum&&!pluck)amp.gain.linearRampToValueAtTime(level*.82,end-.08);
-    const release=drum||pluck?0:instrument==='bow'?.47:.24;
+    const release=drum||pluck?0:short?.072:instrument==='bow'?.47:.24;
     amp.gain.exponentialRampToValueAtTime(.00005,end+release);
-    osc.connect(amp).connect(this.bus);
-    this.voices.add(osc);
-    osc.onended=()=>{
-      this.voices.delete(osc);
-      osc.disconnect();
-      amp.disconnect();
-    };
-    osc.start(at);
-    osc.stop(end+release+.01);
+    this.voice(osc,amp,at,end+release);
   }
   beat(step,at){
     const bar=Math.floor(step/6)%bars.length,i=step%6;

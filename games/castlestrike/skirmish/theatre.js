@@ -6,6 +6,7 @@ import { localLivery } from './mastery-colors.js';
 import { paintStandards } from './standards.js';
 import { marchShield } from './traditions.js';
 import { nextHeroStage } from './heroes.js';
+import { xpProgress } from './lane-training.js';
 import { paintRanges } from './ranges.js';
 import { veteran, cooldownOf } from './veterans.js';
 import { crossing, drawSiege } from './scenery.js';
@@ -647,6 +648,31 @@ export class WarField extends Battlefield {
     }
     stroke(2.4,accent);c.restore();
   }
+  heroLevels(s){
+    const c=this.ink;
+    c.save();
+    c.font='bold 12px Georgia,serif';c.textAlign='center';c.textBaseline='middle';
+    for(const u of this.renderedState.units){
+      if(!u.heroStage||u.hp<=0||u.action==='dead'||(this.editing&&u.rosterId==='plan'))continue;
+      const l=s.muster.leaders[u.commander];
+      if(l?.heroXp===undefined)continue;
+      const root=this.units?.get(u.id);
+      if(!this.fallback&&!root?.visible)continue;
+      const p=root?this.project(root.position.x,root.position.z,root.position.y+shownHeight(root.userData)+.25):
+        this.project(u.x,u.z,2.75);
+      const x=Math.round(p.x),y=Math.round(p.y)-17-(this.selected===u.id?14:0);
+      if(x<-16||x>this.viewWidth+16||y<-16||y>this.viewHeight+16)continue;
+      const {level,progress}=xpProgress(l);
+      c.beginPath();c.arc(x,y,9,0,Math.PI*2);
+      c.lineWidth=3;c.strokeStyle='#100c12';c.stroke();
+      c.fillStyle='#151520';c.fill();
+      c.lineWidth=1.5;c.strokeStyle=u.team==='enemy'?'#ff8062':u.commander?'#70dcff':'#ffdf86';c.stroke();
+      c.fillStyle='#fff1c1';c.fillText(level,x,y+1);
+      c.fillStyle='#100d1a';c.fillRect(x-13,y+8,26,5);
+      c.fillStyle='#b799ff';c.fillRect(x-12,y+9,Math.round(24*progress),3);
+    }
+    c.restore();
+  }
   markSelection(){
     const root=this.units?.get(this.selected);
     const u=this.fallback?this.fallbackUnits?.find(unit=>unit.id===this.selected):root?.userData.unit;
@@ -764,6 +790,7 @@ export class WarField extends Battlefield {
     }
     this.clashes.paint(this);
     this.combatText.draw(this);
+    if(s.muster.laneTraining)this.heroLevels(s);
     if(this.selected)this.markSelection();
     return this.cues;
   }

@@ -1,9 +1,21 @@
-// The geometry is fixed on the simulation clock. Both cameras derive their
-// ground markings and firing guides from these same hit boxes, in metres.
+import { DUEL_X, DUEL_Z, DUEL_SPAWN } from './duel-skills.js';
+
+// Old saves and command replays keep their original map. Movement, spawn
+// marks, cursor projection and damage checks share the same bounds in metres.
+const classic={X:18,Z:11,spawn:13,spacing:6};
+const wide={X:DUEL_X,Z:DUEL_Z,spawn:DUEL_SPAWN,spacing:7};
+export const arenaBounds=version=>version===2?classic:wide;
 export const PILLAR_HP=260;
-export const pillars=()=>[-1,1].flatMap(i=>[-1,1].map(j=>({
-  x:i*5.75,z:j*4.8,radius:1.14,hp:PILLAR_HP
-})));
+// A pair of posts behind each outside flank creates a sheltered route back
+// to the fight. Order by x, then z, to match the mirrored network snapshot.
+export function pillars(version){
+  const columns=[[-5.75,4.8],[5.75,4.8]];
+  if(version!==2){
+    columns.unshift([-18,10.75]);
+    columns.push([18,10.75]);
+  }
+  return columns.flatMap(([x,offset])=>[-offset,offset].map(z=>({x,z,radius:1.14,hp:PILLAR_HP})));
+}
 export const VENTS=[-1,1].map(i=>({x:0,z:i*7.85,radius:2.05}));
 export const WARNING=16;
 export const untilFlare=d=>(d.start+640+42-d.tick)%64;

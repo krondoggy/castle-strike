@@ -1,6 +1,7 @@
 import { CARDS } from './armies.js';
 import { veteranStats } from './veterans.js';
 import { battleCue } from './battle-cues.js';
+import { hasUltimate,heroLevel,training } from './lane-training.js';
 
 // The hero's own sorties advance the form, independently of global wave
 // level, paid promotions and the Academy. Old deployments remain unchanged.
@@ -228,11 +229,13 @@ export function validHeroLeader(l,allowed){
   return allowed&&(l.keep===3||!!l.heroChoice)&&(l.heroTalents===undefined||validTalents(l.heroTalents))&&
     (l.heroMarches===undefined||Number.isInteger(l.heroMarches)&&l.heroMarches>=1&&l.heroMarches<=3&&l.sent>=l.heroMarches);
 }
-export function validHeroUnit(u,l){
+export function validHeroUnit(u,l,m={}){
+  if(training(m)&&u.hero&&!u.summonedBy&&u.hp>0&&
+    (!u.heroStage||u.level!==heroLevel(l)||(u.build?.[2]||0)!==(l.build?.[2]||0)))return false;
   if(u.heroStage===undefined)return u.heroTalents===undefined&&u.ultimateUsed===undefined;
   return !!HEROES[u.unitId]&&u.hero&&!u.summonedBy&&Number.isInteger(u.heroStage)&&u.heroStage>=1&&u.heroStage<=(l.heroMarches||0)&&
     (u.heroTalents===undefined||u.heroStage>=2&&validTalents(u.heroTalents)&&u.heroTalents.every((n,i)=>n===l.heroTalents?.[i]))&&
-    (u.ultimateUsed===undefined||u.heroStage===3&&u.ultimateUsed===true&&u.attacks>=(u.build?.[4]===1?2:3));
+    (u.ultimateUsed===undefined||hasUltimate(m,u)&&u.ultimateUsed===true&&u.attacks>=(u.build?.[4]===1?2:3));
 }
 export const heroPath=(id,t)=>HEROES[id]?.paths[t?.[0]-1];
 export const capstone=(id,t)=>heroPath(id,t)?.leaves[t[1]-1];
@@ -260,7 +263,7 @@ export function planHero(l,cmd){
 // Only troop targets count, so powers cannot be farmed on a lone castle.
 // Resolve through the engine's normal mitigation, cleanse and scoring rules.
 export function castUltimate(s,u,target,tools){
-  if(u.heroStage!==3||u.ultimateUsed||u.attacks<(u.build?.[4]===1?2:3)||!target||target.kind||target.hp<=0||
+  if(!hasUltimate(s.muster,u)||u.ultimateUsed||u.attacks<(u.build?.[4]===1?2:3)||!target||target.kind||target.hp<=0||
     tools.distance(u,target)>u.range+2)return false;
   const m=capstone(u.unitId,u.heroTalents)?.mod||{};
   const {nearby,abilityHits,heal,ward,applyStatus}=tools;

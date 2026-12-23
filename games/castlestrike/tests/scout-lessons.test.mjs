@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sightings,responseTo,offerBlocker} from '../skirmish/scout.js';
-import {lumberPrice,PEASANT_COST,populationMessage} from '../skirmish/frontier.js';
+import {PEASANT_COST,populationMessage} from '../skirmish/frontier.js';
 import {CARDS} from '../skirmish/armies.js';
 
 test('Academy scouting uses only the last march, including legacy untrained records',()=>{
@@ -35,7 +35,7 @@ test('A trained threat gets priority after immediate anti-air needs are met',()=
   assert.ok(!CARDS[answer.id].hero,'The scout cannot recommend a second hero');
 });
 
-test('Scout offers account for housing, the peasant reserve, lumber and formation space',()=>{
+test('Scout offers account for housing, the peasant reserve, legacy lumber costs and formation space',()=>{
   const leader={slots:[null,{id:'footman'}],peasants:Array(9).fill({}),houses:1,gold:900,lumber:900};
   const blocker=()=>offerBlocker(leader,'archer',true);
   assert.equal(blocker(),populationMessage(leader));
@@ -43,10 +43,11 @@ test('Scout offers account for housing, the peasant reserve, lumber and formatio
   assert.equal(blocker(),'');
   leader.peasants=[];
   leader.gold=CARDS.archer.cost+PEASANT_COST-5;
-  leader.lumber=lumberPrice('archer')-10;
-  assert.equal(blocker(),'Need 5 gold and 10 lumber.');
-  leader.gold+=5;leader.lumber+=10;
+  leader.lumber=0;
+  assert.equal(blocker(),'Need 5 gold.');
+  leader.gold+=5;
   assert.equal(blocker(),'');
+  assert.equal(offerBlocker(leader,'archer',true,{frontier:true}),'Need 45 lumber.');
   leader.slots[0]={id:'archer'};
   assert.match(blocker(),/Formation full/);
 });

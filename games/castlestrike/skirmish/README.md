@@ -39,7 +39,7 @@ The outer gate has 2,800 HP and the inner gate has 3,400 HP. Gates take 14% of o
 
 After 20 minutes, the team holding the bridge fires a siege gun every ten seconds. Each shot takes 20% of the nearest gate or tower's maximum health. With all defenses down, each shot takes 8% of the castle's maximum health. Send troops onto the crossing to stop enemy fire. The match ends when a castle falls. Previous saves and replays retain their original defenses.
 
-Upgrade to **Keep III** and select the gold-framed card or press **L**. Each engine costs 720 gold and 130 lumber. Place one per commander. A survivor stays in battle and a destroyed engine returns with the next march. The Armory improves engines. Their special attacks are available from the first march.
+Upgrade to **Keep III** and select the gold-framed card or press **L**. Each engine costs 720 gold. Place one per commander. A survivor stays in battle and a destroyed engine returns with the next march. The Armory improves engines. Their special attacks are available from the first march.
 
 | Kingdom | Engine | Signature attack |
 | --- | --- | --- |
@@ -176,13 +176,13 @@ Each keep tier unlocks one rank at both the Mine and Sawmill. Buy ranks separate
 | II | 180 gold + 100 lumber | 26 | 100 gold + 60 lumber | 18 |
 | III | 270 gold + 160 lumber | 29 | 145 gold + 95 lumber | 21 |
 
-Try hiring one miner and placing a Sun Guard and a Skylark. That leaves 15 gold and 35 lumber before deliveries. Recruits cost both resources once and march again for free. Dismissing a troop refunds both resources in full before the first wave and 75% rounded down afterward. AI commanders pay for their own workers and upgrades. Continuing a match from an older version keeps the existing crew and uses the new delivery rates. Start a new Frontier match to play from zero peasants.
+Try hiring one miner and placing a Sun Guard and a Skylark. That leaves 15 gold and 100 lumber before deliveries. Troops and siege engines cost only gold and march again for free. Save lumber for houses, Keep upgrades, industry and defenses. Dismissing a troop refunds all its gold before the first wave and 75% rounded down afterward. AI commanders pay for their own workers and upgrades. Existing saves and replays retain their original recruitment costs. Start a new Frontier match to play from zero peasants.
 
 ## Formations and bases
 
 Use the **bookmark** in the formation editor to save up to 12 named armies per faction. Each plan remembers placement, orders, siege equipment, promotions and veteran paths. Export a code to share it or import one from another browser.
 
-**Auto-build formation** uses your own gold and lumber. It moves existing troops, buys needed houses and Keep levels, recruits and promotes as funds arrive. Manage your workers and upgrades yourself. Manual formation edits pause the queue. Use the bookmark to resume or cancel it.
+**Auto-build formation** moves existing troops and spends gold to recruit and promote as funds arrive. It also buys any needed houses and Keep levels using gold and lumber. Manage your workers and upgrades yourself. Manual formation edits pause the queue. Use the bookmark to resume or cancel it.
 
 Choose **Formations** on the main menu to practice against a saved army. Pick the faction you want to lead before opening the library. Both sides start at Keep III with equal budgets. The opponent fields the saved army every wave. If you already have an unfinished solo battle, leaving practice returns you to that save.
 
@@ -258,25 +258,29 @@ These effects trigger automatically alongside your faction trait and Keep II tra
 
 When wave 5 marches, the battlefield freezes for up to **20 seconds**. Pick one of your faction’s five heroes. **Duel skills** previews their bridge abilities. Confirm your choice before the timer expires or the first hero listed below joins automatically. The match resumes when all human commanders have chosen or time runs out.
 
-Your hero costs no gold, lumber or population and joins your next march, even if the formation is full. In the lane, heroes move, attack and cast their three basic spells automatically. Select a deployed hero to check ultimate readiness and open **Record** for cast totals.
+Your hero joins the next march for free, even if the formation is full. At level 1 the hero has basic attacks, passive traits and **one unspent spell point**. Tap the portrait on the left to spend it or save it. Lane movement and casting are automatic. Heroes cast only learned spells.
+
+Every enemy unit that dies within **14 meters** of your living hero grants 20 XP, or 50 for a legendary siege engine and 60 for a hero. Allied kills count. Summons and buildings give no XP. Two commanders near the same kill each get full credit. Copies of one hero share progress and count once per kill.
+
+The violet bar under the portrait and the badge above your hero show progress to the next level. Each level grants one spell point, plus health and attack damage. The first level-up takes 80 XP. Level 5 takes 560 total XP and level 11 caps progress at 2,600 XP. A basic spell can reach rank 2 at level 3 and rank 3 at level 5, shortening its base cooldown by 12% per additional rank. The signature spell takes one point and enables Academy combos.
 
 Each of the 30 heroes has a **commander aura** for nearby allied troops in the lane. Cassian’s **Iron Ranks** protects infantry from physical damage, while Mogran’s **Molten Iron** helps infantry and siege engines break gates. Place the hero near the troops you want to strengthen. Only the strongest attacking aura and strongest defensive aura apply to each hit. Auras end when the hero falls.
 
-Your hero's first three marches unlock **Champion**, **Ascendant** and **Legendary** in order. From the third march onward, your hero can use their lane ultimate once per deployment, normally after three basic attacks with an enemy troop in reach.
+**Champion**, **Ascendant** and **Legendary** are the visual forms of the first three marches. At **level 5**, spend one spell point to choose an ultimate. The hero can then cast it once per deployment, normally after three basic attacks with an enemy troop in reach.
 
-Tap your hero card to preview talents while the battle continues. Select **Learn talent** to confirm one free, permanent choice per tier. You can return to an unlocked tier later. Choices affect future marches and duels.
+Tap your hero card to preview talents while the battle continues. Each choice lasts the match. Only the ultimate costs a spell point. The other four talents are free and apply to future marches and duels.
 
-| Wave | Tier | Choose a benefit |
+| Level | Tier | Choose a benefit |
 | ---: | --- | --- |
-| 7 | Passive | More health, harder hits or faster attacks |
-| 12 | Basic spell | Improve one of your three spells |
-| 17 | Ultimate | Keep your starting ultimate or switch to your hero's alternate in both the lane and the duel |
-| 25 | Specialization | Vanguard for durability, Skirmisher for reach or Invoker for shorter cooldowns |
-| 30 | Legendary | Cast your ultimate sooner, heal when you cast or rally for faster attacks |
+| 2 | Passive | More health, harder hits or faster attacks |
+| 3 | Basic spell | Improve one of your three spells |
+| 5 | Ultimate | Choose one of two ultimates for both the lane and the duel |
+| 7 | Specialization | Vanguard for durability, Skirmisher for reach or Invoker for shorter cooldowns |
+| 9 | Legendary | Cast your ultimate sooner, heal when you cast or rally for faster attacks |
 
-Prepare the final talent during **wave 29** to use it in the wave 30 duel. Formation practice keeps the untimed hero choice and two-step talent path. Older saves retain their original rules.
+Formation practice keeps the untimed hero choice and two-step talent path. Older saves retain their original rules.
 
-These are the starting ultimates. Open **Heroes** in the main menu to compare both options for each hero.
+The table lists the first ultimate option. Open **Heroes** in the main menu to compare both options for each hero.
 
 | Faction | Default hero and ultimate | Second choice | Third choice | Fourth choice | Fifth choice |
 | --- | --- | --- | --- | --- | --- |
@@ -289,12 +293,12 @@ These are the starting ultimates. Open **Heroes** in the main menu to compare bo
 
 ### Bridge duels
 
-At **wave 20**, then every **10 waves**, the regular battle pauses. Each commander brings their hero to the bridge for a 1v1, 2v2 or 3v3. The field measures 36 × 22 meters. Teams start 26 meters apart and teammates have 6 meters of separation. After a three-second countdown, attacks deal full damage and basic attacks fire automatically in range. Each hero starts with full health, a passive trait, three basic spells, an ultimate and a dash. AI commanders fight alongside human players.
+At **wave 20**, then every **10 waves**, the regular battle pauses. A horn and a countdown announce the duel throughout the preceding wave. The teams face off for three seconds before combat begins. The arena measures **52 × 30 meters** with eight breakable pillars and two vents. Teams start 32 meters apart, with 7 meters between teammates. Basic attacks fire automatically in range and deal full damage from the start. Each hero enters at full health with a passive trait, three manual basic spells and a dash. Bring a learned ultimate to use it in the duel. AI commanders fight alongside human players.
 
 To try any of the 30 heroes, choose a faction in the main menu and open **Heroes**. Select any combination of talents, then press **Practice duel**. Your AI opponent comes from another faction and uses the same unlocked tiers. Leave with **End practice** or **Esc**. Your saved battle and rank stay intact.
 
 - Move with **WASD**, arrow keys, a click or a tap. Hold and drag on the bridge to steer.
-- Aim with the mouse and press **Q**, **E** or **F** to cast. **R** unlocks four seconds into combat. **Space** dashes toward your aim. Hover a spell or the passive to see its effect.
+- Aim with the mouse and press **Q**, **E** or **F** to cast. A learned ultimate on **R** warms up for four seconds. **Space** dashes toward your aim. Hover a spell or the passive to see its effect.
 - Select **WASD ⇄** to use **Q W E R** for spells and move with clicks or arrow keys. The game remembers your preference.
 - On touch, drag a skill onto a target and release, or tap the skill and then its target. Self-casts take one tap.
 - Take cover behind pillars to block basic attacks and projectiles. Break them with spells or aim a ground effect behind them. Leave glowing vents before they erupt to avoid a slow and armor break.
@@ -338,7 +342,7 @@ The bronze bridge emblem fills blue or red as control shifts. When both sides oc
 
 In formation view, choose a recruit and move the pointer to preview placement bonuses. A star marks a bonus at the current position. A shield marks Sunwall protection and orange chevrons show Pack Hunt. Purple hearts show Soul Harvest range at launch. Green hearts indicate Wild Bloom range and gold shields indicate Last Vow range. Battle movement can change that distance. **Repeat** or holding Shift leaves the same troop selected after purchase while you can afford more. Card badges show how many copies you have in formation.
 
-During combat, open **Scout** to review each enemy commander's last wave and next march time. Select a troop to inspect its abilities or tap **Counter** beside it to see a response from your own unlocked roster. Check the cost, then select the recruit to go to the board. You spend gold and lumber when you place the troop. Existing saves collect reports starting with the next deployment.
+During combat, open **Scout** to review each enemy commander's last wave and next march time. Select a troop to inspect its abilities or tap **Counter** beside it to see a response from your own unlocked roster. Check the cost, then select the recruit to go to the board. You spend gold when you place the troop. Existing saves collect reports starting with the next deployment.
 
 Turn off **Combat text** in Battle effects to hide damage, healing and special names. The full map and reduced motion mode omit this text. **Blood and splatter** controls blood trails and fallen troops. Reduced motion also skips the close-up when a castle falls. At the end of the game, the report counts actual deployments by all commanders and excludes summoned guards.
 

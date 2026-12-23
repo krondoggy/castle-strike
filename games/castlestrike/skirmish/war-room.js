@@ -136,7 +136,7 @@ export function initWarRoom({match,order,price}){
     const kit=KITS[selected],stat=fittedProfile({...siege,maxHp:siege.hp},selected);
     $('kit-info').innerHTML='<strong>'+(kit?.name||siege.name)+'</strong><span>Base · '+stat.maxHp+
       ' HP · '+stat.damage+' damage · '+stat.range+' m</span><p>'+(kit?.text||siege.text)+'</p>';
-    const missing=slot<0,wood=lumberPrice(siege.id),same=!missing&&l.slots[slot]?.siegeKit===selected;
+    const missing=slot<0,wood=lumberPrice(siege.id,m),same=!missing&&l.slots[slot]?.siegeKit===selected;
     const reason=l.keep<2?'Requires Keep II':same?'Equipped':!missing?'':population(l)>=populationLimit(l)?'Population full':
       gold<siege.cost||l.lumber<wood?'Need resources':emptySlot(l,siege.id,selected)===undefined?'No room':'';
     $('kit-stock').innerHTML=missing?price(siege.cost,wood):'Free · Next march';

@@ -8,6 +8,8 @@ import { inspectUnit } from '../skirmish/inspection.js';
 import { serviceSheet } from '../skirmish/reports.js';
 import { createReferee } from '../skirmish/friendly-match.js';
 import { replica } from '../skirmish/online.js';
+import { heroLevel, SPELL_TIER } from '../skirmish/lane-training.js';
+import { recording, playback } from '../skirmish/replay.js';
 
 function battle(id,teamSize=1){
   const g=teams({frontier:true,evolution:false,faction:CARDS[id].faction,opponentFaction:'alliance',teamSize,humans:[0,3]});
@@ -180,7 +182,7 @@ test('Winter Spear follows the firing line on both banks and Twin Moons seeks th
   }
 });
 
-test('A wave-seven talent chosen in the east is replayed by the host, guest and reconnecting client',()=>{
+test('East-side spell points and talents earned in combat match for the host, guest, reconnect and replay',()=>{
   let now=0;
   const referee=createReferee({teamSize:1,faction:'alliance',opponentFaction:'storm',seed:87,id:'heroes',
     hostName:'Ada',guestName:'Jax',now:()=>now});
@@ -194,20 +196,42 @@ test('A wave-seven talent chosen in the east is replayed by the host, guest and 
   send(recruit('tor'));
   referee(0,'order',{cmd:recruit('paladin')});
   const choice={type:'learn',tier:0,choice:2};
+  const spell={type:'learn',tier:SPELL_TIER,choice:2};
+  const sync=()=>{
+    west.sync(referee(0,'sync',{after:west.offset}));
+    east.sync(referee(3,'sync',{after:east.offset}));
+  };
+  send(spell);
+  assert.throws(()=>send({...spell,choice:1}));
   assert.throws(()=>send(talent('tor',2,1)));
   assert.throws(()=>send(choice));
   now+=35000;
-  west.sync(referee(0,'sync',{after:west.offset}));east.sync(referee(3,'sync',{after:east.offset}));
+  sync();
   assert.equal(ownerHero(east.state).heroStage,1);
+  assert.equal(east.state.muster.leaders[0].heroXp,0);
+  assert.deepEqual(east.state.muster.leaders[0].spellRanks,[0,1,0,0]);
   assert.throws(()=>send(choice));
   now+=35000;
+  sync();
+  assert.equal(east.state.wave,7);
+  assert.throws(()=>send(choice));
+  for(let t=0;t<5&&heroLevel(east.state.muster.leaders[0])<2;t++){
+    now+=35000;
+    sync();
+  }
+  assert.equal(heroLevel(east.state.muster.leaders[0]),2);
   assert.throws(()=>send({...choice,seat:0}));
   send(choice);
+  send({...spell,choice:1});
   assert.throws(()=>send({...choice,choice:1}));
-  west.sync(referee(0,'sync',{after:west.offset}));east.sync(referee(3,'sync',{after:east.offset}));
+  assert.throws(()=>send({...spell,choice:3}));
+  sync();
   const fresh=replica(referee(3,'sync'));
-  assert.equal(east.state.wave,7);
+  assert.deepEqual(east.state.muster.leaders[0].spellRanks,[1,1,0,0]);
   assert.deepEqual(east.state.muster.leaders[0].build,[2,0,0,0,0]);
   assert.deepEqual(east.state.muster.leaders[0],west.state.muster.leaders[3]);
   assert.deepEqual(fresh.state.muster.leaders[0],east.state.muster.leaders[0]);
+  const tape=recording({state:fresh.state,seat:3,online:true});
+  const replayed=playback(tape).advance(tape.ticks);
+  assert.deepEqual(replayed.muster.leaders[0],east.state.muster.leaders[0]);
 });

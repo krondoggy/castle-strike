@@ -1,4 +1,5 @@
 import { CARDS, HERO_OPTIONS, heroReady } from './armies.js';
+import { training } from './lane-training.js';
 import { fits, pointOf, isSlot, setPoint, RANKS, FILES } from './board.js';
 
 // An exact position is useful in practice. In a live game a single click
@@ -39,6 +40,10 @@ export function draftHero(s,i,cmd){
     l.heroReserve=p;
   }
   l.heroChoice=d.id;
+  if(training(s.muster)){
+    l.heroXp=0;
+    return {ok:true,message:d.name+' joins at level 1. Choose a spell from the portrait on the left.'};
+  }
   return {ok:true,message:d.name+' joins your next march. Tap the hero card to choose talents.'};
 }
 export function validDraft(s,l,i){

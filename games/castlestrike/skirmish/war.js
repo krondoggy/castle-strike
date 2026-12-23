@@ -19,6 +19,8 @@ import { TACTICS } from './battle-plans.js';
 import { SYNERGIES } from './synergies.js';
 import { initDuelRewards } from './reward-ui.js';
 import { readyTier, TIERS } from './evolution.js';
+import { heroLevel } from './lane-training.js';
+import { initHeroTraining,levelBadge } from './hero-training-ui.js';
 import { PRIZE_NAMES } from './objectives.js';
 import { watchDefenses, defenseLabel } from './defenses.js';
 import { initScout } from './scout.js';
@@ -68,7 +70,10 @@ const params=new URLSearchParams(location.search);
 const frontier=document.body.dataset.mode==='frontier';
 const full=leader=>frontier&&population(leader)>=populationLimit(leader);
 const SAVE_KEY=frontier?FRONTIER_KEY:KEY;
-const costLabel=id=>price(id)+'g'+(frontier?' '+lumberPrice(id)+'L':'');
+const costLabel=id=>{
+  const wood=lumberPrice(id,game?.state.muster);
+  return price(id)+'g'+(wood?' '+wood+'L':'');
+};
 document.body.classList.toggle('frontier',frontier);
 if(frontier){
   $('tip').innerHTML='<span class="starting-facts">'+
@@ -236,7 +241,7 @@ const refreshScout=initScout({show,match:()=>game.state,choose:id=>pickCard(id,f
   const s=game.state;
   book(factionOf(s,i),id,s.muster.leaders[i].lastMarch.wave,'enemy',{sighting:tier});
 }});
-const book=initBook(show,(id,lesson)=>audio.signature(id,{lesson},true),frontier);
+const book=initBook(show,(id,lesson)=>audio.signature(id,{lesson},true),frontier,()=>menuOpen()?null:game?.state.muster);
 function selectedUnit(){
   return inspectUnit(game.state,selected===null?inspected:{commander:0,slot:selected});
 }
@@ -265,6 +270,7 @@ const openForge=initSmithy({show,order,match:()=>game.state,selected:()=>selecte
 });
 const workforce=frontier?initWorkforce({order,confirmAction,match:()=>game.state,visit:()=>setView(true,false,0,true)}):null;
 const heroes=frontier?initHeroes({show,order,match:()=>game?.state,practice:(id,build)=>duel.practice(id,build),leader:()=>!menuOpen()&&!finished?game?.state.muster.leaders[0]:null}):null;
+const trainer=frontier?initHeroTraining({match:()=>game.state,order,notify,audio,openTalents:id=>heroes.open(id)}):null;
 const draft=frontier?initHeroChoice({show,
   match:()=>!menuOpen()&&!finished&&!game?.result?game:null,
   claim:id=>order('hero',{id}),
@@ -363,7 +369,7 @@ const disable=(node,disabled)=>{if(node.disabled!==disabled)node.disabled=disabl
 const attr=(node,key,value)=>{if(node.getAttribute(key)!==value)node.setAttribute(key,value);};
 const edits=formationHistory();
 const mastery=frontier?createMastery({show,faction:()=>faction}):null;
-const duel=frontier?initBridgeDuel(()=>game):null;
+const duel=frontier?initBridgeDuel(()=>game,audio):null;
 const dayClock=frontier?skyClock($('day-clock')):null;
 const cinema=frontier?createPlayback({show,duel,prepare(s){prepareField(s);return field;}}):null;
 const library=frontier?initFormationLibrary({
@@ -386,7 +392,7 @@ function roster(s){
   const l=s.muster.leaders[0],root=$('roster');
   const deck=frontier?[...armyDeck(l),LEGEND[s.faction]]:TROOPS[s.faction];
   root.dataset.hero=l.heroChoice||'';
-  root.innerHTML=deck.map((d,i)=>card(d,i,frontier)).join('');
+  root.innerHTML=deck.map((d,i)=>card(d,i,frontier,s.muster)).join('');
   for(const node of root.children){
     const d=UNIT_MAP[node.dataset.unit];
     node.dataset.hint=d.name+' · '+d.job+'\n'+d.ability+' · '+d.text+(d.legendary?'\nOne per commander. A survivor stays in battle until defeated.':'');
@@ -495,7 +501,7 @@ function previewOrders(army,choice){
   const plan=openingPlan(army,choice);
   const {guard,ranged}=plan;
   for(const b of all('#opening-orders button'))b.setAttribute('aria-pressed',String(b.dataset.plan===choice));
-  $('plan-cost').textContent=guard?'Spend '+plan.gold+' gold and '+plan.lumber+' lumber at the start.':
+  $('plan-cost').textContent=guard?'Spend '+plan.gold+' gold at the start.':
     'Start with your full treasury and give every order yourself.';
   $('brief-crew').textContent=!guard?'Hire a miner':ranged?'1 miner':'1 miner + 1 woodcutter';
   $('crew-orders').textContent=!guard?'Open your keep and spend '+PEASANT_COST+' gold. Add a woodcutter for lumber.':
@@ -731,7 +737,7 @@ function pickCard(id,toggle=true){
     base.openKeep('You have '+PEASANT_COST+' gold set aside for your first peasant.',false);return;
   }
   if(frontier){
-    const wait=recruitWait(s.muster.leaders[0],id,Math.round(timeToTurn(s)*10));
+    const wait=recruitWait(s.muster.leaders[0],id,Math.round(timeToTurn(s)*10),s.muster);
     if(wait){notify(wait);audio.play('deny');return;}
   }else if(s.gold<price(id)){
     notify('Need '+(price(id)-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;
@@ -748,7 +754,7 @@ function choose(j,shift=false,point){
     const id=recruit;
     if(order('recruit',{id,slot:j,point})){
       if((repeat||shift)&&!UNIT_MAP[id].hero&&!UNIT_MAP[id].legendary&&!full(game.state.muster.leaders[0])&&spendableGold(game.state.muster.leaders[0])>=price(id)&&me().includes(null)&&
-        (!frontier||game.state.muster.leaders[0].lumber>=lumberPrice(id))){
+        (!frontier||game.state.muster.leaders[0].lumber>=lumberPrice(id,game.state.muster))){
         recruit=id;updateHud();
       }
     }
@@ -812,7 +818,10 @@ $('dismiss').onclick=()=>{
   const slot=selected;
   if(me()[slot]?.id===game.state.muster.leaders[0].heroChoice)return;
   if(beforeMarch(game.state))order('sell',{slot});
-  else confirmAction('Dismiss '+UNIT_MAP[me()[slot].id].name+'?', 'Remove this troop from future waves for '+refund(game.state,me()[slot])+' gold'+(frontier?' and '+lumberRefund(game.state,me()[slot])+' lumber':'')+'.', 'Dismiss',()=>order('sell',{slot}));
+  else{
+    const wood=lumberRefund(game.state,me()[slot]);
+    confirmAction('Dismiss '+UNIT_MAP[me()[slot].id].name+'?', 'Remove this troop from future waves for '+refund(game.state,me()[slot])+' gold'+(wood?' and '+wood+' lumber':'')+'.', 'Dismiss',()=>order('sell',{slot}));
+  }
 };
 if(!frontier)all('[data-site],[data-mine]').forEach(b=>b.onclick=()=>order('mine',{site:Number(b.dataset.site??b.dataset.mine)}));
 $('roster').onclick=e=>{const b=e.target.closest('[data-unit]');if(b)pickCard(b.dataset.unit);};
@@ -1043,44 +1052,61 @@ function layout(){
 }
 function waveFlash(s){
   const pair=(s.wave-1)%teamSize(s);
-  audio.play('wave');
   const flash=$('wave-flash');
-  flash.textContent='Wave '+s.wave+'   ·   '+NAMES[pair]+' vs '+NAMES[pair+3];
+  if(s.muster.heroDraft&&!s.muster.practice&&isDuelWave(s.wave+1)){
+    flash.hidden=true;
+    return;
+  }
+  audio.play('wave');
+  const standard=i=>{
+    const seat=document.createElement('span'),crest=document.createElement('i');
+    crest.className='crest '+s.muster.leaders[i].faction;
+    seat.append(crest,NAMES[i]);
+    return seat;
+  };
+  const number=document.createElement('b');
+  number.textContent='Wave '+s.wave;
+  flash.replaceChildren(standard(pair),number,standard(pair+3));
   if(s.muster.frontier&&s.muster.tick<BRIDGE_GUNS&&BRIDGE_GUNS-s.muster.tick<=WAVE)
     flash.textContent='Hold the bridge · Siege guns in '+Math.ceil((BRIDGE_GUNS-s.muster.tick)/10)+'s';
-  if(s.muster.heroDraft&&!s.muster.practice&&isDuelWave(s.wave+1))
-    flash.textContent='Bridge duel next · Wave '+(s.wave+1);
   flash.hidden=false; clearTimeout(flashTimer);flashTimer=setTimeout(()=>flash.hidden=true,2350);
 }
 const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% speed',harvest:'In Soul Harvest range at launch',
     bloom:'In Wild Bloom range at launch',vow:'In Last Vow range at launch'};
-function renderMarkers(slots,summary){
+function renderMarkers(slots,summary,only){
   const leader=game.state.muster.leaders[0];
   const placing=recruit||slots[selected]?.id,plan=placing&&selected!==null?slots.slice():slots;
   if(placing&&selected!==null)plan[selected]=null;
-  slots.forEach((unit,j)=>{
+  function marker(unit,j){
     const cell=$('board').children[j],mini=$('mini').children[j];
     const point=pointOf(j,unit),guide=gridSlot(point);
     const kit=KITS[unit?.siegeKit];
     const label='Row '+(1+fileOf(guide))+', rank '+(1+rankOf(guide))+(rankOf(guide)===0?' rear':rankOf(guide)===RANKS-1?' front':'')+', '+(unit?(kit?.name||UNIT_MAP[unit.id].name)+' rank '+unit.rank:'empty');
     const shield=marchShield(leader,j),hasPack=pack(slots,j);
-    if(shield)summary.count++;
-    if(hasPack)summary.paired++;
+    if(only===undefined){
+      if(shield)summary.count++;
+      if(hasPack)summary.paired++;
+    }
     const hint=placing&&!unit&&fits(plan,point,-1,placing)?placementHint(plan,j,placing,point,leader.tradition):'';
     const aura=game.state.muster.battlePlans&&leader.heroChoice&&unit&&formationAura(leader,j);
     const showAura=aura&&slots[selected]?.id===leader.heroChoice;
+    const level=unit&&unit.id===leader.heroChoice&&leader.heroXp!==undefined?heroLevel(leader):0;
+    const badge=level?levelBadge(leader):'';
+    if(level)summary.heroSlot=j;
     const tags=(hint?' hint '+hint:'')+(rankOf(guide)===RANKS-1?' front':'')+(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'')+(showAura?' aura-target':'');
     for(const b of [cell,mini]){
       locateMarker(b,point,unit?.id);
       const css='square'+tags;
       if(b.className!==css)b.className=css;
-      const title=label+(hint?' · '+hints[hint]:'')+(shield?' · '+shield+' shield':hasPack?' · +15% attack speed':'')+
+      const title=label+(level?' · Level '+level+' · '+leader.heroXp+' total XP':'')+(hint?' · '+hints[hint]:'')+(shield?' · '+shield+' shield':hasPack?' · +15% attack speed':'')+
         (unit?.tactic?' · '+TACTICS[unit.tactic].name:'')+(aura?' · '+aura.name+' at launch':'');
       if(b.getAttribute('aria-label')!==title){b.title=unit?title:'';b.setAttribute('aria-label',title);}
     }
-    setHTML(cell,unit?portrait(unit.id)+(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':'')+(kit?'<em class="kit-tag">'+kit.short+'</em>':'')+(unit.tactic?tacticMark(unit.tactic):''):'');
-    setHTML(mini,unit?portrait(unit.id):'');
-  });
+    setHTML(cell,unit?portrait(unit.id)+badge+(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':'')+(kit?'<em class="kit-tag">'+kit.short+'</em>':'')+(unit.tactic?tacticMark(unit.tactic):''):'');
+    setHTML(mini,unit?portrait(unit.id)+badge:'');
+  }
+  if(only===undefined)slots.forEach(marker);
+  else marker(slots[only],only);
 }
 function formation(s){
   const slots=me(),edit=field.editing;
@@ -1089,9 +1115,15 @@ function formation(s){
   // The same formation appears on the large board and its miniature. A
   // countdown tick, a delivery or a hit in the lane doesn't change either.
   const order=s.muster.log.at(-1);
+  const xp=s.muster.leaders[0].heroXp;
   if(!lastBoard||lastBoard.order!==order||lastBoard.selected!==selected||lastBoard.recruit!==recruit){
-    lastBoard={order,selected,recruit,count:0,paired:0,units:slots.filter(Boolean)};
+    lastBoard={order,selected,recruit,xp,count:0,paired:0,units:slots.filter(Boolean)};
     renderMarkers(slots,lastBoard);
+  }else if(lastBoard.xp!==xp){
+    // One nearby death only changes the hero marker, not the whole grid.
+    lastBoard.xp=xp;
+    if(lastBoard.heroSlot!==undefined)renderMarkers(slots,lastBoard,lastBoard.heroSlot);
+    lastBoard.tier=null;
   }
   const {count,paired,units}=lastBoard,total=units.length;
   const army=ARMIES[s.faction];
@@ -1180,7 +1212,10 @@ function formation(s){
     disable($('rank'),!!path||spendableGold(s.muster.leaders[0])<cost);
     changeText('rank',path?'Veteran':p.rank===3?'Choose path':(p.rank===2?'Evolve':'Promote')+' · '+cost+'g');
     hide($('dismiss'),p.id===s.muster.leaders[0].heroChoice);
-    if(!$('dismiss').hidden)changeText('dismiss','Dismiss · +'+refund(s,p)+'g'+(frontier?' '+lumberRefund(s,p)+'L':''));
+    if(!$('dismiss').hidden){
+      const wood=lumberRefund(s,p);
+      changeText('dismiss','Dismiss · +'+refund(s,p)+'g'+(wood?' '+wood+'L':''));
+    }
   }
   disable($('march'),s.status==='preparation'&&!total);
   changeText('march',opening(s)?(edit&&!field.baseOnly?'My base':'Set formation'):
@@ -1191,7 +1226,7 @@ function refreshRoster(leader,wave,board){
   // Orders (including training), new matches and changing the selected card
   // replace the board. Grave Tithe can increase yields between orders.
   const budget=spendableGold(leader),yieldGold=frontier&&loadSize(leader,'gold');
-  const tier=game.state.muster.evolution&&leader.heroChoice?readyTier(game.state.wave,leader.build):-1;
+  const tier=game.state.muster.evolution&&leader.heroChoice?readyTier(game.state.wave,leader.build,leader):-1;
   if(board.budget===budget&&board.lumber===leader.lumber&&board.wave===wave&&board.yieldGold===yieldGold&&board.tier===tier)return;
   board.tier=tier;
   board.yieldGold=yieldGold;
@@ -1215,31 +1250,31 @@ function refreshRoster(leader,wave,board){
       setHTML(card.querySelector('.purchase'),lock?'<i class="lock"></i>Wave 5':'Free ✦');
       continue;
     }
-    const stats=recruited&&!leader.heroReserve?inspectUnit(game.state,{commander:0,slot:leader.slots.findIndex(p=>p?.id===u.id)}).stats:profile(u.id,1,wave,false,leader.forge);
+    const level=u.hero&&leader.heroXp!==undefined?heroLevel(leader):undefined;
+    const stats=recruited&&!leader.heroReserve?inspectUnit(game.state,{commander:0,slot:leader.slots.findIndex(p=>p?.id===u.id)}).stats:profile(u.id,1,wave,false,leader.forge,level);
     setHTML(card.querySelector('.stats'),glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
-    const tier=leader.skills[u.id]||0;
-    setHTML(card.querySelector('.skill-pips'),'<i></i>'.repeat(tier));
+    setHTML(card.querySelector('.skill-pips'),'<i></i>'.repeat(leader.skills[u.id]||0));
     card.classList.toggle('locked',lock||!!max&&!frontier);
     card.classList.toggle('talented',!!recruited);
     card.classList.toggle('talent-ready',!!recruited&&tier>=0);
     if(frontier&&u.hero){
       card.dataset.recruitLabel??=card.getAttribute('aria-label');
-      attr(card,'aria-label',recruited?u.name+' · '+FORMS[nextHeroStage(leader)]+' · Hero talents':card.dataset.recruitLabel);
+      attr(card,'aria-label',recruited?u.name+' · '+(level?'Level '+level:FORMS[nextHeroStage(leader)])+' · Hero talents':card.dataset.recruitLabel);
     }
-    card.classList.toggle('poor',!recruited&&(atLimit||budget<price(u.id)||frontier&&leader.lumber<lumberPrice(u.id)||lock||!!max));
+    card.classList.toggle('poor',!recruited&&(atLimit||budget<price(u.id)||frontier&&leader.lumber<lumberPrice(u.id,game.state.muster)||lock||!!max));
     attr(card,'aria-pressed',String(recruit===u.id));
     const badge=card.querySelector('.copies');
     hide(badge,!copies);
     if(badge.textContent!==String(copies))badge.textContent=copies;
     if(frontier){
       const node=card.querySelector('.recruit-eta');
-      const due=pending&&!lock&&!max?recruitTicks(leader,u.id,turnTicks,pending):0;
+      const due=pending&&!lock&&!max?recruitTicks(leader,u.id,turnTicks,pending,game.state.muster):0;
       const soon=due>0&&Number.isFinite(due);
       hide(node,!soon);
       if(soon)board.countdowns.push({node,at:game.state.muster.tick+due});
     }
-    setHTML(card.querySelector('.purchase'),recruited?((game.state.muster.evolution?tier<0:leader.heroTalents)?'Hero '+['','I','II','III'][nextHeroStage(leader)]+' ›':'Talents ✦'):max?'Recruited':lock?'<i class="lock"></i>'+keepName(unlock(u)):
-      frontier?purchase(u.id,leader,price(u.id)):'<i class="coin"></i>'+price(u.id));
+    setHTML(card.querySelector('.purchase'),recruited?(level?'Lv '+level+(tier>=0?' ✦':' ›'):(game.state.muster.evolution?tier<0:leader.heroTalents)?'Hero '+['','I','II','III'][nextHeroStage(leader)]+' ›':'Talents ✦'):max?'Recruited':lock?'<i class="lock"></i>'+keepName(unlock(u)):
+      frontier?purchase(u.id,leader,price(u.id),game.state.muster):'<i class="coin"></i>'+price(u.id));
   }
 }
 function updateHud(){
@@ -1248,6 +1283,7 @@ function updateHud(){
   if($('roster').dataset.hero!==(leaders[0].heroChoice||''))roster(s);
   draft?.refresh();
   heroes?.refresh();
+  trainer?.refresh(s);
   const counts=leaders.map(()=>0);
   for(const u of s.units)counts[u.commander]++;
   if(s.wave!==shownWave){
@@ -1262,7 +1298,7 @@ function updateHud(){
       edits.reset();
       if(field.editing)notify(leaders[0].sent?'Your first wave is marching':'No troops sent. Your next turn is in '+clock(Math.ceil(timeToTurn(s)))+'.');
     }
-    if(m.evolution&&leaders[0].heroChoice){
+    if(m.evolution&&leaders[0].heroChoice&&leaders[0].heroXp===undefined){
       const unlock=TIERS.find(t=>t.wave===s.wave&&t.wave!==30);
       if(unlock||s.wave===29)notify(s.wave===29?'Pick your legendary talent for wave 30':unlock.name+' unlocked · Tap your hero card');
     }
@@ -1272,9 +1308,11 @@ function updateHud(){
   const payment=frontier?leaders[0].delivery?.tick:Math.floor(m.tick/100);
   if(payment!==paid){paid=payment;audio.play('pay');}
   const first=opening(s),eta=Math.ceil(timeToWave(s));
+  duel?.warn(m.heroDraft&&!m.practice&&isDuelWave(s.wave+1)&&!finished&&!m.interlude?s:null,eta);
   // The seal counts launched waves. While preparing, it previews wave one.
   changeText('wave-number',s.wave||1);
-  changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':first?'Starts in':'Next in');
+  changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':first?'Starts in':
+    m.heroDraft&&!m.practice&&isDuelWave(s.wave+1)?'Duel in':'Next in');
   changeText('clock',prep?'Ready':finished?clock(s.time):clock(eta));
   changeText('elapsed',clock(s.time));
   dayClock?.(s.time);
@@ -1501,7 +1539,7 @@ function frame(now) {
   game.update(phase?elapsed:(opening(s)?elapsed:dt)*s.speed);
   if(duel&&s.muster.interlude?.kind==='duel'&&s.status==='playing'&&!game.result){
     if(!duel.active){
-      clearDrag();clearHints();draft.reset();audio.setActivity({paused:true});
+      clearDrag();clearHints();draft.reset();trainer.close();audio.setActivity({paused:true});
       if(!game.online)save();
     }
     duel.draw(s,dt);

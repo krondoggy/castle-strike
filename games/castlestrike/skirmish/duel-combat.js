@@ -1,7 +1,8 @@
 import { HERO_OPTIONS } from './armies.js';
-import { DUEL_RADIUS as RADIUS, DUEL_X as X, DUEL_Z as Z, DUEL_SPAWN, R_WARMUP } from './duel-skills.js';
+import { DUEL_RADIUS as RADIUS, R_WARMUP } from './duel-skills.js';
 import { emptyBuild, fighterKit } from './evolution.js';
-import { pillars,PILLAR_HP,intercept,obstacle,outside,stopAtStone,waypoint,VENTS,untilFlare,WARNING } from './duel-terrain.js';
+import { training, ULTIMATE_TIER } from './lane-training.js';
+import { arenaBounds,pillars,PILLAR_HP,intercept,obstacle,outside,stopAtStone,waypoint,VENTS,untilFlare,WARNING } from './duel-terrain.js';
 export { DUEL_SKILLS } from './duel-skills.js';
 
 // Distances are in arena meters. All durations, including cooldowns and
@@ -17,23 +18,29 @@ export function duelHero(l){
   const choices=HERO_OPTIONS[l.faction];
   return choices.find(h=>h.id===l.heroChoice)?.id||choices[0].id;
 }
-function fighter(l,seat,size,evolved){
+function fighter(m,seat,{spawn,spacing}){
+  const l=m.leaders[seat],evolved=m.evolution===true;
   const identity={unitId:duelHero(l),...(evolved?{build:Array.isArray(l.build)?l.build.slice():emptyBuild()}:{})};
   const spec=fighterKit(identity),side=seat<3?1:-1;
+  // Live duels keep the chosen ultimate. Practice and archived matches
+  // have no lane XP and retain the original four-spell loadout.
+  const locked=training(m)&&l.heroXp!==undefined&&!l.build?.[ULTIMATE_TIER];
   return {seat,team:team(seat),...identity,heroStage:Math.min(3,1+(l.heroMarches||0)),
     ...(evolved?{resolve:0,combo:0}:{}),
-    x:-side*DUEL_SPAWN,z:6*(seat%3-(size-1)/2),heading:side*Math.PI/2,radius:RADIUS,
+    ...(locked?{ultimateLocked:true}:{}),
+    x:-side*spawn,z:spacing*(seat%3-(m.teamSize-1)/2),heading:side*Math.PI/2,radius:RADIUS,
     hp:spec.maxHp,maxHp:spec.maxHp,shield:0,ward:0,goal:null,
-    cd:{q:0,w:0,e:0,r:spec.r.warmup,dash:0,basic:0},
+    cd:{q:0,w:0,e:0,r:locked?0:spec.r.warmup,dash:0,basic:0},
     stun:0,slow:0,root:0,haste:0,broken:0,curse:0,rally:0,burn:null,attack:0,damage:0,kills:0};
 }
 export function createDuel(s){
-  const {leaders,teamSize}=s.muster,fighters=[];
+  const {teamSize}=s.muster,fighters=[];
+  const version=s.muster.laneTraining?3:2,arena=arenaBounds(version);
   for(const start of [0,3])for(let i=start;i<start+teamSize;i++)
-    fighters.push(fighter(leaders[i],i,teamSize,s.muster.evolution===true));
-  return {kind:'duel',version:2,wave:s.wave,tick:0,start:START,end:LIMIT,duration:LIMIT+VERDICT,winner:null,
+    fighters.push(fighter(s.muster,i,arena));
+  return {kind:'duel',version,wave:s.wave,tick:0,start:START,end:LIMIT,duration:LIMIT+VERDICT,winner:null,
     difficulty:s.difficulty||'normal',fighters,shots:[],effects:[],zones:[],serial:0,
-    ...(s.muster.evolution===true?{cover:pillars()}:{})};
+    ...(s.muster.evolution===true?{cover:pillars(version)}:{})};
 }
 const reflect=v=>v? -v:0;
 function mirrored(item){
@@ -57,10 +64,13 @@ export function mirrorDuel(d){
 const member=(d,i)=>d.fighters.find(f=>f.seat===i);
 const alive=f=>f.hp>0;
 const data=(d,p)=>fighterKit(member(d,p.seat))[p.action];
-const point=(x,z)=>({x:clamp(x,X),z:clamp(z,Z)});
-function toward(from,to,length){
+function point(d,x,z){
+  const {X,Z}=arenaBounds(d.version);
+  return {x:clamp(x,X),z:clamp(z,Z)};
+}
+function toward(d,from,to,length){
   const dx=to.x-from.x,dz=to.z-from.z,dist=Math.hypot(dx,dz),k=dist?Math.min(1,length/dist):0;
-  return point(from.x+dx*k,from.z+dz*k);
+  return point(d,from.x+dx*k,from.z+dz*k);
 }
 function effect(d,f,kind,target,radius,color,from=target,life=5){
   if(d.effects.length>=72)d.effects.shift();
@@ -99,7 +109,7 @@ function bless(d,f,spec){
 }
 function cast(d,f,action,aim){
   const kit=fighterKit(f),spec=kit[action],trait=kit.trait;
-  const pos=toward(f,aim,spec.range),angle=Math.atan2(aim.x-f.x,aim.z-f.z);
+  const pos=toward(d,f,aim,spec.range),angle=Math.atan2(aim.x-f.x,aim.z-f.z);
   f.cd[action]=spec.cooldown;
   if(spec.range)f.heading=angle;
   if(action==='dash'){
@@ -138,10 +148,11 @@ export function duelOrder(d,seat,cmd){
   if((x!==undefined||z!==undefined)&&(!Number.isFinite(x)||!Number.isFinite(z)))return no('Aim inside the arena.');
   if(action==='stop'){f.goal=null;return {ok:true,message:'Holding position.'};}
   if(action!=='move'&&!ACTIONS.includes(action))return no('Unknown duel order.');
+  if(action==='r'&&f.ultimateLocked)return no('Learn an ultimate in the lane first.');
   const skill=fighterKit(f)[action];
   const self=skill?.range===0&&x===undefined;
   if(!self&&x===undefined)return no('Aim inside the arena.');
-  const aim=self?point(f.x,f.z):point(x,z);
+  const aim=self?point(d,f.x,f.z):point(d,x,z);
   if(action==='move'){
     f.goal=aim;
     return {ok:true,message:'Moving.'};
@@ -151,28 +162,29 @@ export function duelOrder(d,seat,cmd){
   if(action==='dash'&&f.root)return no('Rooted.');
   if(f.cd[action])return no(skill.name+' is recharging.');
   if((skill.speed||action==='dash')&&distance(f,aim)<.001)return no('Aim away from your hero.');
-  if(d.cover&&action==='dash'&&distance(f,stopAtStone(d.cover,f,toward(f,aim,skill.range),f.radius))<.05)
+  if(d.cover&&action==='dash'&&distance(f,stopAtStone(d.cover,f,toward(d,f,aim,skill.range),f.radius))<.05)
     return no('Pillar in the way.');
   cast(d,f,action,aim);
   return {ok:true,message:skill.name};
 }
 
-function walk(f,cover){
+function walk(d,f){
   if(!f.goal||f.stun||f.root)return;
+  const {cover}=d;
   const step=fighterKit(f).speed*(f.slow ? .5 : 1)*(f.haste?1.35:1);
   const next=cover?waypoint(cover,f):f.goal;
   if(!f.attack&&distance(f,next)>.001)f.heading=Math.atan2(next.x-f.x,next.z-f.z);
-  Object.assign(f,toward(f,next,step));
+  Object.assign(f,toward(d,f,next,step));
   if(cover)outside(cover,f,f.radius);
   if(distance(f,f.goal)<.001)f.goal=null;
 }
-function separate(fighters){
+function separate(d,fighters){
   for(let i=0;i<fighters.length;i++)for(let j=i+1;j<fighters.length;j++){
     const a=fighters[i],b=fighters[j],dist=distance(a,b),push=(a.radius+b.radius-dist)*.5;
     if(push<=0)continue;
     const dx=(dist?(b.x-a.x)/dist:1)*push,dz=(dist?(b.z-a.z)/dist:0)*push;
-    Object.assign(a,point(a.x-dx,a.z-dz));
-    Object.assign(b,point(b.x+dx,b.z+dz));
+    Object.assign(a,point(d,a.x-dx,a.z-dz));
+    Object.assign(b,point(d,b.x+dx,b.z+dz));
   }
 }
 const nearest=f=>(a,b)=>distance(f,a)-distance(f,b)||a.seat-b.seat;
@@ -234,6 +246,7 @@ function travel(d,p,hits,blocks){
     return false;
   }
   p.x+=dx*travel;p.z+=dz*travel;p.left-=travel;
+  const {X,Z}=arenaBounds(d.version);
   return p.left>1e-8&&Math.abs(p.x)<=X+p.radius&&Math.abs(p.z)<=Z+p.radius;
 }
 function detonate(d,p,hits,blocks){
@@ -291,7 +304,7 @@ function resolve(d,{f,foe,spec,spell}){
     return;
   }
   if(spec.pull){
-    const to=toward(foe,f,spec.pull);
+    const to=toward(d,foe,f,spec.pull);
     Object.assign(foe,d.cover?stopAtStone(d.cover,foe,to,foe.radius):to);
   }
   if(spec.burn)foe.burn={seat:f.seat,life:20,damage:spec.burn/4};
@@ -339,8 +352,8 @@ export function stepDuel(d,humans=[]){
   const intents=[];
   for(const f of live)if(!humans.includes(f.seat))bot(d,f,live,intents);
   for(const intent of intents)duelOrder(d,intent.seat,intent);
-  for(const f of live)walk(f,d.cover);
-  separate(live);
+  for(const f of live)walk(d,f);
+  separate(d,live);
   if(d.cover)for(const f of live)outside(d.cover,f,f.radius);
   for(const f of live)autoAttack(d,f,live.filter(t=>t.team!==f.team).sort(nearest(f)),hits);
   d.shots=d.shots.filter(p=>travel(d,p,hits,blocks));
@@ -395,7 +408,7 @@ function dodge(d,f,risk,kit,hard,order){
   const length=dash?kit.dash.range:Math.max(1.5,room+.7);
   let goal,best=-Infinity;
   for(const a of [angle,angle+Math.PI,angle+.76,angle-.76,angle+Math.PI-.76,angle+Math.PI+.76]){
-    const to=stopAtStone(d.cover,f,point(f.x+Math.cos(a)*length,f.z+Math.sin(a)*length),f.radius);
+    const to=stopAtStone(d.cover,f,point(d,f.x+Math.cos(a)*length,f.z+Math.sin(a)*length),f.radius);
     if(distance(f,to)<.5)continue;
     const clear=missile?Math.abs((to.x-risk.x)*risk.vz-(to.z-risk.z)*risk.vx)/speed:distance(to,risk);
     let score=clear-reach;
@@ -438,7 +451,7 @@ function bot(d,f,live,intents){
   const gap=distance(f,foe),angle=Math.atan2(foe.x-f.x,foe.z-f.z);
   const offset=(side,length)=>{
     const turn=angle+(f.team==='enemy'?-side:side);
-    return point(f.x+Math.sin(turn)*length,f.z+Math.cos(turn)*length);
+    return point(d,f.x+Math.sin(turn)*length,f.z+Math.cos(turn)*length);
   };
   const risk=!easy&&!f.root&&(!f.cd.dash||d.cover)&&danger(d,f);
   if(risk&&d.cover&&dodge(d,f,risk,spec,hard,order))return;
@@ -466,7 +479,7 @@ function bot(d,f,live,intents){
   else if(f.goal)order('stop',f);
   // Space out casts so the opponent has a chance to react. Save healing
   // for wounded teammates and avoid replacing an active, stronger shield.
-  const spells=['r','e','w','q'];
+  const spells=f.ultimateLocked?['e','w','q']:['r','e','w','q'];
   if(plan){
     const opening=!foe.combo&&(foe.stun||foe.root||foe.slow);
     const priority=k=>{
@@ -491,7 +504,7 @@ function bot(d,f,live,intents){
     }else if(gap<=skill.range+(skill.kind==='ring'?skill.radius*.78:0)){
       const time=skill.delay||gap/skill.speed;
       const anticipate=foe.goal&&!foe.stun&&!foe.root&&!easy;
-      const aim=anticipate?toward(foe,foe.goal,time*fighterKit(foe).speed*(hard ? .9 : .45)):foe;
+      const aim=anticipate?toward(d,foe,foe.goal,time*fighterKit(foe).speed*(hard ? .9 : .45)):foe;
       if(plan&&skill.speed&&(action==='r'||hard&&barrier?.stone.hp>skill.damage)&&
          obstacle(d.cover,f,aim,skill.radius))continue;
       order(action,aim);
@@ -502,7 +515,6 @@ function bot(d,f,live,intents){
 
 const finite=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
 const whole=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
-const position=(p,extra=0)=>p&&finite(p.x,-X-extra,X+extra)&&finite(p.z,-Z-extra,Z+extra);
 const color=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
 const timer=p=>whole(p.maxLife,12)&&p.life>0&&whole(p.life,p.maxLife);
 export function validateDuel(d,s){
@@ -523,8 +535,10 @@ export function validateDuel(d,s){
     if(!validateDuel({...d,version:2,fighters},s))return false;
     d.version=2;d.fighters=fighters;return true;
   }
-  if(d.version!==2)return false;
   const base=createDuel(s);
+  if(d.version!==base.version)return false;
+  const {X,Z}=arenaBounds(d.version);
+  const position=(p,extra=0)=>p&&finite(p.x,-X-extra,X+extra)&&finite(p.z,-Z-extra,Z+extra);
   if(base.cover){
     if(!Array.isArray(d.cover)||d.cover.length!==base.cover.length||
        !base.cover.every((p,i)=>d.cover[i]?.x===p.x&&d.cover[i].z===p.z&&
@@ -535,29 +549,32 @@ export function validateDuel(d,s){
     if(initial.build?!Array.isArray(f?.build)||f.build.length!==initial.build.length||
        !initial.build.every((n,j)=>n===f.build[j]):f?.build!==undefined)return false;
     if(d.cover?!whole(f?.resolve,25)||!whole(f?.combo,18):f?.resolve!==undefined||f?.combo!==undefined)return false;
-    if(!position(f)||['seat','team','unitId','heroStage','maxHp','radius'].some(k=>f[k]!==initial[k])||
+    if(!position(f)||['seat','team','unitId','heroStage','maxHp','radius','ultimateLocked'].some(k=>f[k]!==initial[k])||
       !finite(f.heading,-Math.PI,Math.PI)||!whole(f.hp,f.maxHp)||!whole(f.shield,390)||
       !whole(f.ward,35)||f.shield&&!f.ward||!whole(f.attack,4)||!whole(f.damage,100000)||
       !whole(f.kills,s.muster.teamSize)||!whole(f.root,d.cover?30:19)||!whole(f.stun,d.cover?24:13)||!whole(f.slow,d.cover?50:35)||
       !whole(f.curse,50)||!whole(f.rally,60)||
       !whole(f.haste,30)||!whole(f.broken,40)||f.goal!==null&&!position(f.goal)||!f.cd||
       !whole(f.cd.basic,spec.interval)||!ACTIONS.every(k=>whole(f.cd[k],spec[k].cooldown))||
-      f.cd.r<spec.r.warmup-elapsed||alive(f)&&elapsed<spec.r.warmup&&f.cd.r!==spec.r.warmup-elapsed)return false;
+      (f.ultimateLocked?f.cd.r!==0:f.cd.r<spec.r.warmup-elapsed||
+        alive(f)&&elapsed<spec.r.warmup&&f.cd.r!==spec.r.warmup-elapsed))return false;
   }
   const against=(seat,side)=>member(d,seat)?.team===(side==='player'?'enemy':'player');
   for(const f of d.fighters)if(f.burn!==null){
     const burn=f.burn;
     if(!burn||!against(burn.seat,f.team)||!whole(burn.life,20)||!burn.life||!alive(f))return false;
-    const caster=fighterKit(member(d,burn.seat));
-    if(!SPELLS.some(k=>caster[k].burn/4===burn.damage))return false;
+    const source=member(d,burn.seat),caster=fighterKit(source);
+    if(!SPELLS.some(k=>(k!=='r'||!source.ultimateLocked)&&caster[k].burn/4===burn.damage))return false;
   }
   const ids=new Set();
   for(const p of [...d.shots,...d.zones,...d.effects]){
-    if(!p||!p.id||!whole(p.id,d.serial)||ids.has(p.id)||!member(d,p.seat)||team(p.seat)!==p.team||!color(p.color))return false;
+    const source=member(d,p?.seat);
+    if(!p||!p.id||!whole(p.id,d.serial)||ids.has(p.id)||!source||team(p.seat)!==p.team||!color(p.color)||
+       p.action==='r'&&(source.ultimateLocked||elapsed<R_WARMUP))return false;
     ids.add(p.id);
   }
   for(const p of d.shots){
-    if(!SPELLS.includes(p.action)||p.action==='r'&&elapsed<R_WARMUP||!Array.isArray(p.hits)||p.hits.length>3||new Set(p.hits).size!==p.hits.length||
+    if(!SPELLS.includes(p.action)||!Array.isArray(p.hits)||p.hits.length>3||new Set(p.hits).size!==p.hits.length||
       !p.hits.every(i=>against(i,p.team)))return false;
     const spec=data(d,p);
     if(!spec.speed||!spec.pierce&&p.hits.length||p.wait!==undefined&&(!spec.twin||!whole(p.wait,2))||
@@ -565,7 +582,7 @@ export function validateDuel(d,s){
        !Number.isFinite(p.vx)||!Number.isFinite(p.vz)||Math.abs(Math.hypot(p.vx,p.vz)-spec.speed)>1e-6)return false;
   }
   for(const p of d.zones){
-    if(!SPELLS.includes(p.action)||p.action==='r'&&elapsed<R_WARMUP||!timer(p)||!position(p))return false;
+    if(!SPELLS.includes(p.action)||!timer(p)||!position(p))return false;
     const spec=data(d,p);
     if(spec.kind!=='ring'||spec.delay!==p.maxLife||p.radius!==spec.radius||p.color!==spec.color)return false;
   }

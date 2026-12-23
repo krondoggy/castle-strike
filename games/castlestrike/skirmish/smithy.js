@@ -1,4 +1,5 @@
 import { SPECIALS, LESSONS, LESSON_DELAY, MAX_SKILL, costOf, skillText } from './specials.js';
+import { heroLevel } from './lane-training.js';
 import { COSTS, TECH, forgeLevel } from './forge.js';
 import { CARDS, ARMIES, TROOPS, profile, pack, armyDeck } from './armies.js';
 import { portrait } from './cards.js';
@@ -152,7 +153,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     const slot=selected(),j=l.slots[slot]?.id===active?slot:l.slots.findIndex(p=>p?.id===active);
     const unit=l.slots[j],rank=unit?.rank||1,path=veteran(active,unit?.branch);
     const paired=!!unit&&pack(l.slots,j);
-    const stats=forge=>veteranStats(profile(active,rank,shownWave,paired,forge),path);
+    const stats=forge=>veteranStats(profile(active,rank,shownWave,paired,forge,l.heroXp===undefined?undefined:heroLevel(l)),path);
     const current=stats(f),name=path?.name||CARDS[active].name;
     $('forge-focus').innerHTML='<div>'+portrait(active)+typeIcon(CARDS[active].role)+'</div><div><b>'+name+'</b><small>'+
       (unit?'Rank '+numerals[rank-1]+(paired?' · Pack hunt':''):'Preview')+'</small></div>';

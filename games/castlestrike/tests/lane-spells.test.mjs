@@ -6,6 +6,7 @@ import {HEROES} from '../skirmish/heroes.js';
 import {DUEL_SKILLS} from '../skirmish/duel-skills.js';
 import {drainBattleCues} from '../skirmish/battle-cues.js';
 import {autoCast,BASICS,laneCooldown} from '../skirmish/lane-spells.js';
+import {SPELL_TIER,XP_THRESHOLDS} from '../skirmish/lane-training.js';
 import {inspectUnit} from '../skirmish/inspection.js';
 import {serviceSheet} from '../skirmish/reports.js';
 
@@ -14,6 +15,8 @@ function deployment(d){
   const order=(cmd,seat=0)=>assert.ok(game.command(cmd,seat).ok,cmd.type+' '+cmd.id);
   for(let i=0;i<5;i++)game.update(35);
   order({type:'hero',id:d.id});order({type:'hero',id:'paladin'},3);
+  game.state.muster.leaders[0].heroXp=XP_THRESHOLDS[2];
+  for(const choice of [1,2,3])order({type:'learn',tier:SPELL_TIER,choice});
   order({type:'recruit',id:'footman',slot:41},3);
   game.update(35);
   const s=game.state,u=s.units.find(t=>t.commander===0),target=s.units.find(t=>t.unitId==='footman');
@@ -43,7 +46,7 @@ test('Each of the six factions exposes five complete spellbooks',()=>{
   assert.equal(seen.size,30);
 });
 
-for(const d of Object.values(HERO_OPTIONS).flat())test(d.name+' auto-casts all three basic spells on the first march without player orders',()=>{
+for(const d of Object.values(HERO_OPTIONS).flat())test(d.name+' auto-casts all three learned basic spells without player orders',()=>{
   const {game,s,u}=deployment(d),m=s.muster,kit=DUEL_SKILLS[d.id];
   assert.equal(u.heroStage,1);
   const count=m.log.length;

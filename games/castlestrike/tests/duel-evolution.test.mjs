@@ -6,11 +6,11 @@ import { createDuel, duelOrder, stepDuel, mirrorDuel, validateDuel, DUEL_SKILLS 
 import { PILLAR_HP, VENTS, WARNING, untilFlare } from '../skirmish/duel-terrain.js';
 
 const seats=[0,1,2,3,4,5];
-function arena({west='aurelia',east='aurelia',build,teamSize=1,difficulty='normal',evolution=true}={}){
+function arena({west='aurelia',east='aurelia',build,teamSize=1,difficulty='normal',evolution=true,laneTraining=false}={}){
   const leaders=[west,'faelan','cael',east,'sera','linnet'].map(heroChoice=>({
     heroChoice,faction:CARDS[heroChoice].faction,heroMarches:3,...(build?{build:build.slice()}:{})
   }));
-  const s={wave:30,difficulty,muster:{teamSize,leaders,evolution}};
+  const s={wave:30,difficulty,muster:{teamSize,leaders,evolution,laneTraining}};
   const d=createDuel(s);
   return {s,d,a:d.fighters[0],b:d.fighters[teamSize]};
 }
@@ -47,6 +47,62 @@ test('Classic duels stay flat. Evolved arenas mirror broken cover, isolate build
     const copy=structuredClone(d);edit(copy);
     assert.equal(validateDuel(copy,s),false);
   }
+});
+
+test('The expanded bridge supports six fighters, mirrored cover and movement all the way to the new rim',()=>{
+  const {s,d,a}=arena({teamSize:3,laneTraining:true});
+  assert.equal(d.version,3);
+  assert.equal(d.cover.length,8);
+  assert.deepEqual(d.fighters.map(f=>[f.x,f.z]),[[-16,-7],[-16,0],[-16,7],[16,-7],[16,0],[16,7]]);
+  d.cover[1].hp=0;
+  assert.ok(validateDuel(d,s));
+  assert.ok(!validateDuel({...d,version:2},s));
+  run(d,d.start);
+  assert.ok(act(d,'move',{x:-100,z:100}).ok);
+  assert.deepEqual(a.goal,{x:-26,z:15});
+  assert.deepEqual(mirrorDuel(mirrorDuel(d)),d);
+  run(d,110);
+  assert.equal(a.goal,null);
+  assert.deepEqual([a.x,a.z],[-26,15]);
+  assert.ok(validateDuel(d,s));
+  a.x=-26.01;
+  assert.ok(!validateDuel(d,s));
+});
+
+test('Live ultimates require training even after warmup, including for bots, mirrored views and restored saves',()=>{
+  const {s,d:practice}=arena({laneTraining:true});
+  assert.equal(practice.fighters[0].ultimateLocked,undefined);
+  s.muster.leaders[0].heroXp=0;
+  const drill=createDuel({...s,muster:{...s.muster,practice:true}});
+  assert.equal(drill.fighters[0].ultimateLocked,undefined);
+  Object.assign(s.muster.leaders[3],{heroXp:560,build:[0,0,1,0,0]});
+  const d=createDuel(s),[a,b]=d.fighters;
+  assert.equal(a.ultimateLocked,true);
+  assert.equal(b.ultimateLocked,undefined);
+  assert.equal(mirrorDuel(d).fighters[1].ultimateLocked,true);
+  run(d,d.start+b.cd.r);
+  assert.equal(act(d,'r',b).ok,false);
+  assert.ok(act(d,'q',b).ok);
+  assert.ok(act(d,'r',a,3).ok);
+  assert.ok(validateDuel(JSON.parse(JSON.stringify(d)),s));
+  for(const edit of [
+    copy=>delete copy.fighters[0].ultimateLocked,
+    copy=>copy.fighters[0].cd.r=20,
+    copy=>Object.assign(copy.zones[0],{seat:0,team:'player'}),
+  ]){
+    const copy=structuredClone(d);edit(copy);
+    assert.equal(validateDuel(copy,s),false);
+  }
+  delete s.muster.leaders[3].build;
+  const bots=createDuel(s);
+  let basic=false;
+  while(!stepDuel(bots)){
+    for(const f of bots.fighters){
+      assert.equal(f.cd.r,0);
+      if(f.cd.q||f.cd.w||f.cd.e)basic=true;
+    }
+  }
+  assert.ok(basic);
 });
 
 test('A dash stops at stone, a blocked dash spends nothing, walking detours around the same pillar',()=>{
@@ -156,7 +212,7 @@ test('Every evolved hero and alternative ultimate survives save validation and d
   for(const [i,west] of heroes.entries()){
     for(const [j,build] of [[1,1,1,1,1],[2,2,2,2,2],[3,3,2,3,3]].entries()){
       const {s,d}=arena({west,east:heroes[(i+7)%heroes.length],build,
-        teamSize:j+1,difficulty:['easy','normal','hard'][(i+j)%3]});
+        teamSize:j+1,laneTraining:true,difficulty:['easy','normal','hard'][(i+j)%3]});
       run(d,d.start+14,[]);
       const restored=JSON.parse(JSON.stringify(d));
       while(d.tick<d.duration){

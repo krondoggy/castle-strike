@@ -32,10 +32,10 @@ export function price(gold,lumber=0){
   return '<span class="price"><span>'+coin+gold+'<em class="sr-only"> gold</em></span>'+
     (lumber?'<span>'+log+lumber+'<em class="sr-only"> lumber</em></span>':'')+'</span>';
 }
-export function purchase(id,leader,cost){
-  const wood=lumberPrice(id);
+export function purchase(id,leader,cost,muster){
+  const wood=lumberPrice(id,muster);
   return '<span class="'+(spendableGold(leader)<cost?'short':'')+'">'+coin+cost+'</span>'+
-    '<span class="wood '+(leader.lumber<wood?'short':'')+'">'+log+wood+'</span>';
+    (wood?'<span class="wood '+(leader.lumber<wood?'short':'')+'">'+log+wood+'</span>':'');
 }
 
 function terms(gold,lumber){

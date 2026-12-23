@@ -149,3 +149,110 @@ body.dueling{overflow:hidden}
   #duel-actions .spell-rune{width:32px}
   #duel-actions b{display:none}
 }
+/* Match the warning in the lane to the banners above the bridge. */
+#arena #field #wave-flash:not([hidden]){
+  background:linear-gradient(90deg,transparent,#0b223cec 15%,#171418f2 46%,#391c17ee 85%,transparent);
+  border-block:1px solid;border-image:linear-gradient(90deg,transparent,#8d6336,#f8d480,#8d6336,transparent) 1;
+  pointer-events:none;line-height:1.15
+}
+#wave-flash span{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;color:#9fdaff}
+#wave-flash span:last-child{flex-direction:row-reverse;color:#ffad95}
+#wave-flash .crest{width:1.55em;height:1.55em}
+#wave-flash b{display:inline-block;vertical-align:middle;margin:0 .85em;padding-inline:.85em;border-inline:1px solid #d6a45782;color:#ffe5ad;font-size:1.1em}
+@media(max-width:520px){
+  #wave-flash .crest{display:none}
+  #wave-flash b{margin:0 .45em;padding-inline:.5em}
+}
+#duel-call,.face-off,.duel-party{display:flex;align-items:center;justify-content:center}
+#duel-call{
+  position:absolute;bottom:13px;left:50%;transform:translateX(-50%);z-index:4;gap:12px;
+  max-width:98%;padding:6px 32px;color:#ffdfa4;pointer-events:none;white-space:nowrap;
+  background:linear-gradient(90deg,transparent,#0b2138f5 14%,#15131af5 46%,#201419f5 56%,#391d16f5 86%,transparent);
+  border-block:1px solid;border-image:linear-gradient(90deg,transparent,#976533,#f6da87,#976533,transparent) 1;
+  text-align:center;font:700 18px/1.1 var(--serif);text-shadow:0 2px 3px #000
+}
+#duel-call[hidden]{display:none}
+#field:not(.editing) #duel-call{bottom:60px}
+#arena #field:not(.editing):has(#duel-call:not([hidden])) #message{bottom:139px}
+#field.editing #duel-call{top:3px;bottom:auto;gap:7px;padding-block:3px}
+#field.editing #duel-call .challenge small{display:none}
+#field.editing #duel-call .challenge b{font-size:12px}
+#field.editing #duel-call .duel-party span{width:30px}
+#field.editing:has(#duel-call:not([hidden])) .formation-head{visibility:hidden}
+#arena #field.editing:has(#duel-call:not([hidden])) #message{left:auto;right:10px;bottom:42px;max-width:26%;transform:none;font-size:11px}
+#duel-call .challenge{min-width:138px}
+#duel-call small,#duel-call strong,#duel-call .challenge span{display:block}
+#duel-call small,#duel-call .challenge span{font:700 11px/1.4 system-ui;color:#efe5cd}
+#duel-call small{letter-spacing:.11em;text-transform:uppercase;color:#dda973;font-size:10px}
+#duel-call b{font-variant-numeric:tabular-nums;color:#ffdb87}
+#duel-call.imminent .challenge b{color:#ffd596;font-size:16px}
+#duel-call.imminent{filter:drop-shadow(0 2px 10px #ef822844)}
+.duel-party{gap:5px;--side:#70caff;--tilt:-4deg}
+.duel-party.east{--side:#f58d71;--tilt:4deg}
+.duel-party span{
+  display:block;position:relative;flex:none;transform:skewX(var(--tilt));width:clamp(31px,3vw,44px);
+  aspect-ratio:1;border:1px solid var(--side);box-shadow:0 0 0 2px #07070c,0 3px 4px #000;background:#100f19
+}
+.duel-party .art{position:absolute;inset:0;width:100%;height:100%}
+.duel-party b{display:none}
+#duel-actions .unlearned .spell-rune{filter:grayscale(.95) brightness(.55)}
+#duel-announcement:is([data-phase=count],[data-phase=fight]){
+  top:46%;width:100%;transform:translate(-50%,-50%);padding:16px 0;
+  background:linear-gradient(90deg,transparent,#0b243edb 22%,#0b0d16ed 50%,#491c16dc 78%,transparent);
+  border-image:linear-gradient(90deg,transparent,#997249,#ffe9a0,#997249,transparent) 1;
+  color:#ffebbb;font-size:clamp(32px,6vw,68px)
+}
+#duel-announcement[data-phase=fight]{width:min(48vw,550px);padding-block:6px}
+#duel-announcement small,#duel-announcement em{display:block;letter-spacing:.17em;font:700 clamp(15px,2.4vw,27px)/1.3 var(--serif)}
+#duel-announcement em{font:800 clamp(10px,1vw,13px)/1.3 system-ui;text-transform:uppercase;color:#ecc184}
+.face-off{gap:clamp(9px,2.4vw,42px);margin:16px 0 22px}
+.face-off strong{
+  display:grid;place-content:center;width:clamp(60px,10vw,112px);aspect-ratio:1;line-height:1;
+  background:radial-gradient(circle,#543622,#15121b 66%,#efd48b 67%,#402c1a 69%);border-radius:50%;
+  border:2px solid #d4a658;box-shadow:0 0 25px #fcaa4640,0 3px 7px #000;color:#fff1be;
+  text-shadow:0 2px 1px #2e1c13,0 0 15px #ff9f44b3;font-size:clamp(41px,7.5vw,84px)
+}
+.face-off .duel-party{gap:clamp(5px,1.1vw,17px)}
+.face-off .duel-party span{width:clamp(29px,9vw,88px);border-width:2px}
+.face-off .duel-party b{display:block;position:absolute;top:100%;left:50%;transform:translateX(-50%);padding-top:6px;color:var(--side);font-size:clamp(10px,1.5vw,16px)}
+@media(max-width:630px),(max-height:470px){
+  #field.editing #duel-call{max-width:calc(100% - 157px);padding:3px 4px}
+  #field.editing #duel-call .duel-party{display:none}
+  #field.editing #duel-call .challenge{min-width:0}
+  #arena #field.editing:has(#duel-call:not([hidden])) #message{bottom:47px;max-width:90%;padding:2px 6px}
+  #field:not(.editing) #duel-call{bottom:49px}
+  #duel-call{gap:8px;padding:5px 16px;font-size:15px}
+  #duel-call .challenge{min-width:115px}
+  #duel-call .duel-party{gap:2px}
+  #duel-call .duel-party span{width:clamp(17px,6.3vw,31px)}
+  #duel-overlay:not([data-size="1"]) .face-off .duel-party b{display:none}
+  .face-off .duel-party span{width:min(10vw,13vh)}
+  #duel-announcement[data-phase=count]{padding-block:9px}
+}
+@media(max-height:470px){
+  #field:not(.editing) #duel-call{bottom:35px;left:10px;transform:none;padding-inline:10px}
+  #field:not(.editing) #duel-call .duel-party{display:none}
+  .face-off{margin:5px 0}
+  .face-off strong{width:55px;font-size:37px}
+  .face-off .duel-party b{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  #duel-call:not([hidden]){animation:duel-verdict .38s ease-out}
+  #duel-call.imminent .challenge b{display:inline-block;animation:war-pulse 1s ease-out infinite}
+  #field:has(#duel-call.crossing-over:not([hidden])):after{
+    content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
+    background:radial-gradient(ellipse,#18111555,#08090e);animation:war-dusk .85s ease-in
+  }
+  #duel-overlay:not(.duel-review){animation:war-dusk .45s ease-out}
+  #duel-overlay:not(.duel-review) #duel-field{animation:arena-approach 1.7s cubic-bezier(.15,.56,.15,1)}
+  #duel-overlay.leaving:not(.duel-review){transition:opacity .48s ease-in;opacity:0}
+  #duel-announcement[data-phase=fight]{animation:duel-verdict .26s ease-out}
+  .face-off .duel-party{animation:take-position .54s ease-out both}
+  .face-off .duel-party.east{--arrive:70px}
+  #field #wave-flash{animation:wave-arrival .31s ease-out,war-vanish .42s 1.93s ease-in forwards}
+}
+@keyframes take-position{from{opacity:0;transform:translateX(var(--arrive,-70px))}}
+@keyframes arena-approach{from{transform:scale(1.17);filter:brightness(.34)}}
+@keyframes war-dusk{from{opacity:0}}
+@keyframes war-vanish{to{opacity:0}}
+@keyframes war-pulse{from{transform:scale(1.2);color:white}}

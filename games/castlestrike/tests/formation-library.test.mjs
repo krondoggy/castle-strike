@@ -116,6 +116,7 @@ test('Auto-build uses the shop for Keeps, housing, ranks and branches, including
   const g=make(),s=g.state,l=give(g);
   const p=plan([...Array.from({length:9},(_,i)=>troop(i)),{...troop(60,'archer'),rank:3,branch:2},troop(90,'colossus')]);
   const {gold,lumber}=formationCost(p);
+  assert.equal(lumber,0);
   queueFormation(s,p);
   g.update(1);
   assert.equal(s.muster.blueprint,undefined);

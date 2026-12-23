@@ -2,6 +2,7 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {teams,WAVE} from '../skirmish/lineup.js';
 import {recording} from '../skirmish/replay.js';
+import {XP_THRESHOLDS,ULTIMATE_LEVEL,ULTIMATE_TIER} from '../skirmish/lane-training.js';
 
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
 const webgl=!!process.env.CASTLE_WEBGL;
@@ -44,12 +45,37 @@ try{
     assert.deepEqual(await art('#hero-detail .spell-row'),['q','e','w','r','trait'].map(k=>pick+'-'+k));
     await snap('preview');await click('#hero-claim');
     await page.waitForSelector('#hero-choice[open]',{state:'hidden'});
+    // Ensure enough XP before the first march across all seeds and sizes.
+    // Learn the ultimate before the duel so its usual warmup is exercised.
+    await page.evaluate(xp=>{castleStrike.state.muster.leaders[0].heroXp=xp;},XP_THRESHOLDS[ULTIMATE_LEVEL-1]);
+    await click('#hero-training');
+    await click('#hero-lessons [data-learn="'+ULTIMATE_TIER+'"][data-spell="1"]');
+    await click('#hero-lessons header button');
+    await advance(19);
+    await page.waitForSelector('#duel-call:visible');
+    assert.equal(await page.locator('#duel-call .duel-party .art').count(),size*2);
+    await page.evaluate(wave=>{
+      const {game:g,state:s}=castleStrike;
+      while(s.muster.tick<20*wave-70){
+        for(const structure of s.structures)structure.hp=structure.maxHp;
+        g.update(Math.min(10,20*wave-70-s.muster.tick)/10);
+      }
+    },WAVE);
+    await page.waitForSelector('#duel-call.imminent');
+    await snap('warning');
     await advance(20);
     await page.waitForSelector('#duel-field canvas:visible');
+    assert.ok(await page.isHidden('#duel-call'));
+    assert.ok(await page.isVisible('#duel-announcement[data-phase=count]'));
+    assert.ok(await page.isDisabled('[data-duel-action=q]'));
+    assert.ok(await page.evaluate(()=>[1,2,3].includes(castleStrike.audio.duelPhase)));
+    await snap('count');
     assert.equal(await page.locator('#duel-header .duel-hero').count(),size*2);
     const frozen=await page.evaluate(()=>castleStrike.state.time);
     assert.equal(frozen,700);
     await page.waitForFunction(()=>castleStrike.state.muster.interlude?.tick>=31);
+    assert.equal(await page.evaluate(()=>castleStrike.audio.duelPhase),'fight');
+    assert.equal(await page.evaluate(()=>castleStrike.state.muster.interlude.version),3);
     assert.equal(await page.locator('[data-duel-action]').count(),5);
     assert.ok(await page.isVisible('#duel-trait'));
     assert.deepEqual(await art('#duel-trait'),[pick+'-trait']);
@@ -62,7 +88,7 @@ try{
     if(!touch){
       assert.match(await page.locator('#duel-field canvas').first().evaluate(el=>getComputedStyle(el).cursor),/^url\(.*\) 16 16, crosshair$/);
       await page.keyboard.down('d');
-      await page.waitForFunction(()=>castleStrike.state.muster.interlude?.fighters[0].x>-12);
+      await page.waitForFunction(()=>castleStrike.state.muster.interlude?.fighters[0].x>-15);
       await page.keyboard.up('d');
       await page.mouse.move(Math.round(width*.95),Math.round(height*.19));
       await page.keyboard.press('q');
@@ -99,7 +125,7 @@ try{
     const commands=await page.evaluate(()=>castleStrike.state.muster.log.filter(c=>c.type==='duel'));
     for(const action of ['move','q','w','e','r','dash'])assert.ok(commands.some(c=>c.action===action),action+JSON.stringify(commands));
     const edge=commands.find(c=>c.action==='q');
-    assert.ok(edge.x>12&&Math.abs(edge.z)>7,JSON.stringify(edge));
+    assert.ok(edge.x>18&&Math.abs(edge.z)>11,JSON.stringify(edge));
     assert.equal(await page.evaluate(()=>castleStrike.state.time),frozen);
     await snap('ultimate');
     await page.evaluate(()=>{
@@ -109,6 +135,7 @@ try{
       g.update(.1);
     });
     await page.waitForSelector('#duel-overlay',{state:'hidden'});
+    assert.equal(await page.evaluate(()=>castleStrike.audio.duelPhase),null);
     assert.equal(await page.evaluate(()=>document.querySelector('#arena').inert),false);
     assert.ok(await page.evaluate(()=>castleStrike.state.time>700));
     assert.deepEqual(errors,[]);

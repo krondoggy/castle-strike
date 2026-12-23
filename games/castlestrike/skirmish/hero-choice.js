@@ -3,6 +3,8 @@ import { portrait, frame } from './cards.js';
 import { HEROES } from './heroes.js';
 import { DUEL_SKILLS } from './duel-skills.js';
 import { laneBasics, spellList } from './spellbook.js';
+import { SPECIALS,skillText } from './specials.js';
+import { training } from './lane-training.js';
 import { rune } from './spell-art.js';
 import { marchWave } from './inspection.js';
 import { paintHero } from './regalia.js';
@@ -80,7 +82,7 @@ export function initHeroChoice({show,match,claim}){
     lastWave=wave;
     arrival.textContent='Free · Joins your next march (wave '+wave+')';
     const attrs=(d)=>{
-      const p=profile(d.id,1,wave,false,l.forge);
+      const p=profile(d.id,1,wave,false,l.forge,training(s.muster)?1:undefined);
       return [p.maxHp,Math.round(p.damage/p.attackSpeed),p.armor,p.range];
     };
     for(const d of HERO_OPTIONS[l.faction]){
@@ -105,10 +107,10 @@ export function initHeroChoice({show,match,claim}){
     showLaneAura(node('.lane-aura'),d.id,s.muster.battlePlans&&!duelPreview);
     node('.draft-traits h3').textContent=d.name+' · '+(duelPreview?'Bridge duel':role(d));
     node('.draft-basics').innerHTML=duelPreview?spellList(d.id):
-      '<small>Auto-cast</small>'+laneBasics(d.id);
+      (training(s.muster)?'<small>Learn in lane · 1 point at level 1</small>':'<small>Auto-cast</small>')+laneBasics(d.id);
     node('.draft-move').hidden=node('.draft-ultimate').hidden=duelPreview;
-    node('.draft-move').innerHTML=move('Signature',d.ability,d.text);
-    node('.draft-ultimate').innerHTML=move('Ultimate',rune(DUEL_SKILLS[d.id].r)+h.name,h.text);
+    node('.draft-move').innerHTML=training(s.muster)?move('Signature',SPECIALS[d.id].name,skillText(d.id)):move('Signature',d.ability,d.text);
+    node('.draft-ultimate').innerHTML=move(training(s.muster)?'Ultimate · Level 5':'Ultimate',rune(DUEL_SKILLS[d.id].r)+h.name,h.text);
     node('.draft-traits').classList.toggle('preview-duel',duelPreview);
     confirm.textContent='Claim '+d.name;
     lastWave=null;

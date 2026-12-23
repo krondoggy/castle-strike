@@ -19,10 +19,10 @@ export function sightings(s,i){
   return summarizeMarch(report,leader.faction);
 }
 
-export function offerBlocker(leader,id,frontier){
+export function offerBlocker(leader,id,frontier,muster){
   if(!leader.slots.includes(null))return 'Formation full. Dismiss a troop to free a spot.';
   if(frontier&&population(leader)>=populationLimit(leader))return populationMessage(leader);
-  const gold=CARDS[id].cost-spendableGold(leader),wood=frontier?lumberPrice(id)-leader.lumber:0;
+  const gold=CARDS[id].cost-spendableGold(leader),wood=frontier?lumberPrice(id,muster)-leader.lumber:0;
   const need=[gold>0&&gold+' gold',wood>0&&wood+' lumber'].filter(Boolean);
   return need.length?'Need '+need.join(' and ')+'.':'';
 }
@@ -43,7 +43,7 @@ export function initScout({match,show,inspect,edit,choose}){
     }
   }
   function updateOffer(s){
-    const problem=offerBlocker(s.muster.leaders[0],offer,s.muster.frontier);
+    const problem=offerBlocker(s.muster.leaders[0],offer,s.muster.frontier,s.muster);
     if(reason.textContent!==problem)reason.textContent=problem;
     if(pick.disabled!==!!problem)pick.disabled=!!problem;
   }
@@ -54,7 +54,7 @@ export function initScout({match,show,inspect,edit,choose}){
     }
     $('intel-tip').innerHTML='<b>Against '+CARDS[against].name+', try '+typeIcon(d.role)+d.name+'.</b> '+d.text;
     pick.hidden=false;
-    const wood=s.muster.frontier?lumberPrice(d.id):0;
+    const wood=lumberPrice(d.id,s.muster);
     pick.innerHTML='<span>Select '+d.name+'</span><small>'+d.cost+' gold'+(wood?' · '+wood+' lumber':'')+'</small>';
     offer=d.id;
     updateOffer(s);

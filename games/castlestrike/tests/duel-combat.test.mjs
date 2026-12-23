@@ -7,9 +7,9 @@ import { createDuel, validateDuel, duelOrder, stepDuel, mirrorDuel, DUEL_SKILLS 
 const ids=Object.values(HERO_OPTIONS).flat().map(h=>h.id);
 const seats=[0,1,2,3,4,5];
 const leader=id=>({heroChoice:id,faction:CARDS[id].faction,heroMarches:2});
-function arena(west='paladin',east='tor',teamSize=1,difficulty='normal'){
+function arena(west='paladin',east='tor',teamSize=1,difficulty='normal',laneTraining=false){
   const leaders=[west,'faelan','cael',east,'sera','linnet'].map(leader);
-  const s={wave:20,difficulty,muster:{teamSize,leaders}};
+  const s={wave:20,difficulty,muster:{teamSize,leaders,laneTraining}};
   return {s,d:createDuel(s)};
 }
 function run(d,n=1,humans=seats){
@@ -178,15 +178,16 @@ test('An aimed bolt hits the first hostile hitbox, a wave can pierce two, and a 
   assert.equal(d.zones.length,0);assert.equal(d.shots.length,0);
 });
 
-test('The larger bridge gives both teams room to approach and full damage from the first tick',()=>{
-  for(const size of [1,2,3]){
-    const {d,s}=arena('garron','garron',size),hero=d.fighters[0],foe=d.fighters[size];
+test('New and archived bridges keep their own dimensions and full damage from the first tick',()=>{
+  for(const modern of [false,true])for(const size of [1,2,3]){
+    const {d,s}=arena('garron','garron',size,'normal',modern),hero=d.fighters[0],foe=d.fighters[size];
+    const [x,z,spawn,spacing]=modern?[26,15,16,7]:[18,11,13,6];
     advance(d);
     for(let i=0;i<size;i++){
       const a=d.fighters[i],b=d.fighters[size+i];
-      assert.equal(a.x,-13);assert.equal(b.x,13);
+      assert.equal(a.x,-spawn);assert.equal(b.x,spawn);
       assert.equal(a.z,b.z);
-      if(i)assert.equal(a.z-d.fighters[i-1].z,6);
+      if(i)assert.equal(a.z-d.fighters[i-1].z,spacing);
     }
     for(const h of [hero,foe]){
       assert.equal(h.shield,0);
@@ -199,8 +200,8 @@ test('The larger bridge gives both teams room to approach and full damage from t
     act(d,0,'move',-100,-100);act(d,3,'move',100,-100);
     const saved=JSON.parse(JSON.stringify(d));
     run(d,90);run(saved,90);
-    assert.equal(hero.x,-18);assert.equal(hero.z,-11);
-    assert.equal(foe.x,18);assert.equal(foe.z,-11);
+    assert.equal(hero.x,-x);assert.equal(hero.z,-z);
+    assert.equal(foe.x,x);assert.equal(foe.z,-z);
     assert.ok(validateDuel(saved,s));
     assert.deepEqual(d,saved);
   }

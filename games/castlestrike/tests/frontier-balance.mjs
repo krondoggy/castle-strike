@@ -8,7 +8,9 @@ import { teams, WAVE, KEEP_COST } from '../skirmish/lineup.js';
 import { ARMIES, CARDS, FACTION, TROOPS, HERO_OPTIONS, unlock } from '../skirmish/armies.js';
 import { TRADITIONS } from '../skirmish/traditions.js';
 import { LEGEND } from '../src/legends.js';
-import { lumberPrice, HOUSE_COST, KEEP_WOOD, PEASANT_COST } from '../skirmish/frontier.js';
+import { HOUSE_COST, KEEP_WOOD, PEASANT_COST } from '../skirmish/frontier.js';
+import { XP_THRESHOLDS, SPELL_TIER, ULTIMATE_TIER, ULTIMATE_LEVEL } from '../skirmish/lane-training.js';
+import { canLearn } from '../skirmish/evolution.js';
 
 const stages=[
   {tier:1,wave:1,budgets:[585,420,725],validation:[690,630,560]},
@@ -23,10 +25,10 @@ const tactics=[
 const role=d=>d.range<4?'line':d.role==='siege'?'siege':'rear';
 const canShoot=d=>d.role==='ranged';
 
-// Build a diverse army under both caps. Start with a front line and a
+// Build a diverse army under the gold cap. Start with a front line and a
 // shooter, then prefer the desired roles and avoid duplicate specialists.
 export function lineup(faction,stage,tactic){
-  const {tier,gold,lumber}=stage,all=TROOPS[faction],pool=all.filter(d=>!d.hero&&unlock(d)<=tier);
+  const {tier,gold}=stage,all=TROOPS[faction],pool=all.filter(d=>!d.hero&&unlock(d)<=tier);
   const guard=pool.find(d=>d.role==='frontline'),archer=pool.find(canShoot);
   const required=[guard,archer];
   if(tier===1)required.push(tactic.name==='wings'?guard:
@@ -35,19 +37,19 @@ export function lineup(faction,stage,tactic){
     pool.find(d=>unlock(d)===2&&role(d)==='line'):pool.find(d=>d.role==='siege'));
   if(tier===3)required.push(...pool.filter(d=>d.role==='flying'||d.role==='siege'),all[9]);
   let best;
-  function visit(team,cost,wood,index,penalty){
-    if(cost>gold||wood>lumber)return;
+  function visit(team,cost,index,penalty){
+    if(cost>gold)return;
     const miss=gold-cost;
     const score=Math.max(0,miss-gold*.025)*10+miss*.6+penalty;
-    if(!best||score<best.score)best={team,cost,wood,score};
+    if(!best||score<best.score)best={team,cost,score};
     for(let j=index;j<pool.length;j++){
       const d=pool[j],n=team.filter(t=>t===d).length;
       if(n>=(d.hero?1:3))continue;
       const target=tactic.name==='spread'?role(d)==='rear':tactic.name==='wings'?role(d)==='line':d.role==='support'||d.role==='magic';
-      visit([...team,d],cost+d.cost,wood+lumberPrice(d.id),j,penalty+n*30+(target?0:12));
+      visit([...team,d],cost+d.cost,j,penalty+n*30+(target?0:12));
     }
   }
-  visit(required,required.reduce((n,d)=>n+d.cost,0),required.reduce((n,d)=>n+lumberPrice(d.id),0),0,0);
+  visit(required,required.reduce((n,d)=>n+d.cost,0),0,0);
   if(!best||best.cost<gold*.95)throw Error('Budget miss '+faction+' '+tier+' '+tactic.name+' '+best?.cost);
   if(tier===3){
     const choices=HERO_OPTIONS[faction],index=tactics.findIndex(t=>t.name===tactic.name);
@@ -59,7 +61,7 @@ export function lineup(faction,stage,tactic){
     const column={line:9,rear:4,siege:0}[r];
     return {id:d.id,slot:tactic.rows[i%10]*10+column-Math.floor(i/10)};
   });
-  return {faction,cost:best.cost,wood:best.wood,slots};
+  return {faction,cost:best.cost,wood:0,slots};
 }
 
 function prepare(g,i,army,stage,tactic){
@@ -86,8 +88,13 @@ function prepare(g,i,army,stage,tactic){
   if(stage.preset)order('formation',{id:'apply'});
   if(l.gold!==stage.gold+PEASANT_COST-army.cost||l.lumber!==stage.lumber-army.wood)throw Error('Budget mismatch');
   if(stage.tier===3){
-    // At wave 11 only the first talent has unlocked.
-    order('learn',{tier:0,choice:stage.passive});
+    // Compare forms with identical prior XP on each side. Buy each spell
+    // through the same commands as a player with that many points.
+    const level=[1,3,ULTIMATE_LEVEL][stage.form-1];
+    l.heroXp=XP_THRESHOLDS[level-1];
+    for(const choice of [1,4,2,3].slice(0,level))order('learn',{tier:SPELL_TIER,choice});
+    if(level>=ULTIMATE_LEVEL)order('learn',{tier:ULTIMATE_TIER,choice:1});
+    if(canLearn(g.state.wave,0,l))order('learn',{tier:0,choice:stage.passive});
     // Simulate prior deployments only for fixed-stage comparisons.
     if(stage.form>1)l.sent=l.heroMarches=stage.form-1;
   }
@@ -139,7 +146,7 @@ export function scenarios({repeat=false,form,sets=[0,1],legends=false}={}){
   for(const variant of sets)for(const spec of stages)for(const [j,tactic] of tactics.entries()){
     if((form||legends)&&spec.tier!==3)continue;
     const gold=(variant?spec.validation:spec.budgets)[j];
-    const stage={variant,tier:spec.tier,wave:spec.wave,gold,lumber:Math.ceil(gold*.39)};
+    const stage={variant,tier:spec.tier,wave:spec.wave,gold,lumber:0};
     if(stage.tier===3){
       stage.form=form||(repeat?1:j+1);
       stage.passive=variant?2:1;
@@ -149,11 +156,10 @@ export function scenarios({repeat=false,form,sets=[0,1],legends=false}={}){
       // Both sides get the same additional budget. Keep the basic army,
       // passive, hero form and outside lanes identical to the control run.
       stage.gold+=LEGEND.alliance.cost;
-      stage.lumber+=LEGEND.alliance.lumber;
       for(const r of rosters){
         const d=LEGEND[r.faction];
         r.slots.push({id:d.id,slot:tactic.rows[0]*10+(d.range<4?8:2)});
-        r.cost+=d.cost;r.wood+=d.lumber;
+        r.cost+=d.cost;
       }
     }
     armies.push({stage,tactic,rosters});

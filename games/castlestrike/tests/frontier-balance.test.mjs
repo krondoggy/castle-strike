@@ -8,6 +8,7 @@ test('Frontier balance covers every card with matched budgets and legal Keep unl
   const fixtures=scenarios(),seen=new Set();
   assert.equal(fixtures.length,18);
   for(const {stage,rosters} of fixtures){
+    assert.equal(stage.lumber,0);
     assert.deepEqual(rosters.map(r=>r.faction),FACTION);
     for(const {faction,slots,cost,wood} of rosters){
       assert.ok(cost<=stage.gold&&cost>=stage.gold*.95&&wood<=stage.lumber);
@@ -24,11 +25,20 @@ test('Frontier balance covers every card with matched budgets and legal Keep unl
   }
   assert.deepEqual(seen,new Set(Object.keys(CARDS).filter(id=>!CARDS[id].legendary)));
   for(const {rosters,stage} of scenarios({legends:true}))for(const r of rosters){
+    assert.equal(r.wood,0);
     assert.equal(r.slots.filter(p=>CARDS[p.id].legendary).length,1);
     assert.ok(r.cost<=stage.gold&&r.wood<=stage.lumber);
     r.slots.forEach(p=>seen.add(p.id));
   }
   assert.deepEqual(seen,new Set(Object.keys(CARDS)));
+});
+
+test('The early forms field legal spells and cannot cast an ultimate before level five',()=>{
+  for(const form of [1,2]){
+    const {stage,tactic,rosters:[a,b]}=scenarios({form,sets:[0]})[0];
+    const fixture=battle(a,b,stage,tactic,73);
+    assert.equal(fixture.westUltimates+fixture.eastUltimates,0);
+  }
 });
 
 test('The same Frontier encounter reproduces a seeded outcome and supports opposite seats and legendary forms',()=>{
