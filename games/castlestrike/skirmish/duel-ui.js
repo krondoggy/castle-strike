@@ -9,6 +9,8 @@ import { rune } from './spell-art.js';
 
 const keys={KeyQ:'q',KeyE:'e',KeyR:'r',Space:'dash'};
 const motion={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+// Hold a press made this many ticks before the spell is ready.
+const EARLY=3;
 const label=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 const stamp=ticks=>(ticks/10).toFixed(1);
 const aimTypes={dash:'Move',wave:'Pierce',bolt:'Shot',ring:'Area'};
@@ -80,7 +82,7 @@ export function initBridgeDuel(match,audio){
         rune(spell)+'<b>'+spell.name+'</b><kbd>'+key+'</kbd><small></small></button>';
     }).join('');
   }
-  let renderer,duel,me,kit,aim,armed,hovered,capture,drag,previous=-1,direction='',notice='',expires=0,film=false;
+  let renderer,duel,me,kit,aim,armed,queued,hovered,capture,drag,previous=-1,direction='',notice='',expires=0,film=false;
   const interactive=()=>duel&&duel.tick>=duel.start&&!film&&!duel.winner&&me?.hp>0;
   function say(text,ms=950){
     notice=text;expires=performance.now()+ms;
@@ -121,9 +123,11 @@ export function initBridgeDuel(match,audio){
     direction=dir;
   }
   function cast(action,target){
-    armed=null;drag=null;
+    armed=null;drag=null;queued=null;
     if(!interactive())return;
     if(action==='r'&&me.ultimateLocked){say('Learn an ultimate at level 5 in the lane');return;}
+    const wait=Math.max(me.cd[action],action==='dash'?0:me.recovery||0);
+    if(wait&&wait<=EARLY){queued={action,target};return;}
     if(me.cd[action]){say(kit[action].name+' · '+stamp(me.cd[action])+'s');return;}
     if(me.recovery&&action!=='dash'){say('Recovering · '+stamp(me.recovery)+'s');return;}
     if(!target&&action==='dash'&&direction){
@@ -190,7 +194,7 @@ export function initBridgeDuel(match,audio){
   };
   field.onlostpointercapture=()=>{capture=null;};
   function release(){
-    held.clear();direction='';armed=hovered=aim=drag=capture=null;
+    held.clear();direction='';armed=queued=hovered=aim=drag=capture=null;
     previous=-1;expires=0;
   }
   window.addEventListener('blur',()=>{if(direction)send('stop');release();});
@@ -260,6 +264,11 @@ export function initBridgeDuel(match,audio){
     if(!duel)open(d,review);
     duel=d;
     if(held.size)movement();
+    if(queued){
+      const {action,target}=queued;
+      if(!interactive())queued=null;
+      else if(!me.stun&&!me.cd[action]&&(action==='dash'||!me.recovery))cast(action,target);
+    }
     const before=d.tick<d.start,locked=before||!!d.winner||!me.hp;
     for(const f of d.fighters){
       const {badge,health,hp}=badges.get(f.seat);

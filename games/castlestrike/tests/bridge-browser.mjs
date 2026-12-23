@@ -97,8 +97,14 @@ try{
       await page.keyboard.press('e');
       assert.equal(await page.evaluate(()=>castleStrike.state.muster.log.filter(c=>c.action==='e').length),0);
       await page.waitForSelector('[data-duel-action=e].recovering');
-      await recovered();
-      await page.keyboard.press('e');
+      // A press in the last moments of the wait casts without another.
+      await page.waitForFunction(()=>{
+        const f=castleStrike.state.muster.interlude.fighters[0];
+        if(!f.recovery||f.recovery>3)return false;
+        dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',key:'e',bubbles:true}));
+        return castleStrike.state.muster.log.every(c=>c.action!=='e');
+      });
+      await page.waitForFunction(()=>castleStrike.state.muster.log.filter(c=>c.action==='e').length===1);
       await recovered();
       if(webgl){
         await click('#duel-bind');
