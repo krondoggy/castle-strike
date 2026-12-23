@@ -1,14 +1,19 @@
 import { CARDS } from './armies.js';
 import { portrait } from './cards.js';
 import { createDuel, stepDuel, duelOrder } from './duel-combat.js';
-import { DUEL_SKILLS, DUEL_X, DUEL_Z } from './duel-skills.js';
+import { DUEL_SKILLS, DUEL_X, DUEL_Z, RECOVERY } from './duel-skills.js';
 import { createDuelField } from './duel-field.js';
 import { fighterKit } from './evolution.js';
 import { keyLabel, spellOrder, walkKeys } from './spellbook.js';
 import { rune } from './spell-art.js';
+import { isDuelWave } from './lineup.js';
+import { initRoyalDecree } from './royal-decree.js';
+import { KINGS, verdict } from './lore.js';
 
 const keys={KeyQ:'q',KeyE:'e',KeyR:'r',Space:'dash'};
 const motion={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+// Hold a press made this many ticks before the spell is ready.
+const EARLY=3;
 const label=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 const stamp=ticks=>(ticks/10).toFixed(1);
 const aimTypes={dash:'Move',wave:'Pierce',bolt:'Shot',ring:'Area'};
@@ -18,13 +23,13 @@ const veterans=(team,heroes)=>'<div class="duel-party '+team+'">'+heroes.map(id=
 
 // Count the final marching wave on the simulation clock. Pausing the
 // match, resuming a save and changing speed all keep the warning in sync.
-function duelWarning(audio){
+function duelWarning(){
   const call=document.createElement('aside');
   call.hidden=true;call.id='duel-call';call.setAttribute('aria-label','Upcoming bridge duel');
   document.getElementById('field').append(call);
   let wave,last;
   return function warn(s,seconds){
-    if(!s){
+    if(!s||!isDuelWave(s.wave+1)){
       if(!call.hidden){call.hidden=true;wave=last=null;}
       return;
     }
@@ -38,7 +43,6 @@ function duelWarning(audio){
       call.hidden=false;
     }
     if(last===seconds)return;
-    if(last===Infinity||last>10&&seconds<=10)audio.play('duel-warning');
     last=seconds;
     label(call.querySelector('.challenge b'),seconds+'s');
     call.classList.toggle('imminent',seconds<=10);
@@ -46,7 +50,9 @@ function duelWarning(audio){
   };
 }
 export function initBridgeDuel(match,audio){
-  const warn=duelWarning(audio);
+  const strip=duelWarning(),scroll=initRoyalDecree(audio);
+  const warn=(s,seconds)=>{strip(s,seconds);scroll.update(s,seconds);};
+  const swear=(id,faction)=>scroll.swear(id,KINGS[faction]);
   const wrap=document.createElement('section');
   wrap.hidden=true;
   wrap.id='duel-overlay';
@@ -80,7 +86,7 @@ export function initBridgeDuel(match,audio){
         rune(spell)+'<b>'+spell.name+'</b><kbd>'+key+'</kbd><small></small></button>';
     }).join('');
   }
-  let renderer,duel,me,kit,aim,armed,hovered,capture,drag,previous=-1,direction='',notice='',expires=0,film=false;
+  let renderer,duel,me,kit,aim,armed,queued,hovered,capture,drag,previous=-1,direction='',notice='',expires=0,film=false;
   const interactive=()=>duel&&duel.tick>=duel.start&&!film&&!duel.winner&&me?.hp>0;
   function say(text,ms=950){
     notice=text;expires=performance.now()+ms;
@@ -121,10 +127,13 @@ export function initBridgeDuel(match,audio){
     direction=dir;
   }
   function cast(action,target){
-    armed=null;drag=null;
+    armed=null;drag=null;queued=null;
     if(!interactive())return;
     if(action==='r'&&me.ultimateLocked){say('Learn an ultimate at level 5 in the lane');return;}
+    const wait=Math.max(me.cd[action],action==='dash'?0:me.recovery||0);
+    if(wait&&wait<=EARLY){queued={action,target};return;}
     if(me.cd[action]){say(kit[action].name+' · '+stamp(me.cd[action])+'s');return;}
+    if(me.recovery&&action!=='dash'){say('Recovering · '+stamp(me.recovery)+'s');return;}
     if(!target&&action==='dash'&&direction){
       const [x,z]=direction.split('/').map(Number);
       target={x:me.x+x*6,z:me.z+z*6};
@@ -189,7 +198,7 @@ export function initBridgeDuel(match,audio){
   };
   field.onlostpointercapture=()=>{capture=null;};
   function release(){
-    held.clear();direction='';armed=hovered=aim=drag=capture=null;
+    held.clear();direction='';armed=queued=hovered=aim=drag=capture=null;
     previous=-1;expires=0;
   }
   window.addEventListener('blur',()=>{if(direction)send('stop');release();});
@@ -259,6 +268,11 @@ export function initBridgeDuel(match,audio){
     if(!duel)open(d,review);
     duel=d;
     if(held.size)movement();
+    if(queued){
+      const {action,target}=queued;
+      if(!interactive())queued=null;
+      else if(!me.stun&&!me.cd[action]&&(action==='dash'||!me.recovery))cast(action,target);
+    }
     const before=d.tick<d.start,locked=before||!!d.winner||!me.hp;
     for(const f of d.fighters){
       const {badge,health,hp}=badges.get(f.seat);
@@ -274,9 +288,16 @@ export function initBridgeDuel(match,audio){
       banner.hidden=phase==='live';
       if(before){
         const side=team=>d.fighters.filter(f=>f.team===team).map(f=>f.unitId);
-        banner.innerHTML='<small>Prepare for battle</small><div class="face-off">'+veterans('west',side('player'))+
+        banner.innerHTML='<small>By order of the kings</small><div class="face-off">'+veterans('west',side('player'))+
           '<strong></strong>'+veterans('east',side('enemy'))+'</div><em>Bridge duel · '+d.fighters.length/2+' vs '+d.fighters.length/2+'</em>';
-      }else label(banner,({player:'Duel won',enemy:'Duel lost',draw:'Draw',fight:'Fight!',live:''})[phase]);
+      }else{
+        label(banner,({player:'Duel won',enemy:'Duel lost',draw:'Draw',fight:'Fight!',live:''})[phase]);
+        if(d.winner&&!training){
+          const word=document.createElement('em');
+          word.textContent=verdict(d.winner,CARDS[me.unitId].faction,d.wave);
+          banner.append(word);
+        }
+      }
     }
     if(before){
       const count=banner.querySelector('strong');
@@ -306,10 +327,12 @@ export function initBridgeDuel(match,audio){
         if(b.getAttribute('aria-pressed')!==pressed)b.setAttribute('aria-pressed',pressed);
         // The ultimate starts on a short warmup, separate from its real
         // cooldown. Repaint only when a simulation tick changes the dial.
-        if(b.lastCool!==cool){
-          b.lastCool=cool;
+        const rest=k==='dash'||k==='r'&&me.ultimateLocked?0:me.recovery||0,dial=cool+'/'+rest;
+        if(b.lastCool!==dial){
+          b.lastCool=dial;
           const duration=k==='r'&&d.tick<d.start+kit.r.warmup?kit.r.warmup:kit[k].cooldown;
-          b.style.setProperty('--wait',Math.round(100*cool/duration)+'%');
+          b.classList.toggle('recovering',rest>cool);
+          b.style.setProperty('--wait',Math.round(100*(rest>cool?rest/RECOVERY:cool/duration))+'%');
           label(b.lastElementChild,cool?stamp(cool)+'s':k==='r'?'Ultimate':aimType(kit[k]));
         }
       }
@@ -336,7 +359,7 @@ export function initBridgeDuel(match,audio){
       leaders[0].build=build.slice();
       leaders[3].build=build.map((v,i)=>v?[1,3,1,2,2][i]:0);
     }
-    const s={wave:0,muster:{teamSize:1,leaders,evolution:true,laneTraining:true}};
+    const s={wave:0,muster:{teamSize:1,leaders,evolution:true,laneTraining:true,duelPacing:true}};
     const d=s.muster.interlude=createDuel(s);
     training=document.createElement('dialog');
     training.id='duel-practice';
@@ -357,5 +380,5 @@ export function initBridgeDuel(match,audio){
     }
     trainingFrame=requestAnimationFrame(frame);
   }
-  return {draw,close,warn,practice,get active(){return !!duel;}};
+  return {draw,close,warn,swear,practice,get active(){return !!duel;}};
 }

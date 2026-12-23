@@ -61,8 +61,24 @@
           <button id="redo" aria-label="Redo" data-hint="Redo placement (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 3 7 7-7 7m6-7H10q-7 0-7 10"/></svg></button>
         </div>
       </div>
-      <button id="map-view">Full map</button>
-      <button id="base-view" hidden>My base</button>
+      <nav id="views" aria-label="Move around the battle">
+        <button id="go-town" type="button" aria-label="Town" aria-keyshortcuts="B" aria-pressed="false" data-hint="Town (B) · Mines, houses, Keep and upgrades.">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="nav-gold" x2="0" y2="1"><stop stop-color="#fff0ae"/><stop offset="1" stop-color="#a8651f"/></linearGradient><linearGradient id="nav-steel" x2="0" y2="1"><stop stop-color="#f6fbff"/><stop offset="1" stop-color="#6b7f93"/></linearGradient><linearGradient id="nav-blue" x2="0" y2="1"><stop stop-color="#6db4ff"/><stop offset="1" stop-color="#173c8e"/></linearGradient><linearGradient id="nav-stone" x2="0" y2="1"><stop stop-color="#d9cdb4"/><stop offset="1" stop-color="#6c6253"/></linearGradient><linearGradient id="nav-red" x2="0" y2="1"><stop stop-color="#ff8a5c"/><stop offset="1" stop-color="#8f1f1c"/></linearGradient><linearGradient id="nav-parch" x2="0" y2="1"><stop stop-color="#f8e3ae"/><stop offset="1" stop-color="#b98847"/></linearGradient></defs><g stroke="#160d09" stroke-width="1.6" stroke-linejoin="round"><path fill="url(#nav-stone)" d="M5 43V25h11v18zM32 43V25h11v18z"/><path fill="url(#nav-blue)" d="M3 26l7.5-12L18 26zM30 26l7.5-12L45 26z"/><path fill="url(#nav-stone)" d="M14 43V21h20v22z"/><path fill="url(#nav-blue)" d="M11 22L24 6l13 16z"/><path fill="#ffc45a" d="M19.5 43v-8a4.5 4.5 0 0 1 9 0v8z"/><path fill="url(#nav-gold)" d="M23 7V1h1.5l8 3-7.5 3z"/><path fill="#ffdc80" d="M8.5 31h4v5h-4zM35.5 31h4v5h-4zM22 25h4v5h-4z"/></g></svg>
+          <span>Town</span><kbd aria-hidden="true">B</kbd>
+        </button>
+        <button id="go-formation" type="button" aria-label="Formation" aria-keyshortcuts="F" aria-pressed="false" data-hint="Formation (F) · Recruit and place your army.">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="#160d09" stroke-width="1.6" stroke-linejoin="round"><path fill="url(#nav-gold)" d="M4 5h40v24c0 8-12 13-20 17C16 42 4 37 4 29z"/><path fill="url(#nav-blue)" d="M8 9h32v20c0 5-9 9-16 12.5C17 38 8 34 8 29z"/></g><path stroke="#cfe6ff" stroke-opacity=".35" d="M8 19h32M9 30h30M19 9v30M29 9v30"/><g fill="url(#nav-steel)" stroke="#0b1530" stroke-width="1.4" stroke-linejoin="round"><path d="M24 10l5 4v5l-5 3-5-3v-5z"/><path d="M14 20l5 4v5l-5 3-4-3v-5zM34 20l4 4v5l-4 3-5-3v-5z"/><path d="M24 26l5 4v4l-5 4-5-4v-4z" fill="url(#nav-gold)"/></g></svg>
+          <span>Formation</span><kbd aria-hidden="true">F</kbd>
+        </button>
+        <button id="go-battle" type="button" aria-label="Battlefield" aria-keyshortcuts="V" aria-pressed="false" data-hint="Battlefield (V) · Jump to the fighting and follow your army.">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="url(#nav-red)" opacity=".85" d="M24 2c2 8 11 11 12 21 4-2 4-6 4-9 5 9 6 29-16 31C2 43 3 23 8 14c0 4 1 7 4 9C13 13 22 10 24 2z"/><path fill="#ffce62" opacity=".8" d="M24 16c2 6 9 9 8 18s-15 9-16 0c-1-8 7-11 8-18z"/><g stroke="#160d09" stroke-width="1.6" stroke-linejoin="round"><path fill="url(#nav-steel)" d="M4 3l8 2 23 25-5 5L6 11z"/><path stroke-width="1" fill="none" d="M7 6l24 26"/><path fill="url(#nav-gold)" d="M26 37l11-11 3 3-4.5 4.5L42 40l-3 3-6.5-6.5L29 40z"/><circle fill="url(#nav-red)" cx="42" cy="43" r="3.2"/><g transform="matrix(-1 0 0 1 48 0)"><path fill="url(#nav-steel)" d="M4 3l8 2 23 25-5 5L6 11z"/><path stroke-width="1" fill="none" d="M7 6l24 26"/><path fill="url(#nav-gold)" d="M26 37l11-11 3 3-4.5 4.5L42 40l-3 3-6.5-6.5L29 40z"/><circle fill="url(#nav-red)" cx="42" cy="43" r="3.2"/></g></g></svg>
+          <span>Battlefield</span><kbd aria-hidden="true">V</kbd>
+        </button>
+        <button id="map-view" type="button" aria-label="Full map" aria-keyshortcuts="M" aria-pressed="false" data-hint="Full map (M) · See the whole road, castle to castle.">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="#160d09" stroke-width="1.6" stroke-linejoin="round"><path fill="url(#nav-parch)" d="M4 10l13-5 14 5 13-5v33l-13 5-14-5-13 5z"/><path fill="#7a4d1f" fill-opacity=".28" stroke-opacity=".5" d="M17 5l14 5v33l-14-5z"/></g><path fill="none" stroke="#a32c1c" stroke-width="2.6" stroke-dasharray="4 3" d="M9 32c6-9 11 2 16-6s6-7 10-9"/><path stroke="#a32c1c" stroke-width="3" stroke-linecap="round" d="M34 12l6 6m0-6l-6 6"/><circle cx="9.5" cy="33" r="3.2" fill="url(#nav-blue)" stroke="#160d09"/></svg>
+          <span>Map</span><kbd aria-hidden="true">M</kbd>
+        </button>
+      </nav>
       <button id="follow" hidden aria-pressed="false" data-hint="Keep the camera on the leading army.">Follow</button>
       <div id="map-summary" hidden>
         <div class="army-totals"><b id="west-count"></b><span>On the field</span><b id="east-count"></b></div>
@@ -85,6 +101,7 @@
         <button data-nav="east" title="East castle" aria-label="East castle" data-icon="castle"></button>
       </div>
         <div id="wave-flash" role="status" hidden></div>
+      <div id="pregame-wait" hidden><small>Battle starts in</small><strong id="pregame-count" role="timer"></strong><span id="pregame-names" role="status"></span></div>
       <div id="message" role="status" hidden></div>
       <div id="connection" role="status" hidden>Reconnecting… The battle is still running.</div>
       <div class="tools">
@@ -134,11 +151,14 @@
     </section>
   </main>
   <section id="menu" aria-label="Battle setup">
-    <div class="corner">
-      <button class="icon preferences" data-icon="settings" title="Battle effects" aria-label="Battle effects"></button>
-      <button class="icon help" aria-label="How to play" title="How to play">?</button>
-      <button class="icon sound" aria-label="Sound" title="Toggle sound"></button>
-    </div>
+    <header class="menu-top">
+      <p id="alpha"><b>Early alpha</b> <span>Real account creation isn’t live yet. Commanders are test accounts, saved only in this browser.</span></p>
+      <div class="corner">
+        <button class="icon preferences" data-icon="settings" title="Battle effects" aria-label="Battle effects"></button>
+        <button class="icon help" aria-label="How to play" title="How to play">?</button>
+        <button class="icon sound" aria-label="Sound" title="Toggle sound"></button>
+      </div>
+    </header>
     <div class="embers" aria-hidden="true"></div>
     <div class="council">
       <h1>Castle Strike</h1>
@@ -175,8 +195,8 @@
           </form>
           <p id="online-note"></p>
           <div class="commission">
-            <button id="online" class="gold" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span>Play ranked</span></button>
-            <button id="invite" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2M19 6v8m-4-4h8"/></svg><span>Invite a friend</span></button>
+            <button id="online" class="gold" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span>Find a match</span></button>
+            <button id="invite" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2M19 6v8m-4-4h8"/></svg><span>Play with friends</span></button>
           </div>
         </div>
         <div id="ai-mode" role="tabpanel" aria-labelledby="mode-ai" hidden>
@@ -185,6 +205,7 @@
             <h3 id="ladder-title">Ranked 1v1 · Random factions</h3>
             <ol id="menu-tiers" class="tier-ladder" aria-label="AI tiers"></ol>
             <p id="ladder-note"></p>
+            <ul id="menu-rivals" class="rivals"></ul>
           </section>
           <div class="commission" id="ai-start">
             <button id="continue" class="gold" hidden>Continue</button>
@@ -245,7 +266,7 @@
   <dialog id="briefing" aria-labelledby="brief-title">
     <header>
       <i class="crest" aria-hidden="true"></i>
-      <div><div class="eyebrow" id="brief-format"></div><h2 id="brief-title">How to play</h2></div>
+      <div><div class="eyebrow" id="brief-format"></div><h2 id="brief-title">Prepare for battle</h2></div>
     </header>
     <section id="opening-orders" hidden>
       <h3>Opening orders</h3>
@@ -256,14 +277,27 @@
       </div>
       <p id="plan-cost" aria-live="polite"></p>
     </section>
-    <ol>
+    <ol id="opening-preview" hidden>
       <li><i class="brief-mine" aria-hidden="true"></i><div><b id="brief-crew"></b><span id="crew-orders"></span></div></li>
       <li><span id="brief-unit"></span><div><b id="brief-line"></b><span id="troop-orders"></span></div></li>
-          <li><i class="brief-keep" aria-hidden="true"></i><div><b>Destroy their castle</b>Troops march through allied gates. Hold the bridge for gold and bring siege to break enemy gates.</div></li>
     </ol>
     <p id="brief-timing"></p>
     <p id="brief-status" role="status"></p>
     <div class="brief-actions"><button id="brief-back">Back</button><button id="begin" class="gold" autofocus>Begin battle</button></div>
+  </dialog>
+  <dialog id="pregame" aria-labelledby="pregame-title">
+    <header>
+      <h2 id="pregame-title">How to play</h2>
+      <div class="pregame-timer"><small>Battle starts in</small><strong id="pregame-clock" role="timer">20</strong></div>
+    </header>
+    <ol>
+      <li><i class="brief-mine" aria-hidden="true"></i><div><b id="pregame-crew"></b><span id="pregame-crew-note"></span></div></li>
+      <li><span id="pregame-unit" aria-hidden="true"></span><div><b id="pregame-line"></b>Pick a troop card and place it. Put guards in front and ranged troops behind them.</div></li>
+      <li><i class="pregame-flag" aria-hidden="true" data-icon="march"></i><div><b>Your army marches on its own</b><span id="pregame-march-note"></span></div></li>
+      <li><i class="brief-keep" aria-hidden="true"></i><div><b>Destroy their castle</b>Hold the bridge for extra gold and bring siege to break enemy gates.</div></li>
+    </ol>
+    <p id="pregame-status"></p>
+    <button id="pregame-start" class="gold" autofocus>Start now</button>
   </dialog>
   <dialog id="lobby" aria-labelledby="lobby-title">
     <header>
@@ -272,7 +306,7 @@
     </header>
     <div id="lobby-status" role="status"></div>
     <div id="lobby-content" hidden>
-      <nav aria-label="Online play"><button data-panel="rivals">Challenges</button><button data-panel="solo">vs AI</button><button data-panel="ladder">Leaderboard</button></nav>
+      <nav aria-label="Online play"><button data-panel="match">Match</button><button data-panel="rivals">Challenges</button><button data-panel="solo">vs AI</button><button data-panel="ladder">Leaderboard</button></nav>
       <form id="signup" hidden>
         <label for="username">Username</label>
         <input id="username" name="username" required minlength="2" maxlength="16" pattern="[A-Za-z0-9_]{2,16}" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="2–16 letters, numbers or _">
@@ -285,12 +319,22 @@
           <button data-format="1">1v1</button><button data-format="2">2v2</button><button data-format="3">3v3</button><button data-format="ai">vs AI</button>
         </div>
         <div id="identity"></div>
-        <section id="rivals">
+        <div id="invites" aria-live="polite"></div>
+        <section id="match">
+          <p id="match-rule"></p>
+          <div id="search" hidden>
+            <i aria-hidden="true"></i>
+            <div><b id="search-title" role="status"></b><small id="search-note"></small></div>
+            <time id="search-time"></time>
+          </div>
+          <button class="gold" id="match-start">Find match</button>
+          <button id="match-ai" hidden>Battle the AI instead</button>
+        </section>
+        <section id="rivals" hidden>
           <div id="ranked-options">
             <span class="random-note">Factions are drawn at random for each battle.</span>
             <span id="team-rule"></span>
           </div>
-          <div id="invites" aria-live="polite"></div>
           <form id="challenge-form">
             <input id="rival-name" aria-label="Opponent username" autocomplete="off" required maxlength="16" pattern="[A-Za-z0-9_]{2,16}" placeholder="Rival name" autocapitalize="off" spellcheck="false">
             <button>Challenge</button>
@@ -299,9 +343,10 @@
           <div id="presence"></div>
         </section>
         <section id="solo" hidden>
-          <p>Fight the AI in a ranked 1v1. Everyone starts at the Squire, and beating a tier unlocks the next. Stronger tiers pay more rating for a win. Both factions are drawn at random. Leaving a battle counts as a loss.</p>
+          <p>Fight the AI in a ranked 1v1. Everyone starts at the Squire, and beating a tier unlocks the next. Each tier has six rivals, and you meet the ones you have not beaten first. Both factions are drawn at random. Leaving a battle counts as a loss.</p>
           <ol id="tiers" class="tier-ladder" aria-label="AI tiers"></ol>
           <p id="tier-note"></p>
+          <ul id="tier-rivals" class="rivals"></ul>
           <button class="gold" id="solo-start">Battle the AI</button>
         </section>
         <section id="ladder" hidden>
@@ -311,6 +356,30 @@
       </div>
     </div>
     <button id="retry" hidden>Reconnect</button>
+  </dialog>
+  <dialog id="party" aria-labelledby="party-title">
+    <header>
+      <button class="icon close" aria-label="Leave lobby">×</button>
+      <div class="eyebrow" id="party-mode">Unranked</div><h2 id="party-title">Play with friends</h2>
+    </header>
+    <div id="party-content" hidden>
+      <div id="party-seats" aria-live="polite"></div>
+      <div id="party-share">
+        <label for="party-link">Send this link to up to five friends</label>
+        <div class="party-send"><input id="party-link" readonly><button id="party-copy">Copy link</button></div>
+      </div>
+      <div class="party-setup">
+        <label for="party-faction">Your faction</label><select id="party-faction"></select>
+      </div>
+      <div id="party-formats" role="group" aria-label="Battle size">
+        <button data-format="1">1v1</button><button data-format="2">2v2</button><button data-format="3">3v3</button>
+      </div>
+      <p id="party-rule"></p>
+      <button class="gold" id="party-start">Start battle</button>
+      <p id="party-wait" role="status"></p>
+    </div>
+    <div id="party-status" role="status"></div>
+    <button class="gold" id="party-new" hidden>Start a new lobby</button>
   </dialog>
   <dialog id="friendly" aria-labelledby="friend-title">
     <header>
@@ -340,7 +409,7 @@
     </form>
     <section id="friend-wait" hidden>
       <div id="friend-share">
-        <label for="friend-link">Send this link to your friend</label>
+        <label for="friend-link">Send this link to up to five friends</label>
         <input id="friend-link" readonly>
         <button class="gold" id="friend-copy">Copy link</button>
       </div>
@@ -464,6 +533,9 @@
       <label for="music-volume">Battle music <output for="music-volume" id="music-percent"></output></label>
       <input type="range" min="0" max="100" step="1" id="music-volume">
       <p>Drums and horns join as the fighting intensifies.</p>
+      <label for="nature-volume">Nature and weather <output for="nature-volume" id="nature-percent"></output></label>
+      <input type="range" min="0" max="100" step="1" id="nature-volume">
+      <p>Rain, wind, birdsong, crickets and the dawn rooster follow the day and night clock.</p>
       <button type="button" id="listen">Preview sound</button>
       <label for="feedback">Combat text <input type="checkbox" id="feedback"></label>
       <p>Show damage, healing and special names in close views.</p>
@@ -510,7 +582,7 @@
           <p><b>Bridge.</b> Hold it for 4 extra gold per commander every 10 seconds. When both sides are on it, capture and bonus gold stop until one side clears the bridge.</p>
           <p class="village-chapter"><b>Gates.</b> Each pair of towers guards a gate. Allies pass freely. Enemies must break the gate, even when it opens. Place siege engines from Keep II behind a line of infantry to breach it faster.</p>
           <p class="village-chapter"><b>Flank objectives.</b> The first shrine opens at wave 10. When the gold band appears, place troops there before they march. The top three rows head north, the bottom three head south and the middle keeps pushing. Tap the badge to see the reward.</p>
-          <p class="village-chapter"><b>Winning a flank.</b> Hold a shrine, outpost or mine until its ring fills. Capture freezes when both teams are inside. At a mercenary camp or the Titan, the team that deals the most damage to the defenders earns their help.</p>
+          <p class="village-chapter"><b>Winning a flank.</b> Hold a shrine, outpost or mine until its ring fills. Capture freezes when both teams are inside. At the Titan, the team that deals the most damage to the defenders earns their help.</p>
           <p class="village-chapter"><b>Siege.</b> Open the Siege tab in your Keep. Buy defenses once for the whole team. Use rams to break gates, siege towers to send infantry through the breach, trebuchets to outrange towers and engineers to repair your machines. Refit a machine free before its next march.</p>
           <p><b>Siege guns.</b> After 20 minutes each bridge payday hits the nearest enemy gate or tower for 20% of its maximum health. Once the defenses fall, each shot takes 8% off the castle. Contest the bridge to silence the guns.</p>
           <p><b>Victory.</b> Break both gate lines and destroy the enemy castle.</p>
@@ -525,7 +597,7 @@
         </details>
         <details class="village-chapter">
           <summary><i data-icon="flag"></i>Heroes &amp; duels</summary>
-          <p><b>Pick your hero.</b> Wave 5 pauses for up to 20 seconds. Claim one of five heroes free or the first joins automatically. Open the portrait on the left to spend your first spell point. Your hero attacks on their own and casts only learned lane spells.</p>
+          <p><b>Pick your hero.</b> Wave 5 pauses for up to 20 seconds. Claim one of five heroes free or the first joins automatically. Then choose its first ability from the tray beside its portrait, or press H. In battle your hero moves, attacks and casts learned abilities automatically. In duels you control the hero and cast its spells.</p>
           <p><b>Earn experience.</b> While your hero is alive, every enemy troop that dies within 14 m grants XP, even if an ally lands the hit. The violet bar tracks your next level. Each level adds a spell point. Save it, learn a spell or improve a basic spell up to rank 3.</p>
           <p><b>Commander aura.</b> Place your hero beside the troops they strengthen. Cassian guards infantry. Mogran helps infantry and siege engines break gates. Only the strongest attack and defense auras apply to each hit in the lane.</p>
           <p><b>Choose an ultimate.</b> At level 5, spend one point to learn one of two ultimates for lane and duel combat. Tap your hero card for bonus talents at levels 2, 3, 7 and 9.</p>
@@ -549,7 +621,8 @@
           <p><b>Defenses.</b> Tap either castle’s health bar to visit it. When a tower or castle lights up, tap that side to jump to the attack.</p>
           <dl>
             <dt>Keep / upgrades</dt><dd>K / G</dd>
-            <dt>Base / formation</dt><dd>B / F</dd>
+            <dt>Town / formation</dt><dd>B / F</dd>
+            <dt>Battlefield / full map</dt><dd>V / M</dd>
             <dt>Recruit</dt><dd>1–9, 0</dd>
             <dt>Repeat</dt><dd>Shift</dd>
             <dt>Nudge troop</dt><dd>Arrow keys</dd>

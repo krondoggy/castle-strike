@@ -121,6 +121,10 @@ export class Aftermath {
       this.eject(e,type==='blood'||type==='ichor'?'spark':type,e.heavy?7:4,4.5);
     }
   }
+  // Ability marks fade within seconds and are the first to go when full.
+  mark(marks){
+    for(const m of marks)this.scars.add(m.type,m.x,m.z,m.size,m.type==='rune'||m.type==='holy'?0:rand()*TAU,this.time,m.life,null,m.tint);
+  }
   advance(field,hits,dt){
     this.time+=dt;
     this.lean=field.quality==='low'||field.viewWidth/field.width<7;

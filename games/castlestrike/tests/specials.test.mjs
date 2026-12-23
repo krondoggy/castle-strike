@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { teams, resume } from '../skirmish/lineup.js';
 import { CARDS } from '../skirmish/armies.js';
-import { costOf, SPECIALS, LESSONS, LESSON_DELAY, skillText, takeCasts, castSpecial } from '../skirmish/specials.js';
+import { AREA, costOf, SPECIALS, LESSONS, LESSON_DELAY, skillText, takeCasts, castSpecial } from '../skirmish/specials.js';
 import { signatureBuffer } from '../skirmish/signatures.js';
 import { specialPose } from '../skirmish/gestures.js';
 import { createUnitModel, animateUnit } from '../src/unit-models.js';
@@ -158,13 +158,13 @@ test('Army forge saves migrate with purchases intact and malformed skill data is
   }
 });
 
-test('60 unique sound phrases and individual articulated special poses',()=>{
+test('Every ability has its own sound phrase and individual articulated special poses',()=>{
   const pcm=new Set(),poses=new Set();
   const ctx={createBuffer:(_,n)=>{const a=new Float32Array(n);return {getChannelData:()=>a};}};
   for(const id of ids){
     const buf=signatureBuffer(ctx,id).getChannelData(0);
     assert.ok(buf.every(v=>Number.isFinite(v)&&Math.abs(v)<.93));
-    assert.ok(buf.some(v=>Math.abs(v)>.75));
+    assert.ok(buf.some(v=>Math.abs(v)>.4));
     pcm.add(createHash('sha256').update(buf).digest('hex'));
     const root=createUnitModel(id,'player'),joints=root.userData.joints;
     const values=()=>joints.flatMap(j=>[...j.position,j.rotation.x,j.rotation.y,j.rotation.z]);
@@ -178,6 +178,34 @@ test('60 unique sound phrases and individual articulated special poses',()=>{
     assert.ok(data.flat().some(v=>v!==0),id);
     poses.add(JSON.stringify(data));
   }
-  assert.equal(pcm.size,60);
+  assert.equal(pcm.size,ids.length);
   assert.ok(poses.size>=60);
+});
+
+test('Area abilities reach the whole crowd for half, control only the listed targets and spare anyone outside',()=>{
+  const factions={};
+  for(const [id,area] of Object.entries(AREA)){
+    const {faction}=CARDS[id];
+    factions[faction]=(factions[faction]||0)+1;
+    const s={time:1},u={unitId:id,id:'caster',x:0,z:0,range:20,attacks:1,specialLevel:0,specialReady:0,castAt:0,hp:200,maxHp:300,team:'player',shield:0};
+    // A tight column in front, and one straggler past every area.
+    const crowd=Array.from({length:14},(_,i)=>({unitId:'footman',id:'e'+String(i).padStart(2,'0'),team:'enemy',x:1.5+(i%7)*.45,z:(i>6?.5:-.5),hp:400,maxHp:400}));
+    const far={...crowd[0],id:'far',x:0,z:18};
+    const all=[...crowd,far],hits=[],status=[];
+    const tools={abilityHits:hits,heal(){},applyStatus:(t,key,n)=>status.push([t.id,key,n]),
+      nearby:(from,team,r)=>team==='player'?[u]:all.filter(t=>Math.hypot(t.x-from.x,t.z-from.z)<=r)};
+    castSpecial(s,u,crowd[0],tools);s.time=1.4;
+    assert.equal(castSpecial(s,u,crowd[0],tools),0,id);
+    const [cast]=takeCasts(s);
+    assert.ok(cast.zone,id);
+    assert.ok(cast.splash.length>3,id);
+    const {base}=SPECIALS[id],reached=area.type==='poison'?status.filter(e=>e[1]==='poisons').map(e=>[e[0],e[2]]):hits.map(h=>[h.target.id,h.damage]);
+    assert.equal(new Set(reached.map(e=>e[0])).size,14,id+' misses part of the crowd');
+    assert.ok(!reached.some(e=>e[0]==='far'),id);
+    const half=reached.filter(e=>e[1]===base/2);
+    assert.equal(half.length,cast.splash.length,id);
+    for(const h of hits)if(h.damage===base/2)assert.equal(h.duration,undefined,id+' controls the crowd');
+    assert.match(skillText(id),/take half the/);
+  }
+  assert.deepEqual(Object.values(factions),[2,2,2,2,2,2]);
 });

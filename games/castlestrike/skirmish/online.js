@@ -19,9 +19,10 @@ function visitorId(){
   return visitor;
 }
 
-export async function request(action, payload={}) {
+// keepalive lets a last message finish while the page is closing.
+export async function request(action, payload={}, keepalive=false) {
   const response=await fetch('/api/arena',{
-    method:'POST',headers:{'Content-Type':'application/json'},
+    method:'POST',keepalive,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(5000),
   });
   const data=await response.json();
@@ -33,8 +34,8 @@ export async function request(action, payload={}) {
 // orders. Replaying inputs keeps traffic independent of the unit count.
 export function replica(initial){
   // Ranked vs AI reports one human seat and the AI tier's difficulty and edge.
-  const {teamSize,faction,opponentFaction,seed,seat,humans=[0,3],difficulty,edge=0}=initial;
-  const simulation=teams({frontier:true,teamSize,faction,opponentFaction,seed,humans,difficulty,edge});
+  const {teamSize,faction,opponentFaction,allies,rivals,seed,seat,humans=[0,3],difficulty,edge=0}=initial;
+  const simulation=teams({frontier:true,teamSize,faction,opponentFaction,allies,rivals,seed,humans,difficulty,edge});
   const source=simulation.state;
   const state=perspective(source,seat,true);
   let offset=0;
@@ -66,16 +67,24 @@ export function replica(initial){
     if(d&&cmd.type!=='hero')return {ok:false,message:'The battlefield is paused.'};
     const m=camp.state.muster;
     m.tick=state.muster.tick;
+    if(state.muster.turn)m.turn=state.muster.turn;
     camp.state.wave=state.wave;
     m.leaders[0]=structuredClone(state.muster.leaders[0]);
     if(cmd.type==='reward'){
       m.duels=structuredClone(state.muster.duels);
       camp.state.structures=structuredClone(state.structures);
     }
+    // Defenses belong to the whole team. Check them against the live battle,
+    // so an ally's purchase counts and a rejected one can be tried again.
+    if(cmd.type==='fortify'){
+      m.forts=structuredClone(state.muster.forts);
+      camp.state.structures=structuredClone(state.structures);
+    }
     const result=camp.command(cmd);
     if(result.ok){
       state.muster.leaders[0]=m.leaders[0];
       if(cmd.type==='reward')state.muster.duels=m.duels;
+      if(cmd.type==='fortify')state.muster.forts=m.forts;
       state.gold=m.leaders[0].gold;
       state.muster.log.push(m.log.pop());
     }
@@ -94,11 +103,23 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
   const interval=send.interval||100;
   game.state.syncInterval=interval/1000;
   const pending=[];
-  let running=false,timer,offline=false,leaving=false;
+  let running=false,timer,offline=false,leaving=false,closing=false;
+  // The referee holds the clock while the players read the instructions.
+  // Count down from its last report between replies.
+  let startsAt=0,closed=false,waiting=[];
+  function holdUntil({pregame}){
+    startsAt=pregame?performance.now()+pregame.left:0;
+    closed=closing||!!pregame?.closed;
+    waiting=pregame?.waiting||[];
+  }
+  holdUntil(initial);
   const match={
-    online:true,friendly:!!initial.friendly,solo:!!initial.solo,seat,opponent,state:game.state,update(){},
+    online:true,friendly:!!initial.friendly,players:initial.players,solo:!!initial.solo,tier:initial.tier,seat,opponent,state:game.state,update(){},
     drainAudioEvents:game.drainAudioEvents,
+    get pregame(){return {left:Math.max(0,startsAt-performance.now()),closed,waiting};},
+    closePregame(){closing=closed=true;void pump();},
     command(cmd){
+      if(startsAt>performance.now())return {ok:false,message:'The battle has not started yet.'};
       if(offline||leaving||match.result||pending.length>=12)return {ok:false,message:'Waiting for the battle to sync.'};
       const result=game.preview(cmd);
       if(result.ok){pending.push(cmd);void pump();}
@@ -108,7 +129,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
   };
   function finish(data){
     match.result=data;
-    if(data.winner!==null)game.state.status=data.winner===seat?'victory':'defeat';
+    if(data.winner!==null)game.state.status=(data.winner<3)===(seat<3)?'victory':'defeat';
     connection(false);
     done(data);
   }
@@ -117,11 +138,11 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
     running=true;
     clearTimeout(timer);
     const start=performance.now();
-    const action=leaving?'resign':pending.length?'order':'sync';
+    const action=leaving?'resign':closing?'begin':pending.length?'order':'sync';
     let data;
     try{
       const cmd=action==='order'?pending[0]:undefined;
-      const mirrored=seat===3&&cmd?.type==='duel'&&Number.isFinite(cmd.x);
+      const mirrored=seat>=3&&cmd?.type==='duel'&&Number.isFinite(cmd.x);
       data=await send(action,{id,after:game.offset,cmd:mirrored?{...cmd,x:-cmd.x}:cmd});
     }catch(error){
       if(error.status===401||error.status===404){
@@ -129,6 +150,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
         return;
       }
       offline=!error.status||error.status>=500;
+      if(!offline&&action==='begin')closing=false;
       connection(offline);
       // An interrupted POST may already have succeeded. Reconcile from
       // the last known offset instead of paying for the same hire twice.
@@ -143,19 +165,25 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
     if(data){
       if(offline){offline=false;connection(false);}
       if(action==='order')pending.shift();
+      if(action==='begin')closing=false;
+      holdUntil(data);
       try{game.sync(data);}
       catch{
         finish({winner:null,reason:match.friendly?'Battle out of sync. Create a new invite.':'Battle out of sync. Reopen Online play to reconnect.'});
         return;
       }
       if(data.phase==='cancelled'||data.phase==='finished'){finish(data);return;}
+      // A second spell can be queued before the first one is confirmed.
+      // Drop it if the hero is still recovering, without a camp warning.
+      for(let i=pending.length-1;i>=0;i--)
+        if(pending[i].type==='duel'&&!game.preview(pending[i]).ok)pending.splice(i,1);
       if(pending.some(cmd=>!game.preview(cmd).ok)){
         pending.length=0;
         game.reset();
         fault('Your camp changed. Check the formation and try again.');
       }
     }
-    const delay=offline?1200:pending.length||leaving?0:Math.max(0,interval-(performance.now()-start));
+    const delay=offline?1200:pending.length||leaving||closing?0:Math.max(0,interval-(performance.now()-start));
     timer=setTimeout(pump,delay);
   }
   // Let the initial WebGL scene finish building before starting the

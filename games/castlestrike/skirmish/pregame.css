@@ -1,0 +1,41 @@
+/* The countdown before a new battle, with the instructions beside it. */
+#pregame header{justify-content:space-between}
+.pregame-timer{display:grid;justify-items:center;gap:2px}
+.pregame-timer small{white-space:nowrap;color:#ffe7b3;font-size:12px;text-shadow:var(--chisel)}
+#pregame-clock{
+  font:800 46px/1 var(--serif);font-variant-numeric:tabular-nums;
+  color:#ffe5a6;text-shadow:var(--chisel)
+}
+#pregame li>.pregame-flag{background:none;mask-image:none;color:var(--gilt)}
+.pregame-flag svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2}
+#pregame-status{margin:12px auto;text-align:center;color:#f2dbb2;font-size:13px;line-height:1.4;text-wrap:balance}
+#pregame-start{display:block;width:100%;min-height:46px;margin:0;font-size:16px}
+/* Online, a player who closed the instructions waits here for the others. */
+#arena #field #pregame-wait:not([hidden]){
+  position:absolute;top:24%;left:50%;z-index:4;transform:translateX(-50%);
+  display:grid;justify-items:center;gap:3px;max-width:86%;padding:12px 30px;
+  background:var(--strapping);border:1px solid #8b683b;box-shadow:0 0 0 1px #120c09,0 3px 9px #000b;
+  color:#f2dbb2;font-size:13px;text-align:center;pointer-events:none
+}
+#pregame-wait small{color:#ffe7b3;font-size:12px}
+#pregame-wait strong{font:800 42px/1 var(--serif);font-variant-numeric:tabular-nums;color:#ffe5a6;text-shadow:var(--chisel)}
+@media(max-height:700px){
+  #pregame li{padding-block:5px;font-size:12px;line-height:1.35}
+  #pregame header{padding-block:9px}
+  #pregame-clock{font-size:34px}
+  #pregame-status{margin-block:7px}
+}
+/* Phones held sideways: two steps to a row, so the countdown stays in view. */
+@media(max-height:500px) and (min-width:560px){
+  #pregame{width:min(95vw,780px);padding-block:14px}
+  #pregame header{padding-block:5px}
+  #pregame ol{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin-block:4px}
+  #pregame li:nth-child(2){border-top:0}
+}
+@media(max-width:360px){
+  #pregame header{padding-inline:4px}
+  #pregame h2{font-size:20px}
+  #pregame li b{font-size:13px}
+  #pregame li{padding-block:4px}
+  #pregame-status{margin-block:4px;font-size:12px}
+}

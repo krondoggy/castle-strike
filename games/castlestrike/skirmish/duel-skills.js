@@ -3,6 +3,11 @@
 export const DUEL_RADIUS=.56;
 export const DUEL_X=26,DUEL_Z=15,DUEL_SPAWN=16;
 export const R_WARMUP=40;
+// Lane casts, older saves and recorded matches use the listed cooldowns.
+// New duels stretch them and leave a short recovery after every spell, so
+// a full rotation cannot land at once. Dash stays free as an escape.
+export const PACE={q:2,w:2,e:2,r:2,dash:1.6};
+export const RECOVERY=10;
 export const DASH={name:'Dash',icon:'dash',kind:'dash',color:'#faf0c1',cooldown:45,range:3.9,radius:DUEL_RADIUS,
   text:'Dash up to 3.9m toward your aim and escape slows.'};
 const bolt=(name,text,color,cooldown,range,radius,speed,damage,extra={})=>

@@ -23,7 +23,7 @@ try{
     if(await page.isHidden('#new'))await click('#custom summary');
     await click('#menu [data-size="1"]');
     await click('#menu [data-level=hard]');
-    await click('#new');await click('[data-plan=strike]');await click('#begin');
+    await click('#new');await click('[data-plan=strike]');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>window.castleStrike.game);
     const tick=await page.evaluate(()=>{
       const {state:s,game:g}=castleStrike;
@@ -72,7 +72,7 @@ try{
     await page.waitForSelector('#menu #last-replay');
     // A drill must leave the suspended ladder duel and the last real replay intact.
     await click('#local-ladder');await click('#climb-play');
-    await click('[data-plan=strike]');await click('#begin');
+    await click('[data-plan=strike]');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.state?.muster.campaign===0);
     await click('#library-open');
     await page.fill('#library-name','Old Guard');await click('#library-save');

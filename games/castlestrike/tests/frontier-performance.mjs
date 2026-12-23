@@ -31,6 +31,7 @@ try{
       const closed=new Promise(resolve=>document.getElementById('briefing').addEventListener('close',resolve,{once:true}));
       document.getElementById('begin').click();
       await closed;
+      document.getElementById('pregame-start').click();
       const {game,battlefield:f,state:s}=castleStrike;
       if(!f.renderer)throw Error('Benchmark requires WebGL');
       const gl=f.renderer.getContext(),pixel=new Uint8Array(4);

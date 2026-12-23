@@ -108,7 +108,7 @@ function tournament(wave,smoke){
   let games=0,draws=0,timeouts=0,westWins=0;
   function fight(i,j,left,right){
     const leaders=[{...heroes[i],build:left},null,null,{...heroes[j],build:right}];
-    const d=createDuel({wave:wave||30,difficulty:'normal',muster:{evolution:true,laneTraining:true,teamSize:1,leaders}});
+    const d=createDuel({wave:wave||30,difficulty:'normal',muster:{evolution:true,laneTraining:true,duelPacing:true,teamSize:1,leaders}});
     assert.ok(d.cover?.length,'Expected bridge cover');
     assert.deepEqual(d.fighters[0].build,left);
     assert.deepEqual(d.fighters[1].build,right);
@@ -226,7 +226,7 @@ function matchResults(all,repeat){
     table(['Reward','Picks'],rewards.map(k=>[k,results.filter(d=>d.reward===k).length])),
     'In '+pairs.length+' matched 1v1 runs with and without objectives, '+pairs.filter(({game,other})=>game.winner!==other.winner).length+
       ' changed winner. Objectives changed mean play time by '+(seconds>0?'+':'')+seconds.toFixed(1)+' seconds. The change includes how commanders respond to a warning.',
-    table(['Objective','West claims','East claims','Unclaimed'],['shrine','camp','outpost','titan','mine'].map(k=>
+    table(['Objective','West claims','East claims','Unclaimed'],['shrine','mine','outpost','titan'].map(k=>
       [k,...['player','enemy','draw'].map(w=>objectives.filter(e=>e.kind===k&&e.winner===w).length)])),
     '### Sensitivity to the seed and opponent',
     'An additional 90 normal matches start at seed 3571 with the same increments. Another 36 ladder games shift the opponent by two factions while keeping each challenge’s own seed. The last six columns count wins by each ladder opponent in six games.',

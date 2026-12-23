@@ -60,11 +60,11 @@ test('Six legendary rigs share limb buffers across a second march at every detai
     for(const root of rigs.children)setUnitDetail(root,detail);
     batches.sync();
     const visible=batches.draws.children.filter(m=>m.visible);
-    assert.ok(visible.length<=54);
-    assert.ok(visible.every(m=>m.count>=2));
-    const tris=visible.reduce((n,m)=>n+m.geometry.attributes.position.count/3*m.count,0);
+    assert.equal(visible.length,6);
+    assert.ok(visible.every(m=>m.geometry.instanceCount===2));
+    const tris=visible.reduce((n,m)=>n+m.geometry.attributes.position.count/3*m.geometry.instanceCount,0);
     assert.ok(tris>0&&tris<cap*2,'six '+detail+' siege engines cost '+tris/2+' triangles');
-    assert.ok(visible.some(m=>m.geometry===mammoth.footLF.geometry&&m.count===8));
+    assert.equal(mammoth.footLF.geometry,mammoth.footRB.geometry);
   }
   batches.destroy();
   assert.equal(batches.batches.size,0);

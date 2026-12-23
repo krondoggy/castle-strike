@@ -135,6 +135,7 @@ async function challenge(relay){
   await host.waitForFunction(()=>document.querySelector('#brief-status').textContent.includes('Waiting'));
   for(const p of players)assert.equal(await p.evaluate(()=>!!castleStrike.state),false);
   await guest.click('#begin');
+  for(const p of players)await p.click('#pregame-start');
   await Promise.all(players.map(p=>p.waitForFunction(()=>castleStrike.game?.online&&castleStrike.state.muster.tick>0)));
   console.log('The invite opened a '+mode+' and waited for both players.');
   for(const [p,army,job] of [[host,'alliance','gold'],[guest,'grove','lumber']]){

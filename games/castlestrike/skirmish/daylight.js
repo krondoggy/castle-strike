@@ -13,19 +13,34 @@ export const skyProgress=minute=>minute>=dawn&&minute<night?
   (minute-dawn)/(night-dawn):(minute+1440-night)%1440/(1440-night+dawn);
 const at=hour=>(hour+24-startHour)%24*DAY/24;
 const arch=(t,a,b,c,d)=>ease((t-a)/(b-a))*ease((d-t)/(d-c));
+// Three days of weather repeat: an afternoon shower with a clear night, a
+// night storm, then rain after breakfast and another clear night. Everything
+// follows the battle clock, so both sides of an online match share one sky.
+const SKIES=[
+  {rain:[46,60,78,92],cloud:[26,52,84,104],flashes:[]},
+  {rain:[163,183,219,240],cloud:[141,174,225,258],flashes:[183,213]},
+  {rain:[290,301,322,336],cloud:[272,293,328,352],flashes:[]},
+];
+const skyOf=seconds=>SKIES[Math.floor(Math.max(0,seconds)/DAY)%SKIES.length];
+// Match times of the lightning between two moments, for the thunder.
+export function flashesBetween(from,to){
+  const start=Math.floor(Math.max(0,to)/DAY)*DAY;
+  return skyOf(to).flashes.map(at=>start+at+.35).filter(at=>at>from&&at<=to);
+}
 export function weatherAt(seconds,still=false,out={}){
-  const t=Math.max(0,seconds)%DAY;
+  const t=Math.max(0,seconds)%DAY,sky=skyOf(seconds);
   out.time=still?0:seconds;
   out.dusk=arch(t,at(15),at(18),at(19),at(21));
   out.night=arch(t,at(18),at(21.5),at(3),at(8));
   out.dawn=arch(t,at(4),at(6.5),at(7.5),at(10));
-  out.rain=arch(t,163,183,219,240);
-  out.cloud=arch(t,141,174,225,258);
+  out.rain=arch(t,...sky.rain);
+  out.cloud=arch(t,...sky.cloud);
   out.mist=arch(t,211,255,294,336);
   out.gust=still?0:(.37+.22*Math.sin(t*Math.PI/6)+.11*Math.cos(t*Math.PI/2))*(1+1.8*out.rain);
   // Distant sheet lightning brightens the cool rim of the clouds. No
   // full-screen white flashes, and no lightning at all on reduced motion.
-  out.lightning=still?0:arch(t,183,183.31,183.38,184.65)+arch(t,213,213.48,213.6,215.1);
+  out.lightning=0;
+  if(!still)for(const at of sky.flashes)out.lightning+=arch(t,at,at+.35,at+.44,at+1.8);
   out.lamps=Math.min(1,.55*out.dusk+out.night+.45*out.dawn+.2*out.cloud);
   return out;
 }

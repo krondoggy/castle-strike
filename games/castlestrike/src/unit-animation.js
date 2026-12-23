@@ -1,9 +1,11 @@
+import { Vector3 } from '../vendor/three.module.js';
 import { attackPose, ease, lerp } from './render-motion.js';
 import { legendMotion, leviathanRate } from './legend-motion.js';
 import { engineMotion } from './field-engines.js';
 
-const {sin,cos,PI,max,min}=Math;
+const {sin,cos,PI,max,min,abs}=Math;
 const sides=[-1,1], side=d=>d>0?'R':'L';
+const nock=new Vector3();
 
 // A step covers this distance in model space. Both renderers use the same
 // ground distance so a boost, a slow or a change of camera never spins feet.
@@ -25,7 +27,7 @@ export function gaitOffset(id){
 
 // Keep weapon trails and the hand carrying the weapon on the same plane.
 // 0 jabs forward, 2 comes down from above, +/-1 cuts from right/left.
-const jabs=new Set(['spearman','bryn','ram','mammoth','nightcat','briarhide','spore','monk']);
+const jabs=new Set(['spearman','bryn','crusader','ram','mammoth','nightcat','briarhide','spore','monk']);
 const overhead=new Set(['tauren','paladin','tor','orrin','mogran','garron','titan','golem','oak']);
 export function meleeStyle(id,attackIndex=1){
   if(jabs.has(id))return 0;
@@ -40,6 +42,125 @@ function grip(l,s,arm,bend,tilt,sweep=0,roll=0) {
   l['elbow'+s].rotation.x=bend;
   l['hand'+s].rotation.set(tilt-arm-bend,sweep,roll);
 }
+
+// Solve the shoulder and elbow so the fist reaches a point measured from the
+// shoulder, in the arm's own forward plane. The elbow hangs below the line.
+function reach(arm,elbow,hand,y,z){
+  const upper=elbow.userData.restPosition,lower=hand.userData.restPosition;
+  const a=Math.hypot(upper.y,upper.z),b=Math.hypot(lower.y,lower.z);
+  const distance=min(a+b-.004,max(abs(a-b)+.004,Math.hypot(y,z)));
+  const bend=Math.acos(min(1,max(-1,(distance*distance-a*a-b*b)/(2*a*b))));
+  let line=Math.atan2(z,-y);
+  if(line<-PI/2)line+=2*PI; // over the shoulder, never around the back
+  const top=line-Math.atan2(b*sin(bend),a+b*cos(bend));
+  const x=Math.atan2(upper.z,-upper.y)-top;
+  return [x,Math.atan2(lower.z,-lower.y)-top-bend-x];
+}
+
+// Drive a long weapon along its own shaft. The point is level and on the
+// target before the arm extends, so the tip travels in a straight line.
+// amount blends from the carried pose, push runs from drawn back to extended.
+function aimShaft(l,amount,push,back,front,{pitch=0,yaw=0,lift=0}={}){
+  const {armR:arm,elbowR:elbow,handR:hand}=l;
+  const from=reach(arm,elbow,hand,...back),to=reach(arm,elbow,hand,...front);
+  const x=lerp(from[0],to[0],push),bend=lerp(from[1],to[1],push);
+  arm.rotation.x=lerp(arm.rotation.x,x,amount);
+  arm.rotation.y=lerp(arm.rotation.y,0,amount);
+  arm.rotation.z=lerp(arm.rotation.z,.03,amount);
+  elbow.rotation.x=lerp(elbow.rotation.x,bend,amount);
+  hand.rotation.x=lerp(hand.rotation.x,PI/2-lift-pitch-x-bend,amount);
+  hand.rotation.y=lerp(hand.rotation.y,0,amount);
+  hand.rotation.z=lerp(hand.rotation.z,yaw,amount);
+}
+const release=p=>ease((p-.29)/.15);
+
+function thrustPose(data,p,alert,walk,tight){
+  const l=data.limbs,lance=data.model==='crusader';
+  // Between attacks a pikeman keeps the point toward the enemy.
+  const ready=lance?0:.58*alert*(1-walk);
+  const level=lerp(ready,1,ease(p/.2)*(1-ease((p-.64)/.34)));
+  if(level<=0)return;
+  const push=release(p)*(1-ease((p-.475)/.2));
+  // Close up, draw the hand further back so the point meets the armor.
+  const near=tight*.42;
+  aimShaft(l,level,push,[-.42,-.3-.24*tight],[-.13,.9-near],{
+    pitch:l.body.rotation.x+(l.horse?.rotation.x||0),
+    // The crusader's shaft is set at an angle outside the shoulder.
+    yaw:l.body.rotation.y+(lance?.281:-.09),lift:lance?-.07:.02,
+  });
+}
+
+// A javelin is carried back over the shoulder with its point forward, then
+// leaves the hand flat. The empty arm swings through after the release.
+function throwPose(data,p){
+  const l=data.limbs;
+  const amount=ease(p/.2)*(1-ease((p-.6)/.36));
+  if(amount<=0)return;
+  aimShaft(l,amount,release(p),[.37,-.3],[.08,.9],{
+    pitch:l.body.rotation.x,yaw:l.body.rotation.y-.06,lift:.13*(1-release(p)),
+  });
+  const through=ease((p-.44)/.14)*(1-ease((p-.6)/.34));
+  l.armR.rotation.x+=.72*through;
+}
+
+// Alternate the sticks on the drum skin. The second beat follows the blow.
+function drumPose(data,p,alternate){
+  const l=data.limbs;
+  const amount=ease(p/.17)*(1-ease((p-.68)/.3));
+  if(amount<=0)return;
+  for(const d of sides){
+    const s=side(d),delay=(d>0)===alternate?.15:0;
+    const hit=ease((p-delay-.31)/.13)*(1-ease((p-delay-.46)/.15));
+    const [x,bend]=reach(l['arm'+s],l['elbow'+s],l['hand'+s],lerp(.12,-.27,hit),lerp(.42,.26,hit));
+    const blend=(joint,axis,value)=>{joint.rotation[axis]=lerp(joint.rotation[axis],value,amount);};
+    blend(l['arm'+s],'x',x);blend(l['arm'+s],'z',-d*.24);blend(l['arm'+s],'y',-d*.12);
+    blend(l['elbow'+s],'x',bend);
+    blend(l['hand'+s],'x',lerp(-.62,.63,hit)-x-bend);
+    blend(l['hand'+s],'z',d*.3);
+  }
+}
+
+// Stone and timber fists rise together above the head and fall together.
+function slamPose(data,p){
+  const l=data.limbs;
+  const amount=ease(p/.21)*(1-ease((p-.6)/.37));
+  if(amount<=0)return;
+  const fall=release(p),raise=ease(p/.25)*(1-fall);
+  l.body.rotation.x+=.2*fall*amount-.12*raise;
+  l.body.rotation.y*=1-.8*fall*amount; // coil, then square up
+  for(const d of sides){
+    const s=side(d),arm=l['arm'+s],elbow=l['elbow'+s],hand=l['hand'+s];
+    const up=reach(arm,elbow,hand,.86,.02),down=reach(arm,elbow,hand,-.36,.82);
+    const x=lerp(up[0],down[0],fall),bend=lerp(up[1],down[1],fall);
+    arm.rotation.x=lerp(arm.rotation.x,x,amount);
+    arm.rotation.y=lerp(arm.rotation.y,d*(.55*(1-fall)-.24*fall),amount);
+    arm.rotation.z=lerp(arm.rotation.z,d*.1,amount);
+    elbow.rotation.x=lerp(elbow.rotation.x,bend,amount);
+    hand.rotation.x=lerp(hand.rotation.x,.2-x-bend,amount);
+    hand.rotation.y=lerp(hand.rotation.y,0,amount);
+    hand.rotation.z=lerp(hand.rotation.z,0,amount);
+  }
+}
+
+// Monks stand tall behind a raised guard and punch straight from the hip.
+function punchPose(data,p,alternate,alert,walk,tight){
+  const l=data.limbs;
+  const guard=max(.7*alert*(1-walk),ease(p/.16)*(1-ease((p-.66)/.32)));
+  if(guard<=0)return;
+  const push=release(p)*(1-ease((p-.47)/.17)),load=ease(p/.25)*(1-release(p));
+  for(const d of sides){
+    const s=side(d),punch=(d>0)!==alternate;
+    const [x,bend]=reach(l['arm'+s],l['elbow'+s],l['hand'+s],
+      punch?lerp(-.2-.18*load,.02,push):-.12,punch?lerp(.42-.34*load,.93-.2*tight,push):.46);
+    const blend=(joint,axis,value)=>{joint.rotation[axis]=lerp(joint.rotation[axis],value,guard);};
+    blend(l['arm'+s],'x',x);blend(l['arm'+s],'z',0);
+    blend(l['arm'+s],'y',punch?-l.body.rotation.y*push-d*.1:-d*.3);
+    blend(l['elbow'+s],'x',bend);blend(l['hand'+s],'x',PI/2-.25-x-bend);
+  }
+}
+
+const slammers=new Set(['oak','golem','mogran']);
+const twins=new Set(['sera','vargul']);
 
 // One half-cycle is one planted step. Use the actual joint offsets, including
 // the forward bend built into the meshes, to solve both bones to the sole.
@@ -130,12 +251,19 @@ function crawler(l,gait,walk,idle,w,k,down){
   }
 }
 
-function siege(l,id,t,walk,angle,progress,w,k,down){
+function siege(l,id,model,t,walk,angle,progress,w,k,down){
   for(const axle of ['wheelLF','wheelRF','wheelLB','wheelRB'])l[axle].rotation.x=angle;
   l.body.rotation.x=.014*walk*sin(angle*4)+.051*k;
   l.body.position.z+=.058*w-.268*k;
   l.body.position.y-=down*.255;
-  if(id==='graveengine'){
+  if(model==='belfry'){
+    // Swing the bell from its headstock and let it ring down after the toll.
+    const ring=progress>.44&&progress<1?sin((progress-.44)*21)*(1-ease((progress-.44)/.56)):0;
+    const angle=.05*sin(t*1.7)-.42*w+.5*k+.24*ring,pivot=1.42;
+    l.weapon.rotation.x=angle;
+    l.weapon.position.y+=pivot*(1-cos(angle));
+    l.weapon.position.z-=pivot*sin(angle);
+  }else if(id==='graveengine'){
     l.weapon.rotation.y=t*1.14+k*PI*.88;
     l.weapon.position.y+=.126*sin(t*3.179)+w*.366;
     l.weapon.scale.setScalar(1+.271*w-.243*k);
@@ -225,7 +353,7 @@ function readyPose(data,amount,breath){
 
 // The lead hoof and stirrups stay on the existing stride clock. Lower the
 // mount's head into a run and have the rider lean out of the saddle at contact.
-function chargePose(l,amount,walk,{windup,strike,follow}){
+function chargePose(l,amount,walk,{windup,strike,follow},lance){
   const run=amount*max(walk,windup+strike);
   const thrust=amount*strike,settle=amount*follow;
   l.beast.rotation.x+=.32*run-.16*settle;
@@ -234,9 +362,15 @@ function chargePose(l,amount,walk,{windup,strike,follow}){
   l.body.rotation.x+=.33*run-.11*settle;
   l.body.position.y-=.12*run;
   l.body.position.z+=.15*thrust;
-  l.armR.rotation.x-=.22*run;
-  l.armR.rotation.y+=.31*run;
-  l.handR.rotation.x+=.54*run-.78*thrust;
+  if(lance){
+    // Couch the lance on the way in. The torso lean must not dip its point.
+    aimShaft(l,run,max(.35,strike),[-.42,-.12],[-.06,.94],{
+      pitch:l.body.rotation.x+l.horse.rotation.x,yaw:l.body.rotation.y+.281,lift:-.05});
+  }else{
+    l.armR.rotation.x-=.22*run;
+    l.armR.rotation.y+=.31*run;
+    l.handR.rotation.x+=.54*run-.78*thrust;
+  }
   l.armL.rotation.x-=.32*run;
   l.handL.rotation.x+=.17*run;
 }
@@ -288,7 +422,7 @@ function defend(data,m,hit){
 function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex) {
   const {limbs:l,type,rig:id,heavy,caster}=data;
   const {windup:w,strike:k,strength:a,drive,follow}=pose;
-  const ghoul=id==='ghoul',mounted=type==='mounted',ghost=type==='ghost';
+  const ghoul=id==='ghoul',monk=data.model==='monk',mounted=type==='mounted',ghost=type==='ghost';
   const stride=-cos(gait-.22)*walk;
   const weight=sin(gait)*walk,roll=sin(gait-.18)*walk;
   const stun=u.stunTime>0?.246:0;
@@ -327,7 +461,7 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
   // Keep the helmets apart at close range. Extend from the shoulder
   // and hips instead of moving the whole model through an opponent.
   l.body.position.z+=-.139*w+(.192-.172*close)*drive+.041*follow+.042*brace;
-  l.body.rotation.set((ghoul?.629:heavy?.227:.071)+walk*.113-w*.217+drive*(.176-.19*close)+follow*.055+stun+down*.422+.058*brace
+  l.body.rotation.set((monk?.13:ghoul?.629:heavy?.227:.071)+walk*.113-w*.217+drive*(.176-.19*close)+follow*.055+stun+down*.422+.058*brace
       -.024*breath+(mounted?-.83*l.horse.rotation.x:.033*sin(2*gait-.58)*walk),
     stride*.161+(w*.314-drive*.269),sway-.165*turn+.082*accent*drive);
   if(l.plume)l.plume.rotation.set(idle*.095+sin(gait*2-.98)*.19*walk-w*.217+k*.346+follow*.187,0,
@@ -345,28 +479,47 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
   const swing=((mounted?.06:heavy?.343:.435)*stride+.056*breath)*(1-a);
   grip(l,'L',ready-swing*.74-.463*a,-.442-.21*w,-.177*k);
   if(id==='archer'){
-    // Settle the shoulders before release. The bow arm holds the line as
-    // the draw hand follows the string back, then recoils past the cheek.
-    const aim=ease(p/.2)*(1-ease((p-.54)/.46));
-    const draw=.575*aim*(1-ease((p-.395)/.045));
-    l.body.rotation.x=lerp(l.body.rotation.x,.035+.053*follow,aim);
-    l.body.rotation.y=.11*stride+.48*aim;
-    grip(l,'L',-.337-swing*.52-1.216*aim,-.078+.771*aim,.055-.104*aim);
-    grip(l,'R',-.145+swing-1.107*aim+.45*draw,-.062+.27*aim-1.36*draw-.52*k,.44);
-    l.armR.rotation.y=-1.155*aim;
+    // Bring the bow up, haul the string back to the cheek, hold a beat and
+    // let go. The draw hand stays behind as the string snaps forward.
+    const crossbow=data.model==='quarrel';
+    const aim=ease(p/.17)*(1-ease((p-.6)/.38));
+    const span=crossbow?.34:.74;
+    const loose=1-ease((p-.405)/.035);
+    // An arbalest is spanned after the shot. A bow is drawn for each arrow.
+    const pull=crossbow?1:ease((p-.07)/.23);
+    const spanned=p<.44?loose:p<1?ease((p-.6)/.22):1;
+    const draw=span*(crossbow?spanned:aim*pull*loose);
+    const kick=ease((p-.43)/.05)*(1-ease((p-.5)/.24));
+    l.body.rotation.x=lerp(l.body.rotation.x,.03-.07*kick,aim);
+    l.body.rotation.y=lerp(.11*stride,crossbow?.3:.62,aim);
+    grip(l,'L',-.337-swing*.52-(crossbow?1.216:1.36)*aim,-.078+.771*aim,.055-(crossbow?.104:.23)*aim);
     l.armL.rotation.order=l.armR.rotation.order='YXZ';
-    l.armL.rotation.y=-.074*aim;
-    l.handL.rotation.y=-.403*aim;
-    l.armR.position.z-=.21*follow;
-    l.armL.rotation.z+=.102*follow;
-    l.armR.rotation.z+=.267*follow;
+    l.armL.rotation.y=(crossbow?-.074:-.3)*aim;
+    l.armL.rotation.z=lerp(-.126,0,aim);
+    l.handL.rotation.y=-(l.body.rotation.y+l.armL.rotation.y)*aim;
+    l.handL.rotation.x-=.13*kick;
+    l.armL.position.z-=(crossbow?.13:.05)*kick;
+    grip(l,'R',-.145+swing,-.062,.44);
+    // Follow the string with the other hand, in the bow's own space.
+    for(const joint of [l.armL,l.elbowL,l.handL])joint.updateMatrix();
+    const held=crossbow?.12:span*aim*pull;
+    nock.set(0,0,-.315-held-.1*kick).applyMatrix4(l.handL.matrix)
+      .applyMatrix4(l.elbowL.matrix).applyMatrix4(l.armL.matrix).sub(l.armR.position);
+    const across=Math.hypot(nock.x,nock.z);
+    const [shoulder,elbow]=reach(l.armR,l.elbowR,l.handR,nock.y,across);
+    // Reach back to the quiver for the next arrow once the shot is away.
+    const fetch=crossbow?0:ease((p-.52)/.12)*(1-ease((p-.7)/.16));
+    l.armR.rotation.y=lerp(0,Math.atan2(nock.x,nock.z),aim);
+    l.armR.rotation.z=lerp(.127,0,aim)+.24*fetch;
+    l.armR.rotation.x=lerp(l.armR.rotation.x,shoulder,aim)-1.5*fetch;
+    l.elbowR.rotation.x=lerp(l.elbowR.rotation.x,elbow,aim)-.5*fetch;
     l.arrow.position.z-=draw;
     const bend=Math.atan2(draw,.851);
     l.upperString.rotation.x=bend;
     l.lowerString.rotation.x=-bend;
     l.upperString.scale.y=l.lowerString.scale.y=1/cos(bend);
-    l.arrow.visible=u.motion.attack<.44||u.motion.attack>.792;
-    l.arrow.scale.setScalar(u.motion.attack<.44?1:ease((u.motion.attack-.792)/.13));
+    l.arrow.visible=p<.44||p>.792;
+    l.arrow.scale.setScalar(p<.44?1:ease((p-.792)/.13));
   }else if(caster){
     const lift=id==='necromancer'?1.32:id==='shaman'?.85:1.079;
     l.body.rotation.y=.068*stride+w*.201-drive*.308;
@@ -408,8 +561,8 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
     l.armR.position.z+=alternate?-.21*k:.19*k;
     l.armL.position.z+=alternate?.19*k:-.21*k;
     l.body.rotation.y=(alternate?-1:1)*(.208*w-.31*drive-.217*follow)+.095*stride;
-    if(data.model==='monk')l.body.rotation.y+=.237*w;
-    l.head.position.z+=.21*k-.29*close*drive;
+    if(monk)l.head.position.z-=.24;
+    else l.head.position.z+=.21*k-.29*close*drive;
   }else{
     const cleave=['grunt','ironmaw','abomination','blademaster','raider'].includes(id);
     const smash=style===2,reverse=style<0,reach=mounted?.209:0;
@@ -437,6 +590,14 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
       .18+(reverse?.67:smash?-1.12:-.773)*w+(smash?1.447:1.127)*k+reach+.387*follow+.108*accent*k,
       (reverse?.282:-.151)*follow,-.155+rollGrip);
     if(id==='ironmaw')grip(l,'L',-swing-.862*w-1.139*k,-.273,.216-.679*w+1.328*k,0,.277);
+    if(twins.has(data.model)){
+      // The second blade crosses the first a moment later.
+      const {windup,strike}=attackPose(p<1?(p-.09)/.91:0);
+      grip(l,'L',ready-swing*.74+.45*windup-1.5*strike,-.442-1.15*windup+.55*strike,
+        data.model==='vargul'?.1-.42*windup+.02*strike:.12-.6*windup+1.15*strike,0,.62*windup-.35*strike);
+      l.armL.rotation.z-=.62*windup-.2*strike;
+      l.armL.rotation.y+=.3*strike;
+    }
     if(smash)l.body.position.y+=.178*w-.087*k-.062*follow;
   }
   readyPose(data,(1-a)*(1-down)*(1-walk*.48),breath);
@@ -450,6 +611,13 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
     l.handL.rotation.x+=.245*armed;
     l.body.rotation.y+=.09*shift;
   }
+  // Long weapons, drums and bare fists set the arms last, so the ordinary
+  // guard cannot tip a spear off its line.
+  if(id==='spearman'||data.model==='crusader')thrustPose(data,p,alert,walk,mounted?0:close);
+  else if(id==='headhunter'&&data.model!=='razka')throwPose(data,p);
+  else if(data.model==='drummer')drumPose(data,p,alternate);
+  else if(slammers.has(data.model))slamPose(data,p);
+  else if(monk)punchPose(data,p,alternate,alert,walk,close);
   // Secondary motion follows the same release clock as each weapon.
   if(l.pennant){
     l.pennant.rotation.set(-.385+.119*idle-.362*k,.106+.194*sin(4*t)+.548*drive,.173*walk-.364*w+.177*follow);
@@ -467,7 +635,7 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
     l.armL.rotation.x-=.384*a;
   }
   // Counter the shoulders after each attack style has set its final yaw.
-  l.head.rotation.set(-.063-breath*.052-(ghoul?.481:heavy?.164:0)+.52*down+stun-.037*walk*sin(gait*2-.45),
+  l.head.rotation.set(-.063-breath*.052-(monk?.06:ghoul?.481:heavy?.164:0)+.52*down+stun-.037*walk*sin(gait*2-.45),
     -.74*l.body.rotation.y+.108*sin(t*1.62+data.phase)*(1-a)*(1-alert)+.31*turn,-.56*sway-.067*k*accent);
   // The wrists trail the arms, then settle as the grip firms up for a hit.
   const lag=(1-a)*(.104*walk*sin(gait-.49)+.04*breath);
@@ -531,16 +699,26 @@ export function animateUnit(root,unit,time,reduced=false) {
     mount(l,t,gait,walk,idle,pose,down,true,length);
     l.horse.position.z+=k*(data.model==='nightcat'?.57:.32);
     l.horse.rotation.x-=w*(data.model==='nightcat'?.25:.45);
+    if(data.model==='nightcat'){
+      // Spring with all four paws off the ground and land on the bite.
+      const p=m.attack,leap=ease((p-.27)/.1)*(1-ease((p-.42)/.13));
+      y=.46*leap;
+      l.horse.rotation.x+=.12*leap;
+      for(const s of ['L','R']){
+        l['hoof'+s+'F'].rotation.x-=.72*leap;l['hock'+s+'F'].rotation.x+=.18*leap;
+        l['hoof'+s+'B'].rotation.x+=.66*leap;
+      }
+    }
   }
   else if(type==='spider')crawler(l,gait,walk,idle,w,k,down);
-  else if(type==='siege')siege(l,id,t,walk,data.wheelAngle,m.attack,w,k,down);
+  else if(type==='siege')siege(l,id,data.model,t,walk,data.wheelAngle,m.attack,w,k,down);
   else{
     fighter(data,unit.motion?unit:{...unit,motion:m},t,gait,walk,idle,pose,down,length,turn,alert,attackIndex);
     if(type==='ghost')y=.495+idle*.17+.285*w;
   }
   if(l.horse){l.horse.rotation.z-=.098*turn;l.beast.rotation.y+=.23*turn;}
   if(!reduced&&!down){
-    if(type==='mounted'&&m.charge)chargePose(l,m.charge,walk,pose);
+    if(type==='mounted'&&m.charge)chargePose(l,min(1,m.charge),walk,pose,data.model==='crusader');
     if(hit||m.guard||m.hit)defend(data,m,hit);
   }
   if(l.armL&&!data.legendary&&!reduced&&m.ability>=0&&m.ability<1&&!down)gesture(l,id,m.ability);

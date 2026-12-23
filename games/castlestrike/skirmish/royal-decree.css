@@ -1,0 +1,100 @@
+/* Royal proclamations over the battlefield. They only ever announce, so
+   clicks and drags always reach the field underneath. */
+#royal-decree{
+  position:absolute;z-index:4;left:50%;top:46%;transform:translate(-50%,-50%);
+  width:min(560px,94%);pointer-events:none;color:#3a1f12;text-align:center;
+  filter:drop-shadow(0 12px 22px #000b)
+}
+#royal-decree[hidden]{display:none}
+#royal-decree .decree-sheet{
+  position:relative;padding:22px 34px 20px;
+  background:radial-gradient(ellipse at 50% 40%,#fbedc6,#efd6a0 62%,#cfa466);
+  box-shadow:inset 0 0 0 1px #7f4f24,inset 0 0 0 5px #f6e3b4,inset 0 0 0 6px #b98545,inset 0 0 34px #8a4f1f70
+}
+/* Turned wooden rods hold the parchment open. */
+#royal-decree:before,#royal-decree:after{
+  content:'';position:absolute;z-index:1;left:-12px;right:-12px;height:15px;border-radius:8px;
+  background:linear-gradient(90deg,#d8a552 0 13px,transparent 13px calc(100% - 13px),#d8a552 calc(100% - 13px)),
+    linear-gradient(#8f5a31,#5a2f19 55%,#30160c);
+  box-shadow:0 0 0 1px #200e07,0 4px 6px #0008
+}
+#royal-decree:before{top:-8px}
+#royal-decree:after{bottom:-8px}
+#royal-decree small{
+  display:block;font:800 12px/1.3 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#92301c
+}
+#royal-decree strong{
+  display:block;margin-top:4px;font:800 clamp(22px,3vw,34px)/1.1 var(--serif);color:#4a1a10;text-shadow:0 1px 0 #fff4d0
+}
+#royal-decree p{margin:8px auto 0;max-width:440px;font:700 clamp(14px,1.45vw,18px)/1.35 var(--serif);color:#4b2b18;text-wrap:balance}
+#royal-decree em{display:block;margin-top:12px;font:750 13px/1.3 Inter,sans-serif;color:#6d3a1c}
+#royal-decree em b{font-variant-numeric:tabular-nums;color:#a3200f}
+.decree-duel{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:14px}
+.decree-duel>i{font:800 22px/1 var(--serif);color:#92301c}
+.decree-side{display:flex;gap:10px;--house:#2468b0}
+.decree-side.east{--house:#b0301f}
+.decree-face{display:block;flex:none;width:68px;color:var(--house,#6b431c);font:800 14px/1.1 var(--serif)}
+.decree-face .art{
+  display:block;width:100%;aspect-ratio:1;box-sizing:border-box;border:2px solid var(--house,#8a5a26);
+  box-shadow:0 0 0 2px #f8e7bd,0 0 0 3px #7f4f24,0 4px 7px #5a2c1080
+}
+.decree-face b{display:block;margin-top:8px}
+#royal-decree[data-kind=rumor]{width:min(440px,90%);top:34%}
+#royal-decree[data-kind=rumor] .decree-sheet{padding:17px 26px 15px}
+#royal-decree[data-kind=rumor] em{margin-top:7px}
+#royal-decree[data-kind=oath]{width:min(480px,92%);top:38%}
+#royal-decree[data-kind=oath] .decree-duel{text-align:left;margin-top:9px}
+#royal-decree[data-kind=oath] p{margin:5px 0 0}
+/* The last call drops the parchment and speaks over the whole field. */
+#royal-decree[data-kind=summon]{width:100%;top:38%;filter:none}
+#royal-decree[data-kind=summon]:before,#royal-decree[data-kind=summon]:after{display:none}
+#royal-decree[data-kind=summon] .decree-sheet{
+  padding:16px 12px;box-shadow:none;border-block:1px solid;
+  background:linear-gradient(90deg,transparent,#0b2138e8 22%,#15131af2 50%,#391d16e8 78%,transparent);
+  border-image:linear-gradient(90deg,transparent,#976533,#f6da87,#976533,transparent) 1
+}
+#royal-decree[data-kind=summon] strong{margin:0;font-size:clamp(23px,4.4vw,48px);color:#ffe7ae;text-shadow:0 2px 4px #000,0 0 22px #ff9f4480}
+#royal-decree[data-kind=summon] p{margin-top:4px;color:#f0d3a0;text-shadow:0 1px 3px #000}
+/* An open ability tray stays on top and within reach. Wide fields have room
+   beside it. Narrow ones put it away until the scroll folds, so that a tap
+   can never pick an ability the player cannot see. */
+@media(min-width:1000px){
+  #field:has(.tray-pick:not([hidden])) #royal-decree:not([data-kind=summon]){left:max(50%,calc(434px + min(280px,22vw)))}
+  #field:has(.tray-pick:not([hidden])) #royal-decree[data-kind=summon]{left:calc(50% + 209px);width:calc(100% - 418px)}
+}
+@media(max-width:999px){
+  #field:has(#royal-decree:not([hidden])) #hero-post{visibility:hidden}
+}
+/* One countdown at a time: the strip returns when the scroll folds. */
+#field:has(#royal-decree[data-kind=decree]:not([hidden])) #duel-call{visibility:hidden}
+
+@media(max-width:630px){
+  #royal-decree .decree-sheet{padding:17px 16px 15px}
+  #royal-decree small{font-size:11px;letter-spacing:.14em}
+  .decree-duel{gap:10px;margin-top:11px}
+  .decree-side{gap:6px}
+  .decree-face{width:clamp(36px,12vw,60px);font-size:11px}
+  .decree-duel>i{font-size:16px}
+}
+/* Short fields keep the words and let the strip show the faces. */
+@media(max-height:720px){
+  #royal-decree[data-kind=decree]{top:50%}
+  #royal-decree .decree-sheet{padding-block:14px 12px}
+  .decree-face{width:min(52px,10vw);font-size:clamp(9px,2.8vw,12px)}
+  .decree-duel{margin-top:9px}
+  #royal-decree em{margin-top:8px}
+}
+@media(max-height:470px){
+  #royal-decree[data-kind]{top:50%}
+  #royal-decree strong{font-size:20px}
+  #royal-decree p{font-size:13px;margin-top:4px}
+  #royal-decree em{font-size:12px;margin-top:5px}
+  #royal-decree[data-kind=decree] .decree-duel{display:none}
+  #royal-decree[data-kind=oath] .decree-face{width:42px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #royal-decree:not([hidden],[data-kind=summon]){animation:decree-open .55s cubic-bezier(.2,.8,.25,1)}
+  #royal-decree[data-kind=summon]:not([hidden]){animation:duel-verdict .38s ease-out}
+  #royal-decree.folding{transition:opacity .36s ease-in,scale .36s ease-in;opacity:0;scale:1 .5}
+}
+@keyframes decree-open{from{opacity:0;scale:1 .08}60%{opacity:1}}

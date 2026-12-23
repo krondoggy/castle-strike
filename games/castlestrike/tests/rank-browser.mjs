@@ -25,7 +25,7 @@ try{
     await click('#menu [data-faction=alliance]');
     if(await page.isHidden('#new'))await click('#custom summary');
     await click('#menu [data-size="1"]');
-    await click('#new');await click('[data-plan=strike]');await click('#begin');
+    await click('#new');await click('[data-plan=strike]');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.battlefield?.renderedState&&!castleStrike.battlefield.cameraTarget);
     const slot=Number(await page.locator('#board .occupied').first().getAttribute('data-cell'));
     const cell='[data-cell="'+slot+'"]',mini='[data-mini="'+slot+'"]';

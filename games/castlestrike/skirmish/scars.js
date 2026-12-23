@@ -8,7 +8,10 @@ import { drawWearTile, WEAR_LIMIT, WALL_WEAR_LIMIT } from './road-wear.js';
 const MAX = 144, TILE = 192, STAMP = TILE/4, TAU = 2*Math.PI;
 const capacity=MAX+WEAR_LIMIT+WALL_WEAR_LIMIT;
 const tile = {blood:0,ichor:1,scorch:2,bone:3,spray:4,spatter:5,crater:6,wreck:7,
-  westArms:8,eastArms:9,ruts:10,rubble:11};
+  westArms:8,eastArms:9,ruts:10,rubble:11,
+  frost:12,roots:13,cracks:14,tracks:15,rune:16,holy:17,puddle:18,web:19};
+// Laid by abilities. The pale ones take the caster's color.
+const abilityMarks=new Set(['frost','roots','cracks','tracks','rune','holy','puddle','web']);
 const rows=Math.ceil(Object.keys(tile).length/4),slots=16*9;
 
 // One small texture for the entire match. Draw the ragged edges and isolated
@@ -26,7 +29,9 @@ function paintAtlas() {
   for (const [key,index] of Object.entries(tile)) {
     c.save();
     c.translate(TILE*(index%4+.5),TILE*(Math.floor(index/4)+.5));
-    if(index>=8){
+    if(abilityMarks.has(key)){
+      paintAbilityMark(c,key,r,oval);
+    }else if(index>=8){
       drawWearTile(c,key,r);
     } else if (key==='blood'||key==='ichor') {
       const [edge,body,fresh,glint] = key==='blood'
@@ -97,6 +102,54 @@ function paintAtlas() {
   return canvas;
 }
 
+function paintAbilityMark(c,key,r,oval){
+  c.lineCap=c.lineJoin='round';
+  const vein=(a,length,width,color,wander=.5,forks=2)=>{
+    let x=0,y=0;c.strokeStyle=color;
+    for(let d=0;d<length;d+=9){
+      a+=(r()-.5)*wander;
+      const nx=x+Math.cos(a)*9,ny=y+Math.sin(a)*9;
+      c.lineWidth=Math.max(1,width*(1-d/length));
+      c.beginPath();c.moveTo(x,y);c.lineTo(nx,ny);c.stroke();
+      if(forks&&d>length*.3&&r()<.2){c.save();c.translate(nx,ny);vein(a+(r()<.5?-.8:.8),length*.36,width*.5,color,wander,0);c.restore();}
+      x=nx;y=ny;
+    }
+  };
+  const wash=(stops)=>{const g=c.createRadialGradient(0,0,4,0,0,88);for(const [k,v] of stops)g.addColorStop(k,v);c.fillStyle=g;c.fillRect(-90,-90,180,180);};
+  if(key==='frost'){
+    wash([[0,'#e9faffd0'],[.6,'#a9def19c'],[1,'#a9def100']]);
+    for(let i=0;i<11;i++)vein(i*TAU/11+r()*.3,80,5,'#ffffffe0',.35);
+  }else if(key==='web'){
+    for(let i=0;i<10;i++){const a=i*TAU/10;c.lineWidth=2.4;c.strokeStyle='#f6f0ffd8';c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*84,Math.sin(a)*84);c.stroke();}
+    for(const d of [18,36,55,74]){c.beginPath();for(let i=0;i<=10;i++){const a=i*TAU/10;c.quadraticCurveTo(Math.cos(a-TAU/20)*d*.8,Math.sin(a-TAU/20)*d*.8,Math.cos(a)*d,Math.sin(a)*d);}c.stroke();}
+  }else if(key==='roots'){
+    wash([[0,'#24170dbb'],[.7,'#24170d55'],[1,'#24170d00']]);
+    for(let i=0;i<9;i++){const a=i*TAU/9+r()*.4;vein(a,82,11,'#2c1b0e',.9,1);}
+    for(let i=0;i<9;i++){const a=i*TAU/9+r()*.4;vein(a,78,6,'#7d5a31',.9,1);}
+    for(let i=0;i<16;i++){const a=r()*TAU,d=20+r()*60;oval(Math.cos(a)*d,Math.sin(a)*d,7,3,a,i%2?'#6fa23a':'#91c14f');}
+  }else if(key==='cracks'){
+    for(let i=0;i<8;i++)vein(i*TAU/8+r()*.5,82,10,'#140c09e8',.8);
+    oval(0,0,14,11,0,'#140c09e8');
+  }else if(key==='tracks'){
+    for(let i=0;i<26;i++){const a=r()*TAU,d=r()*70;oval(Math.cos(a)*d,Math.sin(a)*d,12+r()*12,3+r()*3,(r()-.5)*.7,i%3?'#3f2c1c8c':'#a98d6a70');}
+  }else if(key==='puddle'){
+    c.beginPath();for(let i=0;i<60;i++){const a=i*TAU/60,d=62+Math.sin(a*3)*9+Math.sin(a*7)*6;c.lineTo(Math.cos(a)*d,Math.sin(a)*d);}
+    c.fillStyle='#8a8a8ad0';c.fill();
+    for(let i=0;i<16;i++){const a=r()*TAU,d=r()*50,w=2+r()*7;oval(Math.cos(a)*d,Math.sin(a)*d,w,w,0,'#ffffffb0');}
+    for(let i=0;i<12;i++){const a=r()*TAU,d=68+r()*16;oval(Math.cos(a)*d,Math.sin(a)*d,3,3,0,'#a8a8a8d0');}
+  }else{
+    wash([[0,'#ffffff18'],[.8,'#ffffff40'],[1,'#ffffff00']]);
+    c.strokeStyle='#ffffffe0';
+    for(const [d,w] of [[82,4],[70,2]]){c.lineWidth=w;c.beginPath();c.arc(0,0,d,0,TAU);c.stroke();}
+    c.lineWidth=3;
+    if(key==='holy')for(let i=0;i<8;i++){const a=i*TAU/8,b=i%2?30:66;c.beginPath();c.moveTo(Math.cos(a-.22)*20,Math.sin(a-.22)*20);c.lineTo(Math.cos(a)*b,Math.sin(a)*b);c.lineTo(Math.cos(a+.22)*20,Math.sin(a+.22)*20);c.stroke();}
+    else{
+      for(const o of [0,TAU/6]){c.beginPath();for(let i=0;i<4;i++)c.lineTo(Math.cos(i*TAU/3+o)*68,Math.sin(i*TAU/3+o)*68);c.stroke();}
+      for(let i=0;i<12;i++){c.save();c.rotate(i*TAU/12);c.beginPath();c.moveTo(73,-3);c.lineTo(79,0);c.lineTo(73,3);c.stroke();c.restore();}
+    }
+  }
+}
+
 // Batch all the transparent patches in one depth-tested draw, under models,
 // rings and the bridge parapets. The extra row of vertices follows the crown.
 export class Scars {
@@ -145,7 +198,7 @@ export class Scars {
     this.fallen.set(key,{x,y,size:Math.min(5,size*.79)});
     if(this.map)this.map.needsUpdate=true;
   }
-  add(type,x,z,size,angle,time,life,unit) {
+  add(type,x,z,size,angle,time,life,unit,tint) {
     // A volley of light wounds should not erase the fallen or the rubble.
     if(this.list.length>=MAX){
       const firstTrail=this.list.findIndex(m=>m.life<=8);
@@ -160,6 +213,8 @@ export class Scars {
       }
     }
     const m={type,x,z,size,angle,time,life,stretch:type==='crater'?.91:.56+Math.random()*.32};
+    if(tint)m.tint=new THREE.Color(tint);
+    if(abilityMarks.has(type))m.stretch=1;
     if(unit)Object.assign(m,{key:unit.team+unit.unitId,team:unit.team,model:unit.unitId,stretch:1});
     this.list.push(m);
   }
@@ -204,7 +259,8 @@ export class Scars {
         const x=m.x+size*.5*(cs*a-sn*b*m.stretch), z=m.z+size*.5*(sn*a+cs*b*m.stretch);
         position.setXYZ(v,x,bridgeHeight(x,z,FIELD.bridgeZ,FIELD.bridgeX)+.017,z);
         uv.setXY(v,(x0+w*.5+a*(w*.5-1))/this.atlas.width,(y0+w*.5+b*(w*.5-1))/this.atlas.height);
-        color.setXYZW(v,wet,wet,wet,fade*.93);
+        const ink=m.tint;
+        color.setXYZW(v,wet*(ink?.r??1),wet*(ink?.g??1),wet*(ink?.b??1),fade*.93);
       }
       count++;
     }

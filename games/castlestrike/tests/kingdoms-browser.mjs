@@ -90,7 +90,7 @@ async function check(width,height,touch){
     if(await page.isHidden('#new'))await click('#custom summary');
     await click('#new');
     if(i)await click('#confirm #accept');
-    await click('#begin');
+    await click('#begin');await click('#pregame-start');
     await ready();
     await page.evaluate(()=>{
       const {state}=castleStrike,l=state.muster.leaders[0];

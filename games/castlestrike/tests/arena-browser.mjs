@@ -48,14 +48,123 @@ try{
     return p;
   }
   const [a,b]=await Promise.all([join('Amber','alliance',false),join('Briar','grove',true)]);
+  // Matchmaking pairs both players from the panel that opens first.
+  assert.equal(await a.getAttribute('[data-panel="match"]','aria-pressed'),'true');
+  for(const p of [a,b])assert.ok(await p.locator('#lobby').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await a.click('#formats [data-format="1"]');
+  await a.click('#match-start');
+  await a.waitForSelector('#search:not([hidden])');
+  assert.equal(await a.innerText('#match-start'),'Stop searching');
+  assert.ok(await a.isDisabled('#formats [data-format="2"]'));
+  // Closing the lobby ends the search.
+  await a.click('#lobby .close');
+  await a.click('#online');
+  await a.waitForSelector('#match-start');
+  assert.ok(await a.isHidden('#search'));
+  await a.click('#formats [data-format="1"]');
+  await a.click('#match-start');
+  await a.waitForSelector('#search:not([hidden])');
+  await b.waitForFunction(()=>/1 in 1v1/.test(document.querySelector('#match-rule').textContent));
+  await b.click('#formats [data-format="1"]');
+  await b.click('#match-start');
+  await Promise.all([a,b].map(p=>p.waitForSelector('#briefing[open]')));
+  assert.match(await a.innerText('#brief-status'),/Match found/);
+  await b.click('#brief-back');
+  await a.waitForSelector('#lobby[open] #search:not([hidden])');
+  await a.waitForFunction(()=>/Searching again/.test(document.querySelector('#lobby-status').textContent));
+  await b.waitForSelector('#lobby[open] #match-start');
+  await a.click('#match-start');
+  await a.waitForSelector('#search',{state:'hidden'});
+  console.log('Matchmaking paired both commanders and survived a cancelled match.');
   // Friend invites reuse the commander instead of asking for a name again.
   await a.click('#lobby .close');
+  await b.click('#lobby .close');
   await a.click('#invite');
-  await a.waitForSelector('#friendly[open] #friend-as:not([hidden])');
-  assert.match(await a.innerText('#friend-as'),/Amber/);
-  assert.ok(await a.isHidden('#friend-name'));
-  assert.ok(await a.isHidden('#friend-avatars'));
-  await a.click('#friendly .close');
+  await a.waitForSelector('#party[open] #party-seats .empty');
+  assert.match(await a.innerText('#party-seats'),/Amber/);
+  assert.ok(await a.isDisabled('#party-start'));
+  const invite=await a.inputValue('#party-link');
+  assert.ok(!invite.includes('Amber'));
+  // The friend opens the link in a browser that already has a commander.
+  await b.goto('about:blank');
+  await b.goto(invite);
+  await b.waitForSelector('#party[open] #party-seats section:nth-child(2) .art');
+  assert.ok(await b.isHidden('#party-start'));
+  await b.selectOption('#party-faction','undead');
+  await a.waitForFunction(()=>/Veilborn|Veilbound/.test(document.querySelector('#party-seats').textContent));
+  for(const p of [a,b])assert.ok(await p.locator('#party').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await a.click('#party-start');
+  await Promise.all([a,b].map(p=>p.waitForSelector('#briefing[open]')));
+  await a.click('#begin');
+  await b.click('#begin');
+  // The clock waits until both friends close the instructions.
+  await Promise.all([a,b].map(p=>p.waitForSelector('#pregame[open]')));
+  await a.click('#pregame-start');
+  await a.waitForFunction(()=>/Waiting for Briar/.test(document.querySelector('#pregame-names').textContent));
+  if(process.env.SHOTS)await a.screenshot({path:process.env.SHOTS+'/pregame-waiting.png'});
+  await a.click('#keep');
+  await a.click('[data-hire="gold"]');
+  assert.deepEqual(await a.evaluate(()=>[castleStrike.state.muster.tick,castleStrike.state.muster.leaders[0].peasants.length]),[0,0]);
+  await a.click('#keep-panel .close');
+  await b.click('#pregame-start');
+  await Promise.all([a,b].map(p=>p.waitForFunction(()=>window.castleStrike?.game?.friendly&&castleStrike.state.muster.tick>0)));
+  assert.equal(await b.evaluate(()=>castleStrike.state.faction),'undead');
+  await b.reload();
+  await b.waitForFunction(()=>window.castleStrike?.game?.friendly&&castleStrike.state.muster.tick>0);
+  await b.click('#home');
+  await b.click('#accept');
+  for(const p of [a,b]){
+    await p.waitForSelector('#result[open]');
+    assert.match(await p.textContent('#reason'),/Unranked/);
+    await p.click('#back');
+    await p.waitForSelector('#party[open] #party-seats section:nth-child(2) .art');
+  }
+  await a.waitForSelector('#party-start:enabled');
+  // A third friend makes it a 2v2. Two of them play side by side against the host.
+  const c=await join('Coral','oath',true);
+  await c.goto('about:blank');
+  await c.goto(invite);
+  await c.waitForSelector('#party[open] #party-seats section:nth-child(2) .art');
+  await a.waitForFunction(()=>/2v2/.test(document.querySelector('#party-mode').textContent));
+  await c.selectOption('#party-faction','oath');
+  await c.click('#party-seats [data-side="1"]');
+  await a.waitForFunction(()=>document.querySelectorAll('#party-seats section:nth-child(2) .art').length===2);
+  assert.equal(await a.locator('#party-seats .empty').count(),1);
+  for(const p of [a,c])assert.ok(await p.locator('#party').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  if(process.env.SHOTS){await a.screenshot({path:process.env.SHOTS+'/team-lobby.png'});await c.screenshot({path:process.env.SHOTS+'/team-lobby-phone.png'});}
+  await a.waitForSelector('#party-start:enabled');
+  await a.click('#party-start');
+  for(const p of [a,b,c])await p.waitForSelector('#briefing[open]');
+  for(const p of [a,b,c])await p.click('#begin');
+  for(const p of [a,b,c])await p.click('#pregame-start');
+  await Promise.all([a,b,c].map(p=>p.waitForFunction(()=>window.castleStrike?.game?.friendly&&castleStrike.state.muster.tick>0)));
+  assert.equal(await c.evaluate(()=>castleStrike.state.faction),'oath');
+  assert.match(await c.textContent('#camps'),/Coral.*Briar/s);
+  assert.match(await a.textContent('#camps'),/Rowan/);
+  await c.waitForFunction(()=>castleStrike.state.wave>1,null,{timeout:120000});
+  assert.equal(await c.evaluate(()=>castleStrike.state.muster.turn),1);
+  if(process.env.SHOTS)await c.screenshot({path:process.env.SHOTS+'/team-battle-phone.png'});
+  // Leaving hands the army to the AI. The others play on.
+  await c.click('#home');
+  assert.match(await c.innerText('#confirm'),/AI takes over your army/);
+  await c.click('#accept');
+  await c.waitForSelector('#result[open]');
+  await b.waitForFunction(()=>castleStrike.state.muster.away?.length===1);
+  assert.equal(await a.evaluate(()=>castleStrike.state.status),'playing');
+  await b.click('#home');
+  await b.click('#accept');
+  for(const p of [a,b,c]){
+    await p.waitForSelector('#result[open]');
+    await p.click('#back');
+    await p.waitForSelector('#party[open]');
+  }
+  await c.click('#party .close');
+  await c.close();
+  await b.click('#party .close');
+  await a.waitForFunction(()=>document.querySelectorAll('#party-seats .art').length===1);
+  await a.click('#party .close');
+  assert.deepEqual(await a.locator('#commander-card .ratings b').allTextContents(),['1000','1000','1000','1000']);
+  console.log('Friends played an unranked battle and returned to their lobby.');
   await a.click('#online');
   await a.waitForSelector('#lobby[open] #identity');
   const saved=teams({frontier:true,teamSize:1,seed:369}).serialize();
@@ -63,6 +172,7 @@ try{
   await b.reload();
   await b.click('#online');
   await b.waitForSelector('#identity');
+  await a.click('[data-panel="rivals"]');
   await a.click('[data-format="2"]');
   await a.click('[data-challenge="Briar"]');
   await b.waitForSelector('[data-accept]');
@@ -72,6 +182,7 @@ try{
   await a.waitForFunction(()=>document.querySelector('#brief-status').textContent.includes('Waiting'));
   assert.equal(await a.evaluate(()=>!!castleStrike.state),false);
   await b.click('#briefing #begin');
+  for(const p of [a,b])await p.click('#pregame-start');
   const playing=p=>p.waitForFunction(()=>window.castleStrike?.game?.online&&castleStrike.state.muster.tick>0);
   await Promise.all([playing(a),playing(b)]);
   console.log('Both commanders joined the same ranked battle.');
@@ -112,8 +223,8 @@ try{
     await page.click('#back');
     assert.equal(await page.getAttribute('#hall [data-board="ranked"]','aria-selected'),'true');
     assert.equal(await page.getAttribute('#hall [data-board-size="2"]','aria-pressed'),'true');
-    assert.deepEqual(await page.locator('#hall-list b').allTextContents(),['Amber','Briar']);
-    assert.deepEqual(await page.locator('#hall-list strong').allTextContents(),['1016','984']);
+    assert.deepEqual(await page.locator('#hall-list b').allTextContents(),['Amber','Coral','Briar']);
+    assert.deepEqual(await page.locator('#hall-list strong').allTextContents(),['1016','1000','984']);
     assert.equal(await page.textContent('#hall-list .you strong'),rating);
     assert.equal(await page.textContent('#hall-list .you small'),record);
     assert.deepEqual(await page.locator('#commander-card .ratings b').allTextContents(),['1000',rating,'1000','1000']);
@@ -127,10 +238,10 @@ try{
   await a.click('#online');
   await a.click('[data-panel="ladder"]');
   assert.equal(await a.getAttribute('#formats [data-format="2"]','aria-pressed'),'true');
-  assert.deepEqual(await a.locator('#standings b').allTextContents(),['Amber','Briar']);
+  assert.deepEqual(await a.locator('#standings b').allTextContents(),['Amber','Coral','Briar']);
   await a.click('#formats [data-format="1"]');
   // Every commander is listed from the start, even before a 1v1 battle.
-  assert.deepEqual(await a.locator('#standings b').allTextContents(),['Amber','Briar']);
+  assert.deepEqual(await a.locator('#standings b').allTextContents(),['Amber','Briar','Coral']);
   await a.click('#formats [data-format="ai"]');
   assert.match(await a.innerText('#standings'),/No wins yet/);
   await a.click('#lobby .close');
@@ -139,6 +250,7 @@ try{
   await a.click('#ranked-ai');
   await a.click('#solo-start');
   await a.click('#briefing #begin');
+  await a.click('#pregame-start');
   await playing(a);
   await a.click('#home');
   await a.click('#accept');
@@ -146,7 +258,7 @@ try{
   assert.match(await a.textContent('#reason'),/977 vs AI rating/);
   await a.click('#back');
   assert.equal(await a.getAttribute('#hall [data-board="ai"]','aria-selected'),'true');
-  assert.deepEqual(await a.locator('#hall-list b').allTextContents(),['Briar','Amber']);
+  assert.deepEqual(await a.locator('#hall-list b').allTextContents(),['Briar','Coral','Amber']);
   assert.equal(await a.textContent('#hall-list .you strong'),'977');
   assert.match(await a.textContent('#hall-list .you small'),/0 W · 1 L/);
   assert.deepEqual(await a.locator('#commander-card .ratings b').allTextContents(),['1000','1016','1000','977']);

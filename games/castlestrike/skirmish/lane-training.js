@@ -15,7 +15,7 @@ export function xpProgress(l){
 }
 
 // A kill belongs to every nearby enemy hero, regardless of last hit.
-// Surviving copies from earlier marches share one commander's XP pool.
+// In archived matches, surviving copies share one commander's XP pool.
 export function awardExperience(s,fallen){
   const m=s.muster;
   if(!training(m)||fallen.summonedBy||fallen.kind)return 0;

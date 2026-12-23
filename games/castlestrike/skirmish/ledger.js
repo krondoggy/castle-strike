@@ -19,7 +19,7 @@ export const fighterRecord=(s,id)=>own(s.muster.ledger.sources,id);
 // One pair of cumulative samples per horn. Troops from several marches
 // fight together, so the interval measures everything on the road.
 export function waveTotals(s){
-  const m=s.muster,pair=(s.wave-1)%m.teamSize;
+  const m=s.muster,pair=(s.wave-1+(m.turn||0))%m.teamSize;
   return [0,3].map(start=>{
     const total={damage:0,healing:0,absorbed:0,kills:0};
     for(let i=start;i<start+m.teamSize;i++){

@@ -1,5 +1,6 @@
 import { FACTION } from './lineup.js';
 import { openChannel, randomId } from './friend-channel.js';
+import { PREGAME_MS } from './pregame.js';
 import { createReferee } from './friendly-match.js';
 
 export function newInvite(teamSize){
@@ -71,7 +72,7 @@ export function connectFriend({url,host,name,faction,avatar,onStatus,onOpponent,
   }
   function tryStart(){
     if(!host||!ready||!otherReady||started||closed)return;
-    referee=createReferee({teamSize,faction,opponentFaction:opponent.faction,
+    referee=createReferee({pregame:PREGAME_MS,teamSize,faction,opponentFaction:opponent.faction,
       hostName:name,guestName:opponent.name,id:randomId(12),
       seed:crypto.getRandomValues(new Uint32Array(1))[0]});
     initial=referee(3,'sync');

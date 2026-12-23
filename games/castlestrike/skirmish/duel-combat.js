@@ -1,5 +1,5 @@
 import { HERO_OPTIONS } from './armies.js';
-import { DUEL_RADIUS as RADIUS, R_WARMUP } from './duel-skills.js';
+import { DUEL_RADIUS as RADIUS, R_WARMUP, RECOVERY } from './duel-skills.js';
 import { emptyBuild, fighterKit } from './evolution.js';
 import { training, ULTIMATE_TIER } from './lane-training.js';
 import { arenaBounds,pillars,PILLAR_HP,intercept,obstacle,outside,stopAtStone,waypoint,VENTS,untilFlare,WARNING } from './duel-terrain.js';
@@ -19,14 +19,15 @@ export function duelHero(l){
   return choices.find(h=>h.id===l.heroChoice)?.id||choices[0].id;
 }
 function fighter(m,seat,{spawn,spacing}){
-  const l=m.leaders[seat],evolved=m.evolution===true;
-  const identity={unitId:duelHero(l),...(evolved?{build:Array.isArray(l.build)?l.build.slice():emptyBuild()}:{})};
+  const l=m.leaders[seat],evolved=m.evolution===true,paced=evolved&&m.duelPacing===true;
+  const identity={unitId:duelHero(l),...(paced?{paced}:{}),...(evolved?{build:Array.isArray(l.build)?l.build.slice():emptyBuild()}:{})};
   const spec=fighterKit(identity),side=seat<3?1:-1;
   // Live duels keep the chosen ultimate. Practice and archived matches
   // have no lane XP and retain the original four-spell loadout.
   const locked=training(m)&&l.heroXp!==undefined&&!l.build?.[ULTIMATE_TIER];
   return {seat,team:team(seat),...identity,heroStage:Math.min(3,1+(l.heroMarches||0)),
     ...(evolved?{resolve:0,combo:0}:{}),
+    ...(paced?{recovery:0}:{}),
     ...(locked?{ultimateLocked:true}:{}),
     x:-side*spawn,z:spacing*(seat%3-(m.teamSize-1)/2),heading:side*Math.PI/2,radius:RADIUS,
     hp:spec.maxHp,maxHp:spec.maxHp,shield:0,ward:0,goal:null,
@@ -122,6 +123,7 @@ function cast(d,f,action,aim){
     return;
   }
   f.attack=4;
+  if(f.paced)f.recovery=RECOVERY;
   if(spec.selfWard)protect(d,f,spec.selfWard);
   if(spec.selfHeal)heal(d,f,spec.selfHeal);
   if(spec.selfRally)f.rally=Math.max(f.rally,spec.selfRally);
@@ -161,6 +163,7 @@ export function duelOrder(d,seat,cmd){
   if(f.stun)return no('Stunned.');
   if(action==='dash'&&f.root)return no('Rooted.');
   if(f.cd[action])return no(skill.name+' is recharging.');
+  if(f.recovery&&action!=='dash')return no('Recovering from your last spell.');
   if((skill.speed||action==='dash')&&distance(f,aim)<.001)return no('Aim away from your hero.');
   if(d.cover&&action==='dash'&&distance(f,stopAtStone(d.cover,f,toward(d,f,aim,skill.range),f.radius))<.05)
     return no('Pillar in the way.');
@@ -317,6 +320,7 @@ function resolve(d,{f,foe,spec,spell}){
 function timers(d,f,hits){
   if(f.resolve)f.resolve--;
   if(f.combo)f.combo--;
+  if(f.recovery)f.recovery--;
   for(const k of ['stun','slow','root','broken','haste','curse','rally','attack'])if(f[k])f[k]--;
   if(f.ward&&d.tick>START)f.ward--;
   for(const k of ['q','w','e','r','dash','basic'])if(f.cd[k]&&(k!=='r'||d.tick>START))f.cd[k]--;
@@ -477,6 +481,7 @@ function bot(d,f,live,intents){
   else if(ranged&&gap<4.1&&!easy)order('move',offset(Math.PI,2.9));
   else if(gap>spec.range*.84)order('move',foe);
   else if(f.goal)order('stop',f);
+  if(f.recovery)return;
   // Space out casts so the opponent has a chance to react. Save healing
   // for wounded teammates and avoid replacing an active, stronger shield.
   const spells=f.ultimateLocked?['e','w','q']:['r','e','w','q'];
@@ -549,7 +554,8 @@ export function validateDuel(d,s){
     if(initial.build?!Array.isArray(f?.build)||f.build.length!==initial.build.length||
        !initial.build.every((n,j)=>n===f.build[j]):f?.build!==undefined)return false;
     if(d.cover?!whole(f?.resolve,25)||!whole(f?.combo,18):f?.resolve!==undefined||f?.combo!==undefined)return false;
-    if(!position(f)||['seat','team','unitId','heroStage','maxHp','radius','ultimateLocked'].some(k=>f[k]!==initial[k])||
+    if(initial.paced?!whole(f.recovery,RECOVERY):f.recovery!==undefined)return false;
+    if(!position(f)||['seat','team','unitId','heroStage','maxHp','radius','ultimateLocked','paced'].some(k=>f[k]!==initial[k])||
       !finite(f.heading,-Math.PI,Math.PI)||!whole(f.hp,f.maxHp)||!whole(f.shield,390)||
       !whole(f.ward,35)||f.shield&&!f.ward||!whole(f.attack,4)||!whole(f.damage,100000)||
       !whole(f.kills,s.muster.teamSize)||!whole(f.root,d.cover?30:19)||!whole(f.stun,d.cover?24:13)||!whole(f.slow,d.cover?50:35)||

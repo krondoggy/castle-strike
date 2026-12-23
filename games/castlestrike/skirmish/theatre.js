@@ -6,7 +6,7 @@ import { localLivery } from './mastery-colors.js';
 import { paintStandards } from './standards.js';
 import { marchShield } from './traditions.js';
 import { nextHeroStage } from './heroes.js';
-import { xpProgress } from './lane-training.js';
+import { xpProgress,points } from './lane-training.js';
 import { paintRanges } from './ranges.js';
 import { veteran, cooldownOf } from './veterans.js';
 import { crossing, drawSiege } from './scenery.js';
@@ -17,7 +17,8 @@ import { wearKey, roadWear } from './road-wear.js';
 import { CombatText } from './feedback.js';
 import { UNIT_MAP } from '../src/data.js';
 import { specialPose } from './gestures.js';
-import { paintCast } from './spell-effects.js';
+import { WINDUP, castLife, groundMarks, paintCast, paintWindup } from './ability-effects.js';
+import { CARDS } from './armies.js';
 import { SPECIALS } from './specials.js';
 import { takePerspectiveCasts as takeCasts } from './perspective.js';
 import * as THREE from '../vendor/three.module.js';
@@ -25,12 +26,13 @@ import { paintRoad, fortifications, reserveWoods, riverX } from './kingdom.js';
 import { stoneBridge, canvasCrossing } from './stone-bridge.js';
 import { Contacts } from './contacts.js';
 import { Aftermath } from './aftermath.js';
+import { paintDuelGround } from './royal-decree.js';
 import { Clashes } from './clashes.js';
 import { Battlefield } from '../src/battlefield.js';
-import { ImpactBatches } from '../src/combat-effects.js';
+import { ImpactBatches, createCombatEffect, disposeCombatEffect } from '../src/combat-effects.js';
 import { getAttackReach } from '../src/tactics.js';
 import { ease, lerp } from '../src/render-motion.js';
-import { part, bakedMesh } from '../src/unit-models.js';
+import { part, bakedMesh, createUnitModel } from '../src/unit-models.js';
 import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, bridgeState, teamSize } from './lineup.js';
 
 import { FIELD,RANKS,FILES,CAPACITY,TEAM_LIMIT,YARD_WIDTH,YARD_DEPTH,works,estate,estates,ESTATE_X,ESTATE_WIDTH,ESTATE_DEPTH } from './board.js';
@@ -282,10 +284,12 @@ export class WarField extends Battlefield {
     if(editing){
       const single=baseOnly||this.split;
       // Reserve a rail above and below the yard for the title and tools.
-      const rails=this.viewWidth<560?Math.min(140,Math.max(112,this.viewHeight*.4)):this.viewHeight<270?86:106;
+      const rails=this.viewWidth<560?Math.min(140,Math.max(132,this.viewHeight*.4)):this.viewHeight<270?86:106;
       const height=baseOnly?27:Math.max(22.6,YARD_DEPTH*.77*this.viewHeight/Math.max(96,this.viewHeight-rails));
       const width=Math.max(single?baseOnly?29:26:58,ratio*height);
-      this.cameraTarget={x:baseOnly?this.sites.hall.x:this.split?CAMPS[0].x:-128.6,z:0,width};
+      // The view tabs above a phone's yard are taller than the tools below it.
+      const drop=!baseOnly&&this.viewWidth<560?-15*width/(.77*this.viewWidth):0;
+      this.cameraTarget={x:baseOnly?this.sites.hall.x:this.split?CAMPS[0].x:-128.6,z:drop,width};
       if(this.frontier&&baseOnly)this.cameraTarget={x:ESTATE_X,z:-.65,width:this.townWidth};
     }else{
       // Fit both wings plus headroom for health bars even on wide screens.
@@ -481,6 +485,11 @@ export class WarField extends Battlefield {
     }
     this.troopBatches.sync();
   }
+  _flagInView(group){
+    const {12:x,14:z}=group.matrixWorld.elements;
+    return Math.abs(x-this.center.x)<this.width/2+12&&
+      Math.abs(z-this.center.z)<this.width*this.viewHeight/this.viewWidth*.8+24;
+  }
   _effectInView(f){
     // Don't allocate spell meshes for a fight across the map. Check the
     // whole path so incoming shots and beams can start outside the camera.
@@ -511,13 +520,14 @@ export class WarField extends Battlefield {
     const cues=this.contacts.read(frame,frame.time,this.audioEvents);
     this.audioEvents=[];
     this.cues=cues.sounds;
-    this.casts=this.casts.filter(f=>frame.time-f.at<(f.lesson?.66:.86));
+    this.casts=this.casts.filter(f=>frame.time-f.at<castLife(f));
     this.lessonPoses.clear();
     for(const f of this.casts){
       if(f.at>frame.time+.00001)continue;
       if(f.lesson)this.lessonPoses.set(f.sourceId,f.at);
       if(f.played)continue;
       f.played=true;
+      this.aftermath.mark(groundMarks(f));
       this.cues.unshift({kind:'signature',unitId:f.unitId,x:f.source.x,z:f.source.z,tier:f.tier,lesson:f.lesson});
     }
     this.combatText.update(frame,this.casts,!this.reducedMotion&&!this.editing&&this.width<99);
@@ -649,7 +659,15 @@ export class WarField extends Battlefield {
     stroke(2.4,accent);c.restore();
   }
   heroLevels(s){
-    const c=this.ink;
+    const c=this.ink,now=performance.now();
+    const calm=this.reducedMotion;
+    // Remember each commander's last level. A lower one means a new match.
+    const rises=this.heroRises??=new Map();
+    for(const [i,l] of s.muster.leaders.entries()){
+      if(l.heroXp===undefined){rises.delete(i);continue;}
+      const {level}=xpProgress(l),seen=rises.get(i);
+      if(!seen||seen.level!==level)rises.set(i,{level,at:seen&&level>seen.level?now:-Infinity});
+    }
     c.save();
     c.font='bold 12px Georgia,serif';c.textAlign='center';c.textBaseline='middle';
     for(const u of this.renderedState.units){
@@ -662,7 +680,8 @@ export class WarField extends Battlefield {
         this.project(u.x,u.z,2.75);
       const x=Math.round(p.x),y=Math.round(p.y)-17-(this.selected===u.id?14:0);
       if(x<-16||x>this.viewWidth+16||y<-16||y>this.viewHeight+16)continue;
-      const {level,progress}=xpProgress(l);
+      const {level,progress}=xpProgress(l),age=(now-rises.get(u.commander).at)/1800;
+      if(age<1)this.levelUp(c,root?this.project(root.position.x,root.position.z,root.position.y):this.project(u.x,u.z,0),y,age,u.commander===0?level:0,calm);
       c.beginPath();c.arc(x,y,9,0,Math.PI*2);
       c.lineWidth=3;c.strokeStyle='#100c12';c.stroke();
       c.fillStyle='#151520';c.fill();
@@ -670,6 +689,38 @@ export class WarField extends Battlefield {
       c.fillStyle='#fff1c1';c.fillText(level,x,y+1);
       c.fillStyle='#100d1a';c.fillRect(x-13,y+8,26,5);
       c.fillStyle='#b799ff';c.fillRect(x-12,y+9,Math.round(24*progress),3);
+      // An unspent point stays marked on the hero itself.
+      if(u.commander===0&&points(l)>0){
+        const beat=calm?0:Math.sin(now/190)*1.4;
+        c.beginPath();c.arc(x+20,y,8.5+beat,0,Math.PI*2);
+        c.fillStyle='#74c228';c.fill();c.lineWidth=2;c.strokeStyle='#12200a';c.stroke();
+        c.fillStyle='#fffbd6';c.fillRect(x+15,y-1.5,10,3);c.fillRect(x+18.5,y-5,3,10);
+      }
+    }
+    c.restore();
+  }
+  // A golden pillar, rising motes and a ring at the feet as a hero levels.
+  levelUp(c,foot,top,age,level,calm){
+    const x=foot.x,fade=Math.min(1,(1-age)*1.8),tall=Math.max(60,foot.y-top+34);
+    c.save();
+    if(!calm){
+      c.globalCompositeOperation='lighter';
+      const wide=26*(1-.45*age),glow=c.createLinearGradient(0,foot.y,0,foot.y-tall);
+      glow.addColorStop(0,'rgba(255,205,80,'+.75*fade+')');glow.addColorStop(1,'rgba(255,235,150,0)');
+      c.fillStyle=glow;c.fillRect(x-wide,foot.y-tall,wide*2,tall);
+      c.lineWidth=3;c.strokeStyle='rgba(255,222,120,'+fade+')';
+      c.beginPath();c.ellipse(x,foot.y,16+48*age,(16+48*age)*.42,0,0,Math.PI*2);c.stroke();
+      for(let i=0;i<9;i++){
+        const rise=(age*1.7+i/9)%1,turn=i*2.4+age*7;
+        c.fillStyle='rgba(255,241,170,'+fade*(1-rise)+')';
+        c.beginPath();c.arc(x+Math.cos(turn)*wide,foot.y-rise*tall,2.4,0,Math.PI*2);c.fill();
+      }
+    }
+    if(level){
+      c.globalCompositeOperation='source-over';c.globalAlpha=fade;
+      c.font='bold 19px Georgia,serif';c.lineWidth=4;c.strokeStyle='#1b0f04';c.fillStyle='#ffe27a';
+      const y=top-26-(calm?0:16*age);
+      c.strokeText('Level '+level+'!',x,y);c.fillText('Level '+level+'!',x,y);
     }
     c.restore();
   }
@@ -707,13 +758,33 @@ export class WarField extends Battlefield {
     this.sizePerSide=size;
     this.sun.shadow.needsUpdate=true;
   }
+  // The first arrow or lightning bolt used to stop the battle while its shader
+  // compiled, and the last one to fade threw the shader away again. Keep one
+  // of each kind for as long as the battlefield exists.
+  rehearse(){
+    if(this.rehearsal)return;
+    const kit=this.rehearsal=new THREE.Group();
+    const shot={team:'player',x:0,z:0,tx:4,tz:0,life:.5,maxLife:1,radius:0,startedAt:0};
+    for(const [unitId,phase,semanticKind] of [['archer','release','arrow'],['mage','release','bolt'],['ballista','release','siege'],
+      ['mage','ability','chain'],['druid','ability','heal'],['oak','ability','root'],['shaman','ability','rally']])
+      kit.add(createCombatEffect({...shot,unitId,phase,semanticKind},'high',this.groundHeight));
+    for(const semanticKind of ['melee','arrow','siege'])
+      this.impactBatches.add({...shot,unitId:'footman',phase:'impact',semanticKind},'high',0,false,this.groundHeight);
+    this.impactBatches.begin();
+    const soldier=createUnitModel('footman');
+    this.troopBatches.sample(soldier);
+    kit.add(soldier);
+  }
   async warm(preview,current){
     let shaders;
     if(this.renderer){
       // Start shader compilation before the road so the driver and CPU can
       // work in parallel. The normal first render also covers older drivers.
       this._syncStructures(preview,true);
-      shaders=this.renderer.compileAsync(this.scene,this.camera).catch(()=>{});
+      this.rehearse();
+      shaders=Promise.all([this.renderer.compileAsync(this.scene,this.camera),
+        this.renderer.compileAsync(this.rehearsal,this.camera,this.scene),
+        this.renderer.compileAsync(this.troopBatches.draws,this.camera,this.scene)]).catch(()=>{});
     }
     if(!await inSlices(this.prepareGround(teamSize(preview)),current))return;
     if(this.renderer){
@@ -764,6 +835,7 @@ export class WarField extends Battlefield {
     this.ambient(this.renderedState,delta,bridge.owner);
     this.townWorks?.paint(this);
     this.aftermath.draw(this);
+    paintDuelGround(this,this.renderedState);
     this.objectiveArt?.paint(this);
     paintStandards(this,this.renderedState.units,COLORS,this.standardBearers);
     if(this.rangeFocus)paintRanges(this,this.rangeFocus);
@@ -781,12 +853,18 @@ export class WarField extends Battlefield {
     // attack's reach outside the view so incoming volleys still have tails.
     const scale=this.viewWidth/this.width,compact=this.quality==='low'||scale<7;
     const dx=this.width*.5+24,dz=this.viewHeight/scale*.8+28;
-    let remaining=compact?12:28;
-    for(let i=this.casts.length-1;i>=0&&remaining;i--){
-      const f=this.casts[i];
-      if(f.at>this.time||Math.abs(f.source.x-this.center.x)>dx||Math.abs(f.source.z-this.center.z)>dz)continue;
-      paintCast(this.ink,f,this.time-f.at,scale,project,this.reducedMotion,compact);
-      remaining--;
+    const near=p=>Math.abs(p.x-this.center.x)<=dx&&Math.abs(p.z-this.center.z)<=dz;
+    this.windups(scale,project,near,compact);
+    // Heroes, legends and area spells keep their full art in a crowd. The
+    // rest simplify once several are already on screen, newest first.
+    const shown=this.casts.filter(f=>f.at<=this.time&&near(f.source));
+    const weight=f=>(f.lesson?0:2)+(CARDS[f.unitId].legendary||CARDS[f.unitId].role==='hero'?2:0)+(f.zone?1:0);
+    const order=shown.map((f,i)=>({f,w:weight(f)+i/shown.length})).sort((a,b)=>b.w-a.w).slice(0,compact?10:22);
+    const full=compact?0:9;
+    // Paint the most important last, on top.
+    for(let i=order.length-1;i>=0;i--){
+      const {f}=order[i];
+      paintCast(this.ink,f,this.time-f.at,scale,project,this.reducedMotion,i>=full);
     }
     this.clashes.paint(this);
     this.combatText.draw(this);
@@ -794,10 +872,33 @@ export class WarField extends Battlefield {
     if(this.selected)this.markSelection();
     return this.cues;
   }
+  // The picture runs a tick behind the simulation, which clears the timer as
+  // it releases. Hold each wind-up to its release so a meteor is still on
+  // screen when it lands. An interrupted cast takes its missile with it.
+  windups(scale,project,near,compact){
+    const held=this.winding??=new Map();
+    if(this.reducedMotion){held.clear();return;}
+    for(const u of this.lastState.units)if(u.castAt>0&&u.hp>0)held.set(u.id,{at:u.castAt,targetId:u.targetId});
+    if(!held.size)return;
+    const s=this.renderedState,actors=new Map([...s.structures,...s.units].map(t=>[t.id,t]));
+    const live=new Map(this.lastState.units.map(u=>[u.id,u]));
+    const body=u=>({x:u.x,z:u.z,y:CARDS[u.unitId]?.role==='flying'?3.9:u.kind?2.3:1.2});
+    let left=compact?6:16;
+    for(const [id,w] of held){
+      const u=actors.get(id),k=1-(w.at-this.time)/WINDUP;
+      const stopped=!live.get(id)?.castAt&&!this.casts.some(f=>f.sourceId===id&&Math.abs(f.at-w.at)<.11);
+      if(!u||u.hp<=0||k>1||k<-1||stopped){held.delete(id);continue;}
+      if(k<0||!left||!near(u)||!SPECIALS[u.unitId])continue;
+      const target=actors.get(w.targetId);
+      paintWindup(this.ink,u.unitId,k,body(u),target&&body(target),scale,project,compact);
+      left--;
+    }
+  }
   destroy(){
     this.objectiveArt?.destroy();
     this.townWorks?.destroy();
     this.aftermath.scars.destroy();
+    this.rehearsal?.children.forEach(item=>{if(item.userData.mode)disposeCombatEffect(item);});
     this.impactBatches?.destroy();
     this.troopBatches?.destroy();
     this.fx.remove();

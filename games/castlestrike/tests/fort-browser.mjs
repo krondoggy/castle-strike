@@ -26,7 +26,7 @@ for(const [width,height,gl] of [[1366,800,true],[390,844,false],[320,667,false]]
     if(await page.isHidden('#new'))await click('#custom summary');
     await click('#menu [data-size="1"]');
     await page.selectOption('#foe1','horde');
-    await click('#new');await click('#begin');
+    await click('#new');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.battlefield?.renderedState&&!castleStrike.battlefield.cameraTarget);
     const wallet=()=>page.evaluate(()=>castleStrike.state.gold);
     const fits=()=>page.evaluate(()=>['#keep-panel','#war-room','#engine-line','#works-tabs'].every(id=>{

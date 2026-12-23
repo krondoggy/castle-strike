@@ -23,13 +23,13 @@ test('Daylight passes smoothly through dusk, moonlight, storm, fog and dawn usin
   assert.equal(weatherAt(0).night,0);
   assert.equal(weatherAt(111).dusk,1);
   assert.equal(weatherAt(163).night,1);
-  assert.equal(weatherAt(186).rain,1);
+  assert.equal(weatherAt(DAY+186).rain,1);
   assert.equal(weatherAt(271).mist,1);
   assert.equal(weatherAt(305).dawn,1);
   const frame=weatherAt(95);
-  for(let second=0;second<=DAY;second++){
+  for(let second=0;second<=3*DAY;second++){
     assert.equal(weatherAt(second,false,frame),frame,'reuse the frame without storing a time history');
-    const result=weatherAt(second+DAY);
+    const result=weatherAt(second+3*DAY);
     assert.deepEqual({...result,time:frame.time},frame);
     for(const [key,n] of Object.entries(frame)){
       if(key!=='time'&&key!=='gust')assert.ok(n>=0&&n<=1,key);
@@ -38,8 +38,8 @@ test('Daylight passes smoothly through dusk, moonlight, storm, fog and dawn usin
     assert.equal(still.gust+still.lightning+still.time,0);
     assert.equal(still.night,frame.night);
   }
-  assert.ok(weatherAt(183.4).lightning>.9);
-  assert.equal(weatherAt(183.4,true).lightning,0);
+  assert.ok(weatherAt(DAY+183.4).lightning>.9);
+  assert.equal(weatherAt(DAY+183.4,true).lightning,0);
 });
 
 test('Changing weather reuses the opening lights and fixed shadow projection',()=>{
@@ -50,9 +50,9 @@ test('Changing weather reuses the opening lights and fixed shadow projection',()
   const apply=valleyLights({scene,sun,world},rim);
   const source=sun.position.clone();
   apply(weatherAt(0));const start=sun.color.clone();
-  apply(weatherAt(186));assert.ok(sun.color.b>sun.color.r);
+  apply(weatherAt(DAY+186));assert.ok(sun.color.b>sun.color.r);
   assert.ok(world.ground.material.roughness<.6);
-  apply(weatherAt(DAY));assert.deepEqual(sun.color,start);
+  apply(weatherAt(3*DAY));assert.deepEqual(sun.color,start);
   assert.equal(world.ground.material.roughness,1);
   assert.deepEqual(sun.position,source);
   assert.equal(sun.shadow.needsUpdate,false);

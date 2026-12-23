@@ -85,7 +85,9 @@ test('Wild Bloom heals just the lowest health fraction in reach and Spring Rain 
 test('Conduction reaches a fourth foe once and never repeats an existing hit or arcs past 4m',()=>{
   const foes=enemies();
   foes[0].rootTime=1;
-  assert.deepEqual(cast('stormseer',[],foes),[['1',67.5],['2',45],['3',45],['4',22]]);
+  // The rest of its own area already takes half, so nothing is left to arc to.
+  assert.deepEqual(cast('stormseer',[],foes),[['1',67.5],['2',45],['3',45],['4',22.5],['7',22.5]]);
+  assert.deepEqual(cast('harpoon',[],foes).at(-1)[1],22);
   assert.deepEqual(cast('crag',[],[foes[0],foes[4]]),[['1',47]]);
   assert.deepEqual(cast('rain',[],foes),[]);
 });

@@ -3,7 +3,7 @@ import { portrait } from './cards.js';
 import { summary } from './online.js';
 import { record, statsFor, conquest } from './lobby.js';
 import { AI_TIERS } from './ai-tiers.js';
-import { ladderHTML, ladderNote, chosenTier, bindLadder } from './tier-ladder.js';
+import { ladderHTML, ladderNote, rivalsHTML, rivalsNote, chosenTier, bindLadder } from './tier-ladder.js';
 
 const $=id=>document.getElementById(id);
 const MODE_KEY='frontier-menu-mode';
@@ -64,15 +64,17 @@ export function initModes(onMode){
 export function initLadder(){
   // With ranked play on offer, the custom setup starts folded away.
   $('custom').open=$('ranked-ai').hidden;
-  let top=-1;
+  let top=-1,beaten=[];
   function show(){
     const chosen=chosenTier(top);
     $('menu-tiers').innerHTML=ladderHTML(top,chosen);
     $('ladder-note').textContent=ladderNote(top,chosen);
+    $('menu-rivals').innerHTML=rivalsHTML(chosen,beaten[chosen]);
+    $('menu-rivals').setAttribute('aria-label',rivalsNote(chosen,beaten[chosen]));
     $('ranked-ai-label').textContent='Battle the '+AI_TIERS[chosen].name+' AI';
   }
   bindLadder($('menu-tiers'),show);
-  document.addEventListener('ai-progress',e=>{top=e.detail.top;show();});
+  document.addEventListener('ai-progress',e=>{({top,beaten=[]}=e.detail);show();});
   show();
 }
 
@@ -128,7 +130,7 @@ export function initHall(host,identity){
       'No '+size+'v'+size+' ranked battles yet. Claim the top spot.';
   }
   function live(){
-    const online=data?.online??null,battles=data?data.battles.ranked+data.battles.ai:0;
+    const online=data?.online??null,battles=data?data.battles.ranked+data.battles.ai+(data.battles.friends||0):0;
     $('hall-online').textContent=online===null?'–':online.toLocaleString();
     $('hall-battles').textContent=battles.toLocaleString();
     $('hall-live').classList.toggle('quiet',!online);

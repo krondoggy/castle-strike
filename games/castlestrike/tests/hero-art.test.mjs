@@ -44,8 +44,10 @@ test('Thrown axes and ice spears leave the grip at contact while pennants and fl
         pose(Infinity);assert.equal(item.scale.x,1);
       }else{
         pose(.25);
+        item.updateMatrix(); // settles the pose's final rotation
         const before=item.quaternion.clone();
         pose(.44);
+        item.updateMatrix();
         assert.ok(item.quaternion.angleTo(before)>.2,id);
         assert.ok(item.visible);
       }
@@ -93,7 +95,7 @@ test('Evolving every hero preserves contact points, ranks, pose and the distant 
   }
 });
 
-test('Simultaneous stages share unchanged geometry and batch changed headwear by stage',()=>{
+test('Simultaneous stages share unchanged geometry and draw once per stage',()=>{
   const scene=new THREE.Scene(),units=new THREE.Group();
   scene.add(units);
   const batches=new TroopBatches(scene,units);
@@ -105,15 +107,14 @@ test('Simultaneous stages share unchanged geometry and batch changed headwear by
   }
   batches.sync();
   const drawings=()=>batches.draws.children.filter(m=>m.visible);
-  const counts=limb=>{
-    const meshes=units.children.map(root=>root.userData.limbs[limb].geometry);
-    return drawings().filter(m=>meshes.includes(m.geometry)).map(m=>m.count);
-  };
-  assert.deepEqual(counts('head'),[3,3,3]);
-  assert.deepEqual(counts('legR'),[9]);
+  const counts=()=>drawings().map(m=>m.geometry.instanceCount);
+  const shared=limb=>new Set(units.children.map(root=>root.userData.limbs[limb].geometry)).size;
+  assert.deepEqual(counts(),[3,3,3]);
+  assert.equal(shared('head'),3);
+  assert.equal(shared('legR'),1);
   for(const root of units.children)equip(root,{heroStage:3});
   batches.sync();
-  assert.deepEqual(counts('head'),[9]);
+  assert.deepEqual(counts(),[9]);
   batches.destroy();
 });
 

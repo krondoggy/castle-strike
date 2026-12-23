@@ -1,6 +1,6 @@
 import { equip } from './regalia.js';
 import { specialPose } from './gestures.js';
-import { paintCast } from './spell-effects.js';
+import { CAST_LIFE, WINDUP, paintCast, paintWindup } from './ability-effects.js';
 import { LESSONS } from './specials.js';
 import { createUnitModel, animateUnit } from '../src/unit-models.js';
 import { miniature } from '../src/figure-view.js';
@@ -77,6 +77,7 @@ export function createDisplay(dialog,canvas,buttons,listen){
       // Blend articulated poses and framing, keeping drag rotation live.
       const remaining=1-ease(elapsed/.18);
       for(const {joint,rotation,position} of transition.joints){
+        joint.updateMatrix();
         joint.quaternion.slerp(rotation,remaining);
         joint.position.lerp(position,remaining);
       }
@@ -85,20 +86,23 @@ export function createDisplay(dialog,canvas,buttons,listen){
       if(!remaining)transition=null;
     }
     draw(figure,pitch,scale,canvas.height*baseline);
-    if(special&&phase>=0&&phase<.86){
+    if(special&&phase>=-WINDUP&&phase<CAST_LIFE){
       const source={x:width*.5,y:canvas.height*.55},d=Math.sin(angle)<0?-1:1;
       const target={x:source.x+d*width*.28,y:source.y+canvas.height*.09};
       const style=LESSONS[card.id]?.[lesson-1]?.style;
       const aid=lesson?style==='ward'||style==='heal':['priest','shaman','paladin','rain','druid','abbess','seraph','drummer','vigil','worldtree','archon'].includes(card.id);
-      paintCast(canvas.getContext('2d'),{unitId:card.id,tier:lesson,lesson,style,source,
-        targets:aid?[]:[target],allies:aid?[source]:[]},phase,Math.min(width*.098,canvas.height*.14),p=>p);
+      const size=Math.min(width*.098,canvas.height*.14);
+      if(phase<0){
+        if(!lesson&&!reduce.matches)paintWindup(canvas.getContext('2d'),card.id,1+phase/WINDUP,source,aid?null:target,size,p=>p);
+      }else paintCast(canvas.getContext('2d'),{unitId:card.id,tier:lesson,lesson,style,source,
+        targets:aid?[]:[target],allies:aid?[source]:[]},phase,size,p=>p,reduce.matches);
     }
 
   }
   function play(mode){
     transition=scale&&!reduce.matches?{
       y:figure.position.y,scale,
-      joints:figure.userData.joints.map(joint=>({
+      joints:figure.userData.joints.map(joint=>(joint.updateMatrix(),{
         joint,rotation:joint.quaternion.clone(),position:joint.position.clone(),
       })),
     }:null;

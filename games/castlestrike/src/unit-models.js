@@ -269,9 +269,11 @@ function infantry(id,add,c) {
       const cord=add(d===1?'upperString':'lowerString','handL',0,d*.851,-.315);
       put(cord,'box',bone,0,-d*.425,0,.023,.851,.021);
     }
-    const arrow=add('arrow','handL',0,0,-.319);
-    put(arrow,'cylinder',bone,0,0,0,.048,1.528,.048,Math.PI/2);
-    put(arrow,'cone',steel,0,0,.817,.161,.269,.153,Math.PI/2);
+    // Its tail sits on the string, leaving the head clear of the bow hand.
+    const arrow=add('arrow','handL',0,0,.449);
+    put(arrow,'cylinder',bone,0,0,0,.062,1.528,.062,Math.PI/2);
+    put(arrow,'cone',steel,0,0,.817,.2,.32,.2,Math.PI/2);
+    put(arrow,'pyramid',cloth,0,0,-.62,.2,.32,.2,Math.PI/2);
   }
   if(caster){
     const orb=add('spark',ghost?'handL':'handR',0,ghost?.33:1.724,.033);
@@ -383,6 +385,16 @@ export function setHeroStage(root,stage=1){
   if(d.heroStage!==stage)refit(root,d.compact,stage);
 }
 
+// A pose turns each joint many times before it is drawn. Work out the final
+// rotation once, when the joint's matrix is built.
+function settle(){
+  if(this.userData.turned){
+    this.quaternion.setFromEuler(this.rotation,false);
+    this.userData.turned=false;
+  }
+  THREE.Object3D.prototype.updateMatrix.call(this);
+}
+
 export function createUnitModel(model,team='player',compact=false,siegeKit){
   const {chunks,scale,...spec}=template(model,team,compact,1,siegeKit),root=new THREE.Group(),limbs={};
   for(const {name,parent,geometry,offset} of chunks){
@@ -391,6 +403,8 @@ export function createUnitModel(model,team='player',compact=false,siegeKit){
     if(name==='wingL')mesh.scale.x=-1;
     mesh.position.fromArray(offset);
     mesh.userData.restPosition=mesh.position.clone();
+    mesh.rotation._onChange(()=>{mesh.userData.turned=true;});
+    mesh.updateMatrix=settle;
     mesh.castShadow=mesh.receiveShadow=true;
     (parent?limbs[parent]:root).add(mesh);
     limbs[name]=mesh;

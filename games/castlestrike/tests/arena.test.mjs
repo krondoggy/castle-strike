@@ -9,6 +9,7 @@ import { FACTION, teams, matchTick } from '../skirmish/lineup.js';
 import { replica } from '../skirmish/online.js';
 import { writeFileSync } from 'node:fs';
 import { AI_TIERS, unlockedTier } from '../skirmish/ai-tiers.js';
+import { encounter, rivalBeaten, rivalCount, sameDoctrine } from '../skirmish/campaign.js';
 
 // Exercise the actual HTTP and cookie boundary with independent clients and a
 // controllable wall clock. No polling delays or privileged game-state edits.
@@ -20,6 +21,8 @@ async function setup(t, options = {}) {
   const start = () => createArena({file, now:() => time, pick:list => list[0], ...options});
   let arena = start();
   const server = createServer((req,res) => arena(req,res));
+  // A long replay blocks this process. Don't drop the idle connection meanwhile.
+  server.keepAliveTimeout = 0;
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => {
     arena.close();
@@ -301,7 +304,7 @@ test('ranked vs AI runs a server-side battle against the Squire with its own lad
   const {a,b,wait,restart} = await setup(t);
   const {match} = await a('solo',{faction:'alliance'});
   assert.equal(match.solo,true);
-  assert.equal(match.opponent,'Squire_AI');
+  assert.equal(match.opponent,encounter(0,'horde').name);
   await a('challenge',{name:'Bea',teamSize:1,faction:'alliance'},409);
   const waiting = await a('sync',{id:match.id});
   assert.equal(waiting.phase,'waiting');
@@ -324,10 +327,10 @@ test('ranked vs AI runs a server-side battle against the Squire with its own lad
   assert.equal(resigned.delta,-23);
   assert.equal(resigned.me.ai.rating,977);
   assert.deepEqual(resigned.hall.ai.map(p=>p.ai.rating),[1000,977]);
-  assert.deepEqual(resigned.hall.battles,{ranked:0,ai:0});
+  assert.deepEqual(resigned.hall.battles,{ranked:0,ai:0,friends:0});
   restart();
   const lobby = await a('lobby');
-  assert.deepEqual(lobby.me.ai,{rating:977,wins:0,losses:1,best:null,top:-1});
+  assert.deepEqual(lobby.me.ai,{rating:977,wins:0,losses:1,best:null,top:-1,beaten:[0,0,0,0,0,0]});
   assert.deepEqual(lobby.ai.map(p => [p.name,p.ai.rating]),[['Bea',1000],['Atlas',977]]);
   assert.deepEqual(lobby.boards[1].map(p => p.stats[1].rating),[1000,1000]);
 });
@@ -361,7 +364,7 @@ test('the public summary counts visitors and battles without a session', async t
   await fight(1);
   const {match:{id}} = await a('lobby');
   const busy = await look();
-  assert.deepEqual(busy.battles,{ranked:1, ai:0});
+  assert.deepEqual(busy.battles,{ranked:1, ai:0, friends:0});
   assert.ok(busy.online >= 2);
   const result = await a('resign',{id});
   // A public poll just before the result must not leave a cached pre-match board.
@@ -384,7 +387,7 @@ test('every commander starts at the Squire and unlocks each tier by beating the 
   assert.equal((await a('lobby')).me.ai.top,-1);
   assert.match((await a('solo',{tier:1},403)).error,/Beat the Squire AI first/);
   const first = await a('solo');
-  assert.equal(first.match.opponent,'Squire_AI');
+  assert.equal(first.match.opponent,encounter(0,'horde').name);
   await a('resign',{id:first.match.id});
   // Saved progress: the Knight is beaten, so the Warlord is open.
   const store = JSON.parse(readFileSync(file,'utf8'));
@@ -393,7 +396,7 @@ test('every commander starts at the Squire and unlocks each tier by beating the 
   restart();
   assert.match((await a('solo',{tier:3},403)).error,/Beat the Warlord AI first/);
   const {match:{id,opponent}} = await a('solo',{tier:2});
-  assert.equal(opponent,'Warlord_AI');
+  assert.equal(opponent,encounter(2,'horde').name);
   const ready = await a('ready',{id});
   assert.equal(ready.tier,2);
   assert.equal(ready.edge,AI_TIERS[2].edge);
@@ -512,4 +515,295 @@ test('the admin page is off without a long password', async t => {
     body:JSON.stringify({action:'list'}),
   });
   assert.equal(response.status, 404);
+});
+
+test('matchmaking pairs two players waiting for the same battle size', async t => {
+  const {a,b,other,wait} = await setup(t);
+  await other('queue',{teamSize:1},401);
+  await a('queue',{teamSize:4},400);
+  assert.deepEqual((await a('queue',{teamSize:2})).queue,{teamSize:2,waited:0});
+  // A different size never matches, and the lobby shows who is searching.
+  const first = await b('queue',{teamSize:1});
+  assert.equal(first.match,null);
+  assert.deepEqual(first.searching,{1:0,2:1,3:0});
+  wait(4000);
+  assert.equal((await a('lobby')).queue.waited,4);
+  const {match,queue} = await b('queue',{teamSize:2});
+  assert.equal(queue,null);
+  assert.equal(match.teamSize,2);
+  assert.equal((await a('lobby')).match.id,match.id);
+  await a('ready',{id:match.id});
+  assert.equal((await b('ready',{id:match.id})).phase,'playing');
+  await b('resign',{id:match.id});
+  assert.equal((await a('sync',{id:match.id})).delta,16);
+});
+
+test('the search widens with time and takes the closest rating', async t => {
+  const {a,b,client,file,restart,wait} = await setup(t);
+  const c = client();
+  await c('signup',{name:'Cyra',avatar:'oath'});
+  const store = JSON.parse(readFileSync(file,'utf8'));
+  const rate = (name, rating) => { store.profiles.find(p => p.name === name).stats[1].rating = rating; };
+  rate('Bea',1300);
+  rate('Cyra',1250);
+  writeFileSync(file,JSON.stringify(store));
+  restart();
+  await a('queue',{teamSize:1});
+  assert.equal((await b('queue',{teamSize:1})).match,null);
+  assert.equal((await c('queue',{teamSize:1})).match.opponent,'Bea');
+  await b('cancel',{id:(await b('lobby')).match.id});
+  // Cyra keeps the place in the queue. 250 points apart takes 30 seconds.
+  for (const seconds of [10,10,9]) {
+    wait(seconds*1000);
+    assert.equal((await a('lobby')).match,null);
+    assert.equal((await c('lobby')).match,null);
+  }
+  wait(1000);
+  assert.equal((await a('lobby')).match.opponent,'Cyra');
+});
+
+test('anyone will do after a minute, and a recent rival waits half a minute', async t => {
+  const {a,b,file,restart,wait,fight} = await setup(t);
+  const store = JSON.parse(readFileSync(file,'utf8'));
+  store.profiles[1].stats[1].rating = 2400;
+  writeFileSync(file,JSON.stringify(store));
+  restart();
+  const poll = async () => { await b('lobby'); return (await a('lobby')).match; };
+  await a('queue',{teamSize:1});
+  await b('queue',{teamSize:1});
+  for (let i = 0; i < 5; i++) { wait(10000); assert.equal(await poll(),null); }
+  wait(10000);
+  const {id} = await poll();
+  await a('cancel',{id});
+  await b('unqueue');
+  await a('resign',{id:await fight(2)});
+  await a('queue',{teamSize:2});
+  await b('queue',{teamSize:2});
+  for (let i = 0; i < 2; i++) { wait(14000); assert.equal(await poll(),null); }
+  wait(2000);
+  assert.ok(await poll());
+});
+
+test('a rival who never confirms sends only the ready player back to the search', async t => {
+  const {a,b,wait} = await setup(t);
+  await a('queue',{teamSize:1});
+  wait(5000);
+  const {match:{id}} = await b('queue',{teamSize:1});
+  await a('ready',{id});
+  for (let i = 0; i < 3; i++) {
+    wait(15000);
+    await a('sync',{id});
+    await b('sync',{id});
+  }
+  assert.equal((await a('sync',{id})).phase,'cancelled');
+  assert.deepEqual((await a('lobby')).queue,{teamSize:1,waited:50});
+  const lobby = await b('lobby');
+  assert.equal(lobby.queue,null);
+  assert.equal(lobby.me.stats[1].losses,0);
+});
+
+test('a search ends when the player leaves, stops, or starts another battle', async t => {
+  const {a,b,wait,invite} = await setup(t);
+  await a('queue',{teamSize:1});
+  assert.equal((await a('unqueue')).queue,null);
+  assert.equal((await b('queue',{teamSize:1})).match,null);
+  wait(21000);
+  assert.equal((await a('queue',{teamSize:1})).match,null);
+  await a('solo');
+  assert.equal((await b('queue',{teamSize:1})).match,null);
+  await a('cancel',{id:(await a('lobby')).match.id});
+  // Accepting a challenge while searching leaves the queue too.
+  await b('accept',{id:await invite(1)});
+  assert.equal((await b('unqueue')).queue,null);
+  assert.ok((await b('lobby')).match);
+});
+
+test('a friend lobby seats two players, keeps their factions and never touches ratings', async t => {
+  const {a,b,other,wait} = await setup(t);
+  await other('host',{teamSize:1,faction:'storm'},401);
+  await a('host',{teamSize:1,faction:'fake'},400);
+  const {party:{id}} = await a('host',{teamSize:1,faction:'storm'});
+  await a('launch',{id},409);
+  const joined = await b('join',{id,faction:'storm'});
+  assert.deepEqual(joined.party.members.map(m => [m.name,m.faction]),[['Atlas','storm'],['Bea','storm']]);
+  await other('signup',{name:'Cee',avatar:'oath'});
+  await other('party',{id},404);
+  await b('arrange',{id,teamSize:2},403);
+  await b('launch',{id},403);
+  await b('arrange',{id,faction:'grove'});
+  await a('arrange',{id,teamSize:2});
+  const {match} = await a('launch',{id});
+  assert.equal((await b('party',{id})).match.id,match.id);
+  await a('ready',{id:match.id});
+  const live = await b('ready',{id:match.id});
+  assert.deepEqual([live.friendly,live.teamSize,live.faction,live.opponentFaction,live.rating],[true,2,'storm','grove',null]);
+  await a('launch',{id},409);
+  await b('resign',{id:match.id});
+  const over = await a('sync',{id:match.id});
+  assert.deepEqual([over.winner,over.delta,over.rating],[0,0,null]);
+  assert.equal(over.me.stats[2].wins,0);
+  assert.deepEqual(over.hall.battles,{ranked:0,ai:0,friends:0});
+  // The lobby is still there for another battle.
+  assert.equal((await a('party',{id})).match,null);
+  await b('party',{id});
+  const again = await a('launch',{id});
+  assert.notEqual(again.match.id,match.id);
+  await a('cancel',{id:again.match.id});
+  wait(21000);
+  await a('party',{id});
+  assert.equal((await a('party',{id})).party.members[1].away,true);
+  await a('launch',{id},409);
+});
+
+test('a friend lobby waits ten minutes, passes to the next host and closes when empty', async t => {
+  const {a,b,wait} = await setup(t);
+  const {party:{id}} = await a('host',{teamSize:1,faction:'storm'});
+  // Sending the link from another app must not close the lobby.
+  for (let i = 0; i < 9; i++) { wait(60000); await b('lobby'); }
+  await b('join',{id,faction:'oath'});
+  await a('leave',{id});
+  assert.equal((await b('party',{id})).party.host,'Bea');
+  await a('party',{id},404);
+  const second = await a('host',{teamSize:1,faction:'storm'});
+  await b('join',{id:second.party.id,faction:'oath'});
+  await a('join',{id,faction:'storm'},404);
+  wait(600000);
+  await b('lobby');
+  await b('party',{id:second.party.id},404);
+});
+
+// Seats four friends in one lobby: Atlas and Cee against Bea and Dov.
+async function foursome(t) {
+  const kit = await setup(t), {a,b,other:c} = kit, d = kit.client();
+  await c('signup',{name:'Cee',avatar:'oath'});
+  await d('signup',{name:'Dov',avatar:'grove'});
+  const {party:{id}} = await a('host',{teamSize:1,faction:'storm'});
+  await b('join',{id,faction:'undead'});
+  await c('join',{id,faction:'oath'});
+  const {party} = await d('join',{id,faction:'storm'});
+  return {...kit,c,d,id,party};
+}
+
+test('a friend lobby grows with its players, who pick their own side', async t => {
+  const {a,b,c,d,client,id,party} = await foursome(t);
+  assert.equal(party.teamSize,2);
+  assert.deepEqual(party.members.map(m => [m.name,m.side]),[['Atlas',0],['Bea',1],['Cee',0],['Dov',1]]);
+  await a('arrange',{id,teamSize:1},409);
+  await b('arrange',{id,side:0},409);
+  await b('arrange',{id,side:2},400);
+  await a('arrange',{id,teamSize:3});
+  assert.deepEqual((await b('arrange',{id,side:0})).party.members.map(m => m.side),[0,0,0,1]);
+  // Shrinking the battle moves whoever no longer fits.
+  assert.deepEqual((await a('arrange',{id,teamSize:2})).party.members.map(m => m.side),[0,0,1,1]);
+  for (const name of ['Eve','Fin','Gus']) {
+    const p = client();
+    await p('signup',{name,avatar:'horde'});
+    await p('join',{id,faction:'horde'},name === 'Gus' ? 409 : 200);
+  }
+  await b('leave',{id}); await c('leave',{id}); await d('leave',{id});
+});
+
+test('friends share a team, each leading their own army with their own faction', async t => {
+  const {a,b,c,d,id,wait} = await foursome(t);
+  const {match} = await a('launch',{id});
+  for (const p of [a,b,c]) assert.equal((await p('ready',{id:match.id})).phase,'waiting');
+  assert.deepEqual((await a('sync',{id:match.id})).players.map(p => [p.name,p.seat,p.ready]),
+    [['Atlas',0,true],['Cee',1,true],['Bea',3,true],['Dov',4,false]]);
+  await d('ready',{id:match.id});
+  const start = await c('sync',{id:match.id});
+  assert.deepEqual([start.seat,start.opponent],[1,'Bea and Dov']);
+  const clients = await Promise.all([a,b,c,d].map(async p => replica(await p('sync',{id:match.id}))));
+  assert.deepEqual(clients.map(v => v.state.faction),['storm','undead','oath','storm']);
+  await c('order',{id:match.id,cmd:{type:'hire',job:'gold'}});
+  wait(3000);
+  for (const [i,p] of [a,b,c,d].entries()) clients[i].sync(await p('sync',{id:match.id,after:clients[i].offset}));
+  assert.deepEqual(clients.map(v => v.state.muster.leaders[0].peasants.length),[0,0,1,0]);
+  // A teammate's castle falls or stands with yours.
+  await d('resign',{id:match.id});
+  await b('resign',{id:match.id});
+  const won = await c('sync',{id:match.id});
+  assert.deepEqual([won.phase,won.winner,won.delta],['finished',0,0]);
+});
+
+test('the AI covers for a missing teammate and gives the army back', async t => {
+  const {a,b,c,d,id,wait} = await foursome(t);
+  const {match} = await a('launch',{id}), live = {id:match.id};
+  for (const p of [a,b,c,d]) await p('ready',live);
+  const client = replica(await a('sync',live));
+  const poll = async () => client.sync(await a('sync',{...live,after:client.offset}));
+  for (let i = 0; i < 9; i++) { wait(10000); await poll(); await b('sync',live); await d('sync',live); }
+  assert.deepEqual(client.state.muster.away,[1]);
+  assert.ok(client.state.muster.leaders[1].slots.some(Boolean),'the AI recruits for Cee');
+  const back = replica(await c('sync',live));
+  assert.equal(back.state.muster.away,undefined);
+  await c('order',{...live,cmd:{type:'sell',slot:back.state.muster.leaders[0].slots.findIndex(Boolean)}});
+  await poll();
+  assert.equal(client.state.muster.away,undefined);
+  // Leaving on purpose hands the army over for good and frees the player.
+  const quit = await c('resign',live);
+  assert.deepEqual([quit.phase,quit.winner],['cancelled',null]);
+  assert.equal((await c('sync',live)).phase,'cancelled');
+  await c('order',{...live,cmd:{type:'hire',job:'gold'}},409);
+  assert.equal((await c('party',{id})).match,null);
+  assert.equal((await a('sync',live)).phase,'playing');
+  // The last player on a side still forfeits.
+  await a('resign',live);
+  assert.equal((await b('sync',live)).winner,3);
+});
+
+test('friends can team up against the AI', async t => {
+  const {a,b} = await setup(t);
+  const {party:{id}} = await a('host',{teamSize:2,faction:'storm'});
+  await b('join',{id,faction:'grove'});
+  await a('arrange',{id,side:1});
+  const {match} = await a('launch',{id});
+  await a('ready',{id:match.id});
+  const live = await b('ready',{id:match.id});
+  assert.deepEqual([live.humans,live.opponent,live.faction,live.allies[0]],[[0,1],'the AI','storm','grove']);
+});
+
+test('each ranked AI battle draws a named rival the commander has not beaten', async t => {
+  for (const [tier] of AI_TIERS.entries()) assert.equal(new Set(FACTION.map(f => encounter(tier,f).name)).size,6);
+  const {a,file,restart} = await setup(t);
+  const start = async beaten => {
+    const store = JSON.parse(readFileSync(file,'utf8'));
+    Object.assign(store.profiles.find(p => p.name === 'Atlas').ai,{top:0,beaten});
+    writeFileSync(file,JSON.stringify(store));
+    restart();
+    const {match} = await a('solo',{tier:0}), battle = await a('sync',{id:match.id});
+    await a('cancel',{id:match.id});
+    assert.equal(match.opponent,encounter(0,battle.opponentFaction).name);
+    assert.ok(sameDoctrine(battle.seed,encounter(0,battle.opponentFaction)));
+    assert.notEqual(battle.faction,battle.opponentFaction);
+    return battle.opponentFaction;
+  };
+  // Only one rival is left, whichever faction that is. Then all six return.
+  for (const [i,last] of FACTION.entries()) assert.equal(await start([63 & ~(1 << i)]),last);
+  assert.ok(FACTION.includes(await start([63])));
+});
+
+test('beating a rival records it, unlocks the next tier and survives a restart', async t => {
+  // Every battle ends in a win after forty seconds.
+  const simulate = options => {
+    const game = teams(options);
+    return {...game, update(seconds) { game.update(seconds); if (game.state.time >= 40) game.state.status = 'victory'; }};
+  };
+  const {a,wait,restart} = await setup(t,{simulate});
+  const beaten = new Set();
+  for (let i = 1; i <= 7; i++) {
+    wait(60000);
+    const {match:{id}} = await a('solo',{tier:0});
+    await a('ready',{id});
+    wait(45000);
+    const won = await a('sync',{id});
+    assert.equal(won.winner,0);
+    assert.deepEqual([won.first,won.sweep,won.unlocked],[i <= 6,i === 6,i === 1 ? 'Knight' : null]);
+    beaten.add(won.opponentFaction);
+    assert.ok(rivalBeaten(won.me.ai.beaten[0],won.opponentFaction));
+    assert.equal(rivalCount(won.me.ai.beaten[0]),Math.min(i,6));
+  }
+  assert.equal(beaten.size,6);
+  restart();
+  const {ai} = (await a('lobby')).me;
+  assert.deepEqual([ai.top,ai.beaten],[0,[63,0,0,0,0,0]]);
 });

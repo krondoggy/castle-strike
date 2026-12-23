@@ -16,9 +16,9 @@ Under **Battle effects**, **Graphics** defaults to **Auto**. It adjusts 3D resol
 
 ## Invite a friend
 
-[Host a friendly battle](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/?play=friends-1#invite) on GitHub Pages. Pick your username, avatar, faction and team size, then create a link and send it privately. Each human commands one camp. AI allies fill the other camps. Both players select **Ready** to start. Keep both tabs open. Reloading ends the session.
+[Open a friend lobby](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/#invite) and send the link. Each human commands one camp and AI allies fill the others. The lobby and the battle run on the arena server, so anyone can reload without losing the match. A lobby seats up to six friends on two teams. Friend battles leave your solo save and ranked record untouched. Anyone with the link can take an open seat, so share it only with the friends you want to play.
 
-The host simulates and validates the match. Friend battles leave your solo save and ranked record untouched. Direct play uses PeerJS Cloud for signaling and a WebRTC data channel between browsers. As with any direct connection, your opponent may learn your network address. If direct play fails, the game can send encrypted orders through the public Mosquitto test broker. Availability of these free services varies by network. The invite fragment is the key to the session. Share it only with your opponent.
+A copy of the site built without `ARENA_URL` connects the two browsers directly instead. It uses PeerJS Cloud for signaling and a WebRTC data channel, and falls back to encrypted orders through the public Mosquitto test broker. `npm run test:friends` covers that path.
 
 ## Ranked play
 
@@ -36,7 +36,7 @@ Use Node 22 or newer. Run `npm install`, then `npm start`. The local game runs a
 
 - `npm test` runs simulation, rendering and arena API tests.
 - `npm run test:friends` checks two browsers on the static site with local signaling and a simulated relay.
-- `npm run test:arena` checks signup, a challenge, shared orders, reconnect, resignation and ratings in two Chrome sessions with a temporary profile store.
+- `npm run test:arena` checks signup, matchmaking, a friend lobby, a challenge, shared orders, reconnect, resignation and ratings in two Chrome sessions with a temporary profile store.
 - `npm run test:frontier` exercises the offline game on desktop and mobile. `npm run test:skirmish` checks the archived rules in a private test fixture and the offline duel.
 - `npm run test:heroes` checks the timed hero draft, practice builds and talent choices. `npm run test:bridge` covers keyboard, mouse and touch controls for bridge duels.
 - `npm run test:rewards` checks the post-duel choice on desktop and touch screens. `npm run test:evolution-balance` reproduces the [hero and faction comparisons](games/castlestrike/tests/EVOLUTION-BALANCE.md). Append `-- --smoke` for a quick check or `-- --duels` to run only the hero matchups.

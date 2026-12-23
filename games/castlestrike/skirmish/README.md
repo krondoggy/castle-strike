@@ -4,7 +4,7 @@
 
 ## Starting a match
 
-**VS AI → Local AI ladder** opens The Six Crowns. Each rank offers six named rivals, one from each faction. Beat any one of them to unlock the next rank. Pick a different rival to try another army or replay the same matchup to improve your best time. Earlier crowns retain credit for their original rivals. Local results, streaks and times stay in this browser. The online ranked ladder tracks its own progress and rating.
+**VS AI → Local AI ladder** opens The Six Crowns. Only copies of the site without a ranked arena show it. Everywhere else the ranked ladder below takes its place, with the same rivals. Local crowns keep their levels and honors but don't count toward the ranked ladder. Each rank offers six named rivals, one from each faction. Beat any one of them to unlock the next rank. Pick a different rival to try another army or replay the same matchup to improve your best time. Earlier crowns retain credit for their original rivals. Local results, streaks and times stay in this browser. The online ranked ladder tracks its own progress and rating.
 
 | Crown | Default rival | What changes |
 | --- | --- | --- |
@@ -59,14 +59,13 @@ Look for the first warning at wave 8 in 1v1 and 2v2, or wave 7 in 3v3. Tap or ho
 | Wave | Flank | Objective | Reward |
 | ---: | --- | --- | --- |
 | 10 | North | Ancient Shrine | 10% more attack damage for troops deployed over the next three waves |
-| 15 | South | Mercenary Camp | Two mercenaries join the attack for up to 55 seconds |
+| 15 | South | Abandoned Mine | Each allied commander gets 6 gold every 10 seconds for a minute |
 | 25 | North | Siege Outpost | One free faction siege engine for up to 60 seconds |
 | 35 | South | Ancient Titan | A Titan fights for your team for up to 65 seconds |
-| 45 | North | Abandoned Mine | Each allied commander gets 6 gold every 10 seconds for a minute |
 
-The cycle repeats from wave 55, alternating sides and leaving duel waves clear. For the shrine, outpost and mine, hold the ring uncontested. One troop needs eight seconds to claim a fresh site. Up to four speed the capture. Both sides in the ring freeze progress. Summons can contest but cannot claim a site.
+The cycle repeats from wave 45, alternating sides and leaving duel waves clear. For the shrine, outpost and mine, hold the ring uncontested. One troop needs eight seconds to claim a fresh site. Up to four speed the capture. Both sides in the ring freeze progress. Summons can contest but cannot claim a site.
 
-At the camp and Titan, troops automatically fight the neutral defenders, who strike back. Whichever team deals more damage when they fall wins the reward. A tie or timeout awards nothing. Check the battle report for each result. Practice and older saves keep their original rules.
+At the Titan, troops automatically fight the neutral defenders, who strike back. Whichever team deals more damage when they fall wins the reward. A tie or timeout awards nothing. Check the battle report for each result. Practice and older saves keep their original rules.
 
 ### Castle defenses
 
@@ -108,6 +107,8 @@ Select **New battle** and choose your opening orders. The briefing shows the cos
 
 In Vanguard, Sunward starts with Sunwall protection and Cinderclan pairs its troops on a flank for Pack Hunt. Drag the troops to adjust their positions. Ranked and friend matches use manual orders.
 
+Every new battle opens with a 20-second countdown and short instructions. The battle clock stays at zero and nobody can buy anything until it ends. Against the AI, closing the instructions starts the battle right away. Online, it starts for everyone once all players have closed them or the countdown ends. Practice, replays and battles already under way skip it.
+
 The first wave marches automatically after **35 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. One commander per side marches each wave.
 
 | Format | AI allies | Your first three marches |
@@ -118,17 +119,23 @@ The first wave marches automatically after **35 seconds** of game time, even if 
 
 ## Online play
 
-Select [Invite a friend](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/?play=friends-1#invite) for an unranked match. Pick a name, avatar, faction and team size. Send the generated link privately and leave this tab open. Your friend picks their own name, avatar and faction. Click **Ready** on both screens. In 2v2 and 3v3, AI commanders fill the remaining slots. Avoid refreshing either tab during the battle.
+Select [Play with friends](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/#invite) for an unranked match. Your lobby opens with a link to send. You can switch apps to send it: the lobby stays open for ten minutes while you are away. Your friend opens the link, creates a commander if they don't have one, and takes a seat. Up to six friends fit in a lobby. It grows from 1v1 to 2v2 and 3v3 as they join, and the host can pick a larger size. Everyone picks a faction and a team, and the host starts. Put everyone on one team to fight the AI together. AI commanders play the seats left open.
+
+Reload to reconnect to a battle. If a player is gone for a minute while a teammate is still playing, the AI leads their army until they return. A player who leaves on purpose hands their army over for good, and a side with no players left loses. Afterwards everyone returns to the lobby and can play again.
+
+### Ranked matchmaking
+
+Open **Online** on the [arena server](../../../README.md#ranked-play) and create a commander. Select **Find a match**, choose 1v1, 2v2 or 3v3, and start the search. The arena looks for someone within 100 Elo and widens the range by 5 every second. After a minute it accepts anyone waiting for the same battle size and offers an AI battle instead. Two players who just fought each other wait up to 30 seconds for a different rival. Keep the lobby open while you search. Both players have 45 seconds to confirm **Ready**. If your rival cancels or never confirms, you go back to the search with your waiting time intact.
 
 ### Ranked challenges
 
-Open **Online** on the [arena server](../../../README.md#ranked-play) and create a commander. Select **Play ranked** and keep the lobby open so other commanders can find you. Choose your format, then press **Challenge** beside another commander or enter their name. Challenges expire after 90 seconds. Once your opponent accepts, the arena assigns each side a different random faction.
+To fight someone in particular, open **Challenges** in the lobby and keep it open so other commanders can find you. Choose your format, then press **Challenge** beside another commander or enter their name. Challenges expire after 90 seconds. Once your opponent accepts, the arena assigns each side a different random faction.
 
-One human leads each side. The server picks AI allies for larger games. Each captain sees their own forces march from left to right. Both players have 90 seconds to confirm **Ready**. Cancelling before the start costs no points. During battle, there is no pause or speed control. Reload to reconnect in the same browser. Resigning or disconnecting for 60 seconds forfeits the match. A simultaneous disconnect or a one-hour stalemate ends the match without awarding points.
+One human leads each side. The server picks AI allies for larger games. Each captain sees their own forces march from left to right. Both players in a challenge have 90 seconds to confirm **Ready**. Cancelling before the start costs no points. During battle, there is no pause or speed control. Reload to reconnect in the same browser. Resigning or disconnecting for 60 seconds forfeits the match. A simultaneous disconnect or a one-hour stalemate ends the match without awarding points.
 
 Each format starts at 1,000 Elo. Two equally rated players exchange 16 points. Upsets earn more. After a ranked win or loss, the main menu shows the updated leaderboard for that format. The menu shows the top 10 and the lobby shows the top 100. A browser cookie provides access to your commander. Clearing cookies or closing a private browsing session loses access.
 
-The **Ranked AI ladder** has its own rating. Beat the Squire to unlock the Knight, then beat each new opponent to advance. The leaderboard sorts by the strongest AI you have beaten, then by rating. Custom battles and friend invites leave all four ratings unchanged.
+The **Ranked AI ladder** has its own rating. Beat the Squire to unlock the Knight, then beat each new opponent to advance. Each tier has six named rivals, one per faction. The arena draws one you have not beaten yet and keeps the ones you have beaten on your commander. The leaderboard sorts by the strongest AI you have beaten, then by rating. Custom battles and friend invites leave all four ratings unchanged.
 
 ## Your base
 
@@ -260,13 +267,15 @@ When wave 5 marches, the battlefield freezes for up to **20 seconds**. Pick one 
 
 Your hero joins the next march for free, even if the formation is full. At level 1 the hero has basic attacks, passive traits and **one unspent spell point**. Tap the portrait on the left to spend it or save it. Lane movement and casting are automatic. Heroes cast only learned spells.
 
-Every enemy unit that dies within **14 meters** of your living hero grants 20 XP, or 50 for a legendary siege engine and 60 for a hero. Allied kills count. Summons and buildings give no XP. Two commanders near the same kill each get full credit. Copies of one hero share progress and count once per kill.
+Each commander has **one hero on the battlefield at a time**. While your hero is alive, your next waves march without another one. A surviving hero keeps its position and wounds, gains talents you chose since its last march and can cast its ultimate again when your wave marches. A fallen hero returns with your next march. Older saves and replays keep their original rules.
+
+Every enemy unit that dies within **14 meters** of your living hero grants 20 XP, or 50 for a legendary siege engine and 60 for a hero. Allied kills count. Summons and buildings give no XP. Two commanders near the same kill each get full credit.
 
 The violet bar under the portrait and the badge above your hero show progress to the next level. Each level grants one spell point, plus health and attack damage. The first level-up takes 80 XP. Level 5 takes 560 total XP and level 11 caps progress at 2,600 XP. A basic spell can reach rank 2 at level 3 and rank 3 at level 5, shortening its base cooldown by 12% per additional rank. The signature spell takes one point and enables Academy combos.
 
 Each of the 30 heroes has a **commander aura** for nearby allied troops in the lane. Cassian’s **Iron Ranks** protects infantry from physical damage, while Mogran’s **Molten Iron** helps infantry and siege engines break gates. Place the hero near the troops you want to strengthen. Only the strongest attacking aura and strongest defensive aura apply to each hit. Auras end when the hero falls.
 
-**Champion**, **Ascendant** and **Legendary** are the visual forms of the first three marches. At **level 5**, spend one spell point to choose an ultimate. The hero can then cast it once per deployment, normally after three basic attacks with an enemy troop in reach.
+**Champion**, **Ascendant** and **Legendary** are the visual forms of your first three waves with a hero. At **level 5**, spend one spell point to choose an ultimate. The hero can then cast it once each time your wave marches, normally after three basic attacks with an enemy troop in reach.
 
 Tap your hero card to preview talents while the battle continues. Each choice lasts the match. Only the ultimate costs a spell point. The other four talents are free and apply to future marches and duels.
 
@@ -293,12 +302,13 @@ The table lists the first ultimate option. Open **Heroes** in the main menu to c
 
 ### Bridge duels
 
-At **wave 20**, then every **10 waves**, the regular battle pauses. A horn and a countdown announce the duel throughout the preceding wave. The teams face off for three seconds before combat begins. The arena measures **52 × 30 meters** with eight breakable pillars and two vents. Teams start 32 meters apart, with 7 meters between teammates. Basic attacks fire automatically in range and deal full damage from the start. Each hero enters at full health with a passive trait, three manual basic spells and a dash. Bring a learned ultimate to use it in the duel. AI commanders fight alongside human players.
+At **wave 20**, then every **10 waves**, the regular battle pauses. Heralds announce it in three steps: a rumor two waves ahead, a royal decree with both sides' champions one wave ahead, and a last call ten seconds before. The scrolls never block a click, and a press on the battlefield folds them away. Through the preceding wave a ring and a countdown mark the place on the bridge. The teams face off for three seconds before combat begins. The arena measures **52 × 30 meters** with eight breakable pillars and two vents. Teams start 32 meters apart, with 7 meters between teammates. Basic attacks fire automatically in range and deal full damage from the start. Each hero enters at full health with a passive trait, three manual basic spells and a dash. Bring a learned ultimate to use it in the duel. AI commanders fight alongside human players.
 
 To try any of the 30 heroes, choose a faction in the main menu and open **Heroes**. Select any combination of talents, then press **Practice duel**. Your AI opponent comes from another faction and uses the same unlocked tiers. Leave with **End practice** or **Esc**. Your saved battle and rank stay intact.
 
 - Move with **WASD**, arrow keys, a click or a tap. Hold and drag on the bridge to steer.
 - Aim with the mouse and press **Q**, **E** or **F** to cast. A learned ultimate on **R** warms up for four seconds. **Space** dashes toward your aim. Hover a spell or the passive to see its effect.
+- Choose each cast carefully. Basic spells recharge in about 6 to 15 seconds, ultimates in about 30 and dash in 7. After any spell your hero needs one second before the next. Dash and basic attacks still work during that second. A key pressed just before a spell is ready casts it as soon as it can. Talents can shorten the recharge times.
 - Select **WASD ⇄** to use **Q W E R** for spells and move with clicks or arrow keys. The game remembers your preference.
 - On touch, drag a skill onto a target and release, or tap the skill and then its target. Self-casts take one tap.
 - Take cover behind pillars to block basic attacks and projectiles. Break them with spells or aim a ground effect behind them. Leave glowing vents before they erupt to avoid a slow and armor break.
@@ -414,13 +424,15 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 | Tokens | Switch between models and portrait markers |
 | Arrow keys | Nudge the selected troop. Shift increases the step size. |
 | Ctrl+Z / Ctrl+Y | Undo or redo a formation change |
-| Full map | See both castles and all friendly camps |
+| B or **Town** | Go to your town |
+| F or **Formation** | Go to your formation. Press F again to return to the battle. |
+| V or **Battlefield** | Go to the fighting and follow your army |
+| M or **Map** | See both castles and all friendly camps. Press again to return to the battle. |
 | Your camp banner | Return to your formation |
 | R | Open the Scout report |
 | Shift while placing | Repeat the selected recruit |
 | K | Inspect and upgrade your keep |
 | G | Open upgrades for your current tier |
-| F | Switch between formation and battle |
 | Space | Pause or resume after the first march |
 | Esc, right-click the board or tap Cancel | Clear selection or cancel a drag |
 | Click or tap a fighter in battle | Show live health and attack |

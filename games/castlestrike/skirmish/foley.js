@@ -1,6 +1,7 @@
 // Bake short, original mono layers once at unlock. A handful of irregular
 // impacts can then share a single mixer voice, even when several units fall.
-const lengths = {cut:.35, crack:.43, rubble:1.22, thud:.4, frost:.62, cinders:.6, haunt:.8, steps:1.48, horn:2.12, tabor:.56};
+const lengths = {cut:.35, crack:.43, rubble:1.22, thud:.4, frost:.62, cinders:.6, haunt:.8, steps:1.48, horn:2.12, tabor:.56, fanfare:2.6};
+const single=['horn','fanfare'];
 
 function bake(context, name, seed) {
   const rate = 24000, buffer = context.createBuffer(1,Math.ceil(rate*lengths[name]),rate);
@@ -75,8 +76,12 @@ function bake(context, name, seed) {
       }
       if (j%2===0)grain(t+.065,.19,1690,1615,.056,.44);
     }
-  } else if (name === 'horn') {
-    for (const [start,duration,hz] of [[.03,.59,98],[.52,1.27,146.83]]) {
+  } else if (single.includes(name)) {
+    // The war horn sounds two low notes. The herald answers higher, with a
+    // second trumpet a third below on the held call.
+    const calls=name==='horn'?[[.03,.59,98],[.52,1.27,146.83]]:
+      [[.02,.2,196],[.21,.2,196],[.4,.44,261.63],[.8,.24,329.63],[1.02,1.3,392],[1.03,1.28,329.63]];
+    for (const [start,duration,hz] of calls) {
       let phase=0, air=0, distant=0;
       for (let i=0;i<rate*duration;i++) {
         const t=i/rate;
@@ -93,7 +98,7 @@ function bake(context, name, seed) {
       }
     }
   }
-  if(name==='horn'){
+  if(single.includes(name)){
     // A short, diffuse outdoor tail, baked into the call without a live reverb.
     for (let i=samples.length-1;i>=0;i--) {
       for (const delay of [2333,2617,4393,5879,7621]) {
@@ -109,7 +114,7 @@ function bake(context, name, seed) {
 
 export function* foleyLayers(context) {
   for (const name of Object.keys(lengths)) {
-    for (let i=0;i<(name==='horn'?1:3);i++) yield [name+i,bake(context,name,301+37*i)];
+    for (let i=0;i<(single.includes(name)?1:3);i++) yield [name+i,bake(context,name,301+37*i)];
   }
 }
 

@@ -2,7 +2,9 @@ import { RenderBudget } from './render-budget.js';
 import { primeGraphics, yieldToBrowser } from './loading.js';
 import { initOnline } from './lobby.js';
 import { initFriends } from './friend-lobby.js';
+import { initParty } from './party.js';
 import { initHall, initModes, describeOnline, initLadder } from './hall.js';
+import { initPregame } from './pregame.js';
 import { initHints } from './hints.js';
 import { bindPlacement, bindRecruitDrag, formationHistory, locateMarker } from './placement.js';
 import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
@@ -36,7 +38,7 @@ import { initBridgeDuel } from './duel-ui.js';
 import { LEGEND } from '../src/legends.js';
 import { AI_TIERS } from './ai-tiers.js';
 import { chooseTier } from './tier-ladder.js';
-import { BRIDGE_GUNS, challengeOptions, opponentText, encounter } from './campaign.js';
+import { BRIDGE_GUNS, challengeOptions, opponentText, encounter, trialMet, rivalCount } from './campaign.js';
 import { createMastery } from './mastery-ui.js';
 import { initFormationLibrary } from './formation-library-ui.js';
 import { createPlayback } from './replay-ui.js';
@@ -51,6 +53,7 @@ import { openingPlan } from './openings.js';
 import { CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, pointAt, YARD_WIDTH, YARD_DEPTH, ESTATE_X, ESTATE_WIDTH, ESTATE_DEPTH } from './board.js';
 import { WarField } from './theatre.js';
 import { skyClock } from './sky-clock.js';
+import { initPresses } from './press.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
 import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile, placementHint } from './armies.js';
@@ -58,8 +61,10 @@ import { initBook, portrait, factionButton, card, description, updateInspection 
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
   KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, teamSize, resume, price, unlock, isDuelWave,
-  KEEP_X, CAMPS, keepName, nextPair, timeToTurn, factionOf, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
+  KEEP_X, CAMPS, keepName, nextPair, marchPair, timeToTurn, factionOf, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
 } from './lineup.js';
+
+import { seatInView } from './perspective.js';
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
@@ -114,7 +119,8 @@ const read = key => { try { return localStorage.getItem(key); } catch { return n
 let sound = read(SAVE_KEY+'-sound') !== 'off';
 const volume = Number(read(SAVE_KEY+'-volume') ?? 60);
 const musicVolume=Number(read(SAVE_KEY+'-music-volume')??42);
-const audio = new SkirmishAudio({sound,music:true,musicVolume:musicVolume/100,masterVolume:Number.isFinite(volume)?volume/100:.6});
+const audio = new SkirmishAudio({sound,music:true,musicVolume:musicVolume/100,ambienceVolume:Number(read(SAVE_KEY+'-nature-volume')??60)/100,masterVolume:Number.isFinite(volume)?volume/100:.6});
+initPresses(audio);
 let feedback=read(SAVE_KEY+'-feedback')!=='off';
 let blood = read(SAVE_KEY+'-blood') !== 'off';
 let game, field, faction='alliance', difficulty='normal', selected=null, recruit=null, inspected=null;
@@ -153,6 +159,13 @@ musicSlider.oninput=()=>{
   refreshEffects();
   try{localStorage.setItem(SAVE_KEY+'-music-volume',musicSlider.value);}catch{}
 };
+const natureSlider=$('nature-volume');
+natureSlider.value=Math.round(audio.settings.ambienceVolume*100);
+natureSlider.oninput=()=>{
+  audio.configure({ambienceVolume:natureSlider.valueAsNumber/100});
+  refreshEffects();
+  try{localStorage.setItem(SAVE_KEY+'-nature-volume',natureSlider.value);}catch{}
+};
 $('blood').checked=blood;
 $('feedback').checked=feedback;
 $('feedback').onchange=()=>{
@@ -163,6 +176,7 @@ $('feedback').onchange=()=>{
 function refreshEffects(){
   $('percent').textContent=loudness.value+'%';
   $('music-percent').textContent=musicSlider.valueAsNumber?musicSlider.value+'%':'Off';
+  $('nature-percent').textContent=natureSlider.valueAsNumber?natureSlider.value+'%':'Off';
   $('listen').disabled=!sound||loudness.valueAsNumber===0;
   $('listen').textContent=!sound?'Sound muted':'Preview sound';
 }
@@ -218,7 +232,9 @@ function show(dialog) {
 }
 document.addEventListener('close',e=>{
   if(!activeDialog||e.target.tagName!=='DIALOG')return;
-  activeDialog = !!document.querySelector('dialog[open]'); previous = performance.now();
+  // The briefing closes as a battle opens its instructions. Like any dialog
+  // over a live battle, those keep it drawing.
+  activeDialog = (!frontier||menuOpen()||finished)&&!!document.querySelector('dialog[open]'); previous = performance.now();
 },true);
 function confirmAction(title, detail, label, callback) {
   const d = $('confirm');
@@ -274,8 +290,18 @@ const heroes=frontier?initHeroes({show,order,match:()=>game?.state,practice:(id,
 const trainer=frontier?initHeroTraining({match:()=>game.state,order,notify,audio,openTalents:id=>heroes.open(id)}):null;
 const draft=frontier?initHeroChoice({show,
   match:()=>!menuOpen()&&!finished&&!game?.result?game:null,
-  claim:id=>order('hero',{id}),
+  claim(id){
+    const sworn=order('hero',{id}),m=game?.state.muster;
+    // With other commanders still choosing, the match stays on the window.
+    if(sworn&&!m.interlude)duel.swear(id,m.leaders[0].faction);
+    return sworn;
+  },
 }):null;
+const pregame=frontier?initPregame({show,portrait,onStart(){
+  // The first frame of the battle starts its clock at zero.
+  previous=performance.now();lastHud=0;
+  audio.play('wave');notify('The battle has begun · First wave in '+WAVE/10+'s');
+}}):null;
 const base=initBase({show,order,match:()=>game.state,openForge,workforce});
 $('refit-engine').onclick=()=>{const slot=selected;base.openKeep();workforce.refit(slot);};
 $('menu').querySelector('.standards').innerHTML=FACTION.map(factionButton).join('');
@@ -326,6 +352,7 @@ all('[data-faction]').forEach(b=>b.onclick=()=>{faction=b.dataset.faction; prefe
 all('[data-level]').forEach(b=>b.onclick=()=>{difficulty=b.dataset.level; preferences(); audio.play('select');});
 function menu() {
   draft?.reset();
+  pregame?.reset();
   clearHints();
   const ranked=game?.online&&!game.friendly&&game.result?.phase==='finished'?game.result:null;
   if(game?.online || (game?.state.muster.practice && soloSave)){
@@ -350,6 +377,7 @@ function menu() {
     modes.choose(ranked.solo?'ai':'online');
   }
   $('menu').hidden = false; $('arena').inert = true;
+  audio.weather(null);
   audio.setActivity({paused:true});
 }
 const me = ()=>game.state.muster.leaders[0].slots;
@@ -372,7 +400,7 @@ const edits=formationHistory();
 const mastery=frontier?createMastery({show,faction:()=>faction}):null;
 const duel=frontier?initBridgeDuel(()=>game,audio):null;
 const dayClock=frontier?skyClock($('day-clock')):null;
-const cinema=frontier?createPlayback({show,duel,prepare(s){prepareField(s);return field;}}):null;
+const cinema=frontier?createPlayback({show,duel,prepare(s){audio.weather(null);prepareField(s);return field;}}):null;
 const library=frontier?initFormationLibrary({
   show,match:()=>game,faction:()=>faction,save,notify,resetEdits:()=>edits.reset(),
   practice(match){
@@ -426,6 +454,7 @@ function enter(match){
   $('home').dataset.hint=game.online?leave:game.state.muster.practice&&soloSave?
     'End practice and return to your saved battle.':'Save and return to the main menu.';
   $('home').setAttribute('aria-label',game.online?leave:'Main menu');
+  $('back').textContent=game.friendly&&party?'Back to lobby':'Main menu';
   $('rematch').hidden=!!game.online||!!game.state.muster.practice;
   $('repeat').setAttribute('aria-pressed','false');clearDrag();const s=game.state;
   $('menu').hidden=true;$('arena').inert=false;
@@ -449,6 +478,8 @@ function enter(match){
   audio.warmSignatures(s.units);
   // Give the player the full countdown even on a cold WebGL start.
   previous=nextFrame=0;lastSave=performance.now();
+  pregame?.begin(game);
+  if(pregame?.active)updateHud();
 }
 function prepareField(s){
   if(!field){
@@ -501,6 +532,8 @@ function prepareField(s){
 function previewOrders(army,choice){
   const plan=openingPlan(army,choice);
   const {guard,ranged}=plan;
+  // Without an opening there is nothing to preview. The instructions come later.
+  $('opening-preview').hidden=!guard;
   for(const b of all('#opening-orders button'))b.setAttribute('aria-pressed',String(b.dataset.plan===choice));
   $('plan-cost').textContent=guard?'Spend '+plan.gold+' gold at the start.':
     'Start with your full treasury and give every order yourself.';
@@ -529,7 +562,7 @@ async function warmBattlefield(army,format,current){
   await yieldToBrowser();
   if(current())await field.warm(preview,current);
 }
-function briefing({army,format,opponent,solo,begin,cancel,custom=false}){
+function briefing({army,format,opponent,solo,matched,begin,cancel,custom=false}){
   const d=$('briefing');
   const id=++briefingId,current=()=>d.open&&briefingId===id;
   d.dataset.house=army;
@@ -541,8 +574,9 @@ function briefing({army,format,opponent,solo,begin,cancel,custom=false}){
     button.onclick=()=>{plan=previewOrders(army,button.dataset.plan);};
   }
   $('brief-timing').textContent='First wave in '+WAVE/10+'s · Your army marches every '+format*WAVE/10+'s';
-  $('brief-status').textContent=solo?'Ranked vs AI. Leaving the battle counts as a loss.':
-    opponent?'The clock starts when both commanders are ready.':'';
+  $('brief-status').textContent=solo?solo+'. Leaving the battle counts as a loss.':
+    matched?'Match found. Press Ready within 45 seconds.':
+    opponent?'The clock starts when every commander is ready.':'';
   $('begin').disabled=$('brief-back').disabled=false;
   $('begin').textContent=opponent&&!solo?'Ready':'Begin battle';
   $('brief-back').textContent=opponent?'Cancel':'Back';
@@ -612,11 +646,24 @@ function challenge(tier,top,house){
 const multiplayer={
   show,briefing,options:()=>({faction,size}),
   rankedResult:result=>hall.result(result),
+  // Call back a player who switched tabs during the search.
+  found(news='Match found!'){
+    audio.play('wave');
+    if(!document.hidden)return;
+    const title=document.title;
+    document.title=news+' · '+title;
+    document.addEventListener('visibilitychange',()=>{document.title=title;},{once:true});
+  },
   start(match,username){
     soloSave=finished?null:game;
-    const [,rowan,vale,,rook,ash]=offlineNames;
-    const names=match.seat===3?[username,rook,ash,match.opponent,rowan,vale]:[username,rowan,vale,match.opponent,rook,ash];
-    NAMES.splice(0,6,...names.map(n=>n.replace(/[^a-zA-Z0-9_]/g,'')));
+    // The AI commanders keep their names in the seats no player took.
+    const {seat,opponent,players=[{seat:3-seat,name:opponent}]}=match,size=teamSize(match.state);
+    const names=offlineNames.slice();
+    if(match.solo)names[3]=opponent;
+    for(const p of players)names[p.seat]=p.name;
+    names[seat]=username;
+    names.forEach((n,i)=>{NAMES[seatInView(i,seat,size)]=n.replace(/[^a-zA-Z0-9_ ]/g,'');});
+    shownAway=[];
     enter(match);
   },
   fault(message){
@@ -627,14 +674,27 @@ const multiplayer={
 };
 const arenaPage=frontier&&document.documentElement.hasAttribute('data-arena');
 const arenaLobby=arenaPage?initOnline(multiplayer):null;
+let party=null;
 $('new').onclick=()=>{
   if (game && !finished) confirmAction('Start over?', 'Your current match will be replaced.', frontier?'New battle':'New skirmish',()=>fresh());
   else fresh();
 };
 $('continue').onclick=()=>{if(game.state.paused)game.togglePause();enter(game);};
+function leavingText(){
+  const {humans,away=[],teamSize}=game.state.muster;
+  return humans.some(i=>i>0&&i<teamSize&&!away.includes(i))?'Your team fights on and the AI takes over your army.':
+    humans.some(i=>i>=3)?'The other side will win this battle.':'Your castle falls and the battle ends.';
+}
+// Say when the AI steps in for a friend, and when they come back.
+let shownAway=[];
+function announceDeputies({away=[],humans}){
+  for(const i of humans)if(i&&away.includes(i)!==shownAway.includes(i))
+    notify(NAMES[i]+(away.includes(i)?' left · The AI leads their army':' is back'));
+  shownAway=away;
+}
 $('home').onclick=()=>{
   if(!game.online)return menu();
-  confirmAction('Resign battle?',game.friendly?'Your friend will win this battle.':game.solo?'This counts as a ranked loss against the AI.':'Your opponent will win this ranked match.', 'Resign',()=>game.resign());
+  confirmAction('Resign battle?',game.friendly?leavingText():game.solo?'This counts as a ranked loss against the AI.':'Your opponent will win this ranked match.', 'Resign',()=>game.resign());
 };
 $('rematch').onclick=()=>{
   $('result').close(); faction=game.state.faction;difficulty=game.state.difficulty;
@@ -642,7 +702,11 @@ $('rematch').onclick=()=>{
   chooseSize(teamSize(game.state));
   fresh(game.state.muster.seed,game.state.muster.picks,game.state.muster.rivals||[]);
 };
-$('back').onclick=()=>{$('result').close();menu();};
+$('back').onclick=()=>{
+  const friends=game.friendly&&party;
+  $('result').close();menu();
+  if(friends)void party.open();
+};
 $('result').oncancel=e=>{e.preventDefault();$('back').click();};
 $('pause').onclick=$('resume').onclick=()=>{
   if (game.togglePause().ok) {updateHud();save();}
@@ -685,7 +749,9 @@ $('follow').onclick=()=>{
 };
 all('[data-jump]').forEach(b=>b.onclick=()=>setView(false,false,Number(b.dataset.jump)*(KEEP_X-5)));
 for(const side of SIDES)$(side).onclick=()=>setView(false,false,Number($(side).dataset.target));
-$('base-view').onclick=()=>setView(true,false,0,!field.baseOnly);
+$('go-town').onclick=()=>setView(true,false,0,true);
+$('go-formation').onclick=()=>setView(true);
+$('go-battle').onclick=watch;
 $('my-camp').onclick=()=>setView(true);
 $('map-view').onclick=()=>{
   if(field.editing||!field.overview)setView(false,true);
@@ -695,7 +761,7 @@ function order(type,params={},reversing=false){
   const cmd={type,...params},slots=me();
   const old=type==='move'&&pointOf(cmd.slot,slots[cmd.slot]);
   const swapped=type==='move'&&cmd.slot!==cmd.to&&!!slots[cmd.to];
-  const res=game.command(cmd);
+  const res=pregame?.active?{ok:false,message:'The battle starts in '+pregame.seconds+'s.'}:game.command(cmd);
   if(!res.ok){audio.play('deny');notify(res.message);return false;}
   if(!reversing)edits.record(cmd,old,swapped,beforeMarch(game.state));
   if(type==='start')watch();
@@ -882,11 +948,14 @@ document.addEventListener('keydown',e=>{
     }
   }
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||document.querySelector('dialog[open]')||finished)return;
+  if(trainer?.key(e))return;
   if(e.code==='Escape')clearSelection();
   if(e.code==='Space'&&!e.target.closest?.('.hint-seal,.tip-toggle,#inspection button,#rank,#rank-quick')){e.preventDefault();$('pause').click();}
   if(e.code==='KeyU'&&selected!==null&&field.editing&&!field.baseOnly)$('rank').click();
   if(e.code==='KeyK')$('keep').click();
-  if(e.code==='KeyB'&&frontier)setView(true,false,0,true);
+  if(e.code==='KeyB')$('go-town').click();
+  if(e.code==='KeyV')$('go-battle').click();
+  if(e.code==='KeyM')$('map-view').click();
   if(e.code==='KeyG')$('forge').click();
   if(e.code==='KeyF'){
     if(field.baseOnly)setView(true);
@@ -1005,8 +1074,8 @@ function layout(){
   hide($('formation-trim'),!board);
   $('field').classList.toggle('editing',edit);
   hide($('preview-label'),!field.baseOnly||field.viewHeight<310);
-  hide($('base-view'),!edit);
-  changeText('base-view',field.baseOnly?'Formation':'My base');
+  const place=field.baseOnly?'go-town':edit?'go-formation':field.overview?'map-view':'go-battle';
+  for(const b of $('views').children)attr(b,'aria-pressed',String(b.id===place));
   hide($('crossing'),edit);
   const scale=field.viewWidth/field.width;
   const atHome=frontier&&field.baseOnly&&!field.cameraTarget&&Math.abs(field.width-field.townWidth)<.01&&
@@ -1031,7 +1100,7 @@ function layout(){
     for(const node of [$('board'),$('formation-trim')]){
       at(node,p.x,p.y);node.style.width=YARD_WIDTH*scale+'px';node.style.height=depth+'px';
     }
-    const headroom=p.y-depth/2-(field.viewWidth<560?74:44);
+    const headroom=p.y-depth/2-(field.viewWidth<560?84:44);
     $('field').style.setProperty('--yard-top',Math.round(p.y-depth/2)+'px');
     $('formation-trim').style.setProperty('--lift',Math.max(0,Math.min(17,headroom))+'px');
     $('formation-trim').classList.toggle('compact',YARD_WIDTH*scale<390);
@@ -1068,7 +1137,7 @@ function layout(){
   }
 }
 function waveFlash(s){
-  const pair=(s.wave-1)%teamSize(s);
+  const pair=marchPair(s);
   const flash=$('wave-flash');
   if(s.muster.heroDraft&&!s.muster.practice&&isDuelWave(s.wave+1)){
     flash.hidden=true;
@@ -1198,8 +1267,6 @@ function formation(s){
   hide($('follow'),prep||edit);
   attr($('follow'),'aria-pressed',String(!!field.following));
   changeText('follow',field.following?'Following':'Follow');
-  changeText('map-view',edit||!field.overview?'Full map':prep?'My camp':'Bridge view');
-  attr($('map-view'),'data-hint',edit||!field.overview?'See the entire battlefield.':prep?'Return to your camp.':'Zoom in on the bridge.');
   if(field.baseOnly&&!frontier)changeText('preview-label','Your base  ·  Select a building');
   $('board').classList.toggle('placing',!!recruit||!!p);
   const hoverHint=placement.hint||miniature.hint;
@@ -1301,9 +1368,10 @@ function updateHud(){
   trainer?.refresh(s);
   const counts=leaders.map(()=>0);
   for(const u of s.units)counts[u.commander]++;
+  if(game.online)announceDeputies(m);
   if(s.wave!==shownWave){
     if(frontier&&!game.online&&m.teamSize>1&&s.wave>1){
-      const i=(s.wave-1)%m.teamSize;
+      const i=marchPair(s);
       const ally=leaders[i];
       if(i&&ally.lastMarch?.troops?.length&&(s.wave<=m.teamSize||ally.request||s.wave%(4*m.teamSize)<=m.teamSize&&s.wave%(4*m.teamSize)>0)){
         notify(NAMES[i]+' · '+commandStyle(s,i).name+' — '+strategy(s,i).detail);
@@ -1323,12 +1391,12 @@ function updateHud(){
   const payment=frontier?leaders[0].delivery?.tick:Math.floor(m.tick/100);
   if(payment!==paid){paid=payment;audio.play('pay');}
   const first=opening(s),eta=Math.ceil(timeToWave(s));
-  duel?.warn(m.heroDraft&&!m.practice&&isDuelWave(s.wave+1)&&!finished&&!m.interlude?s:null,eta);
+  duel?.warn(m.heroDraft&&!m.practice&&!finished&&!m.interlude&&s.status==='playing'?s:null,eta);
   // The seal counts launched waves. While preparing, it previews wave one.
   changeText('wave-number',s.wave||1);
-  changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':first?'Starts in':
+  changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':pregame?.active?'Battle in':first?'Starts in':
     m.heroDraft&&!m.practice&&isDuelWave(s.wave+1)?'Duel in':'Next in');
-  changeText('clock',prep?'Ready':finished?clock(s.time):clock(eta));
+  changeText('clock',prep?'Ready':finished?clock(s.time):clock(pregame?.active?pregame.seconds:eta));
   changeText('elapsed',clock(s.time));
   dayClock?.(s.time);
   changeText('speed',s.speed+'×');
@@ -1454,6 +1522,7 @@ function updateHud(){
 let collapseUntil=0;
 function conclude() {
   draft?.reset();
+  pregame?.reset();
   duel?.close();
   finished=true;save();
   const s=game.state, victory=s.status==='victory';
@@ -1463,7 +1532,8 @@ function conclude() {
   if(s.muster.practice)$('reason').textContent='Practice · '+s.muster.practice+' · No rewards';
   else{
     if(campaignBattle)nextRung=climb.complete(s);
-    mastery?.complete(game,campaignBattle?climb.reward:undefined);
+    mastery?.complete(game,campaignBattle?climb.reward:game.solo?
+      {firstClear:game.result.first,allFactions:game.result.sweep,emperorFeat:trialMet(s,game.tier)}:undefined);
   }
   cinema?.finish(game);
   if(game.online){
@@ -1472,6 +1542,13 @@ function conclude() {
     $('reason').textContent=reason+' '+(game.friendly?'Friendly battle · Unranked':winner===null?'Unrated.':
       rating+(game.solo?' vs AI rating':' Elo')+' ('+(delta>0?'+':'')+delta+')');
     // A win that opens the next ranked AI tier gets its own banner.
+    const {first,sweep,me}=game.result;
+    if(first){
+      const mark=document.createElement('strong');
+      mark.className='unlock';
+      mark.textContent=NAMES[3]+' beaten · '+(sweep?'All six ':rivalCount(me.ai.beaten[game.tier])+' of 6 ')+AI_TIERS[game.tier].name+' rivals';
+      $('reason').append(mark);
+    }
     if(game.result.unlocked){
       const tier=AI_TIERS.findIndex(t=>t.name===game.result.unlocked);
       if(game.solo&&tier>=0)chooseTier(tier);
@@ -1520,6 +1597,7 @@ function conclude() {
   collapseUntil=performance.now()+1350;
 }
 let nextFrame=0;
+const dialogs=document.getElementsByTagName('dialog'); // stays current, without a search every frame
 function frame(now) {
   requestAnimationFrame(frame);
   if(cinema?.active)return;
@@ -1540,7 +1618,8 @@ function frame(now) {
   const s=game.state;
   // Interpolated movement and camera input follow the display refresh rate.
   // Only throttle when the player is looking at a dialog over the match.
-  const covered=!!document.querySelector('dialog[open]');
+  let covered=false;
+  for(const dialog of dialogs)if(dialog.open){covered=true;break;}
   if(covered&&now+.8<nextFrame)return;
   nextFrame=covered?now+1000/30:0;
   const elapsed=previous?Math.max(0,(now-previous)/1000):0,dt=Math.min(.25,elapsed);
@@ -1551,7 +1630,8 @@ function frame(now) {
   if(!s.paused&&!covered&&!field.contextLost&&budget.observe(elapsed*1000))field.applyBudget();
   const phase=s.muster.interlude;
   audio.setActivity({paused:s.paused||!!phase,hidden:false,ended:false});
-  game.update(phase?elapsed:(opening(s)?elapsed:dt)*s.speed);
+  audio.weather(s.time,s.paused||!!phase);
+  if(!pregame?.update(elapsed*1000))game.update(phase?elapsed:(opening(s)?elapsed:dt)*s.speed);
   if(duel&&s.muster.interlude?.kind==='duel'&&s.status==='playing'&&!game.result){
     if(!duel.active){
       clearDrag();clearHints();draft.reset();trainer.close();audio.setActivity({paused:true});
@@ -1588,7 +1668,7 @@ document.addEventListener('visibilitychange',()=>{
   if (document.hidden && game && !game.online && !menuOpen()) {
     if (game.state.status==='playing'&&!opening(game.state)&&!game.state.muster.interlude&&!game.state.paused) game.togglePause();
     save();updateHud();
-  }else if(!document.hidden&&game&&!game.online&&!menuOpen()&&opening(game.state)){
+  }else if(!document.hidden&&game&&!game.online&&!menuOpen()&&!pregame?.active&&opening(game.state)){
     // A hidden tab cannot postpone the opening. Catch up through the first
     // deployment only, keeping the usual background protection for combat.
     const s=game.state;
@@ -1631,9 +1711,12 @@ if(frontier&&!arenaPage&&arenaHost){
   $('ranked-ai').onclick=()=>visit('online-ai');
   // Friend invites also run on the arena, so they use the same commander.
   $('invite').onclick=()=>visit('invite');
-  if(/^#(invite$|join=)/.test(location.hash))visit(location.hash.slice(1));
+  if(/^#(invite$|join=|party=)/.test(location.hash))visit(location.hash.slice(1));
+}else if(arenaLobby){
+  party=initParty({...multiplayer,...arenaLobby});
 }else if(frontier&&location.protocol!=='file:'&&window.isSecureContext){
-  initFriends({...multiplayer,identity:arenaLobby?.identity});
+  // A copy of the site without an arena connects the two browsers directly.
+  initFriends(multiplayer);
 }
 if(frontier){
   hall=initHall(arenaPage?'':arenaHost||null,arenaLobby?.identity);

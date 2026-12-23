@@ -23,6 +23,7 @@ for(const fallback of [false,true]){
       const opened=new Promise(ok=>document.getElementById('briefing').addEventListener('close',ok,{once:true}));
       document.getElementById('begin').click();
       await opened;
+      document.getElementById('pregame-start').click();
       const {game,battlefield:f,state:s}=castleStrike;
       if(!game.command({type:'recruit',id:'footman',slot:0}).ok)throw Error('Recruit');
       game.update(35.2);
@@ -48,14 +49,14 @@ for(const fallback of [false,true]){
       await page.evaluate(()=>castleStrike.battlefield.resize());
     }
     let previous;
-    for(const [name,time] of [['day',41],['dusk',105],['night',163],['storm',202],['siege',218],['town',248],['mist',268],['dawn',300],['newday',377]]){
+    for(const [name,time] of [['day',41],['dusk',105],['night',523],['storm',562],['siege',578],['town',608],['mist',628],['dawn',660],['newday',737]]){
       const metrics=await page.evaluate(({name,time})=>{
         const {battlefield:f,state:s}=castleStrike;
         s.time=time;
         const siege=name==='siege',town=name==='town';
         for(const b of s.structures)b.hp=(!siege||b.team==='player')?b.maxHp:b.kind==='tower'?0:b.maxHp*.19;
         for(let j=0;j<s.units.length;j++)s.units[j].x=window.march[j]+(siege?71.6:0);
-        for(const row of s.muster.ledger.rows)row.losses=name==='newday'?0:Math.floor(time/11);
+        for(const row of s.muster.ledger.rows)row.losses=name==='newday'?0:Math.floor(time%360/11);
         f.view(town,true,false,siege?78:0,town);
         if(!town&&!f.fallback){f.width=siege?48:45;f.resize();}
         f.container.classList.toggle('town-view',town);

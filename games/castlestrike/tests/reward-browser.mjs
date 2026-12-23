@@ -28,7 +28,7 @@ for(const [width,height,gl] of [[1366,800,true],[390,844,false],[320,667,false],
     if(await page.isHidden('#new'))await click('#custom summary');
     await click('#menu [data-size="1"]');
     await page.selectOption('#foe1','horde');
-    await click('#new');await click('#begin');
+    await click('#new');await click('#begin');await click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.battlefield?.renderedState&&!castleStrike.battlefield.cameraTarget);
     await page.evaluate(([wave,xp])=>{
       const {game:g,state:s}=castleStrike;

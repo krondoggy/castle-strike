@@ -1,5 +1,5 @@
 import {ARMIES,CARDS} from './armies.js';
-import {activeSeats,NAMES,teamSize} from './lineup.js';
+import {activeSeats,NAMES,marchPair} from './lineup.js';
 import {impact,waveTotals} from './ledger.js';
 import {portrait} from './cards.js';
 
@@ -26,7 +26,7 @@ export function intervals(s){
       return {sent:before?.sent,value:before?.value,kills:delta('kills'),absorbed:delta('absorbed'),
         damage:(next?next[side]:last[k].damage)-e[side],healing:delta('healing')};
     });
-    return {wave:e.wave,time:e.time,replayTick:e.replayTick??Math.round(e.time*10),end:next?.time??s.time,sides,pair:(e.wave-1)%teamSize(s),
+    return {wave:e.wave,time:e.time,replayTick:e.replayTick??Math.round(e.time*10),end:next?.time??s.time,sides,pair:marchPair(s,e.wave),
       falls:log.filter(f=>f.kind&&f.wave===e.wave)};
   });
 }
