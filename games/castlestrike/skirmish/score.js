@@ -164,6 +164,10 @@ export class SkirmishAudio extends BattleAudio {
     if(INTERFACE.has(kind)&&kind!=='pay')this.presses=(this.presses||0)+1;
     if(!this.enabled||this.activity.hidden||this.context?.state!=='running')return;
     if(INTERFACE.has(kind)&&!this.currentEvent&&this.interfaceGain){
+      // A press that also changes the view asks for the same cue twice.
+      const now=this.context.currentTime;
+      if(this.pressed===kind&&now-this.pressedAt<.05)return;
+      this.pressed=kind;this.pressedAt=now;
       this._interface(()=>this.cue(kind,details));
       return;
     }

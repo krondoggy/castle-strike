@@ -4,6 +4,7 @@ import { DAY, flashesBetween, minuteOfDay, skyPhase, weatherAt } from '../skirmi
 import { Ambience, ambienceLayers, soundscape } from '../skirmish/ambience.js';
 import { SkirmishAudio } from '../skirmish/score.js';
 import { RECORDINGS } from '../src/audio.js';
+import { replica } from '../skirmish/online.js';
 
 // A small audio device that records what plays.
 function device(){
@@ -168,4 +169,17 @@ test('Turning nature off or muting stops the loops; its volume is separate from 
   assert.ok(audio.ambience.beds.size>0);
   audio.configure({sound:false});
   assert.equal(audio.ambience.beds.size,0);
+});
+
+test('Both players of an online match read the same hour and hear the same weather, also after rejoining',()=>{
+  const start={teamSize:1,faction:'alliance',opponentFaction:'horde',allies:[],rivals:[],seed:7,after:0,orders:[],tick:0};
+  const west=replica({...start,seat:0}),east=replica({...start,seat:3});
+  for(const tick of [150,690])for(const side of [west,east])side.sync({after:0,orders:[],tick});
+  const late=replica({...start,seat:3,tick:690});
+  assert.equal(west.state.time,69);
+  for(const {state} of [east,late]){
+    assert.equal(minuteOfDay(state.time),minuteOfDay(west.state.time));
+    assert.deepEqual({...soundscape(state.time)},{...soundscape(west.state.time)});
+  }
+  assert.ok(soundscape(west.state.time).rain>.9);
 });

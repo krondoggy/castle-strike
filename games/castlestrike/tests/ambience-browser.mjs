@@ -1,12 +1,17 @@
 // Listens to the built game: the sky clock, its sounds, and every control on
 // the menu and in battle. Run npm run test:ambience.
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
 const browser=await chromium.launch({headless:true,args:['--disable-webgl'],
   ...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{channel:'chrome'})});
-const url=new URL('../../../dist/Castle-Strike-Frontier.html',import.meta.url).href;
+// Serve the file. Chromium can lose recent saves when a file: page reloads.
+const html=await readFile(new URL('../../../dist/Castle-Strike-Frontier.html',import.meta.url));
+const server=createServer((_,response)=>response.setHeader('Content-Type','text/html').end(html));
+await new Promise(ready=>server.listen(0,'127.0.0.1',ready));
+const url='http://127.0.0.1:'+server.address().port+'/';
 try{
   for(const phone of [false,true]){
     const context=await browser.newContext(phone?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{viewport:{width:1440,height:900}});
@@ -90,7 +95,7 @@ try{
     }
     const battle=await sweep('#arena');
     console.log(phone?'phone':'desktop','battle',JSON.stringify(battle));
-    assert.deepEqual(battle.silent,[]);
+    assert.ok(battle.heard>60);assert.deepEqual(battle.silent,[]);
     await page.evaluate(()=>{if(castleStrike.state.paused)castleStrike.game.togglePause();});
     if(!phone&&process.env.AMBIENCE_SAMPLE){
       const bytes=await page.evaluate(async()=>{
@@ -115,4 +120,4 @@ try{
     await context.close();
   }
   console.log('Sky clock, weather sounds and every control passed.');
-}finally{await browser.close();}
+}finally{await browser.close();server.close();}
