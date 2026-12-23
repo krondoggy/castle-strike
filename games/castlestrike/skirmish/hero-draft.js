@@ -42,7 +42,7 @@ export function draftHero(s,i,cmd){
   l.heroChoice=d.id;
   if(training(s.muster)){
     l.heroXp=0;
-    return {ok:true,message:d.name+' joins at level 1. Choose a spell from the portrait on the left.'};
+    return {ok:true,message:d.name+' joins at level 1. Choose its first ability.'};
   }
   return {ok:true,message:d.name+' joins your next march. Tap the hero card to choose talents.'};
 }

@@ -6,7 +6,7 @@ import { localLivery } from './mastery-colors.js';
 import { paintStandards } from './standards.js';
 import { marchShield } from './traditions.js';
 import { nextHeroStage } from './heroes.js';
-import { xpProgress } from './lane-training.js';
+import { xpProgress,points } from './lane-training.js';
 import { paintRanges } from './ranges.js';
 import { veteran, cooldownOf } from './veterans.js';
 import { crossing, drawSiege } from './scenery.js';
@@ -651,7 +651,15 @@ export class WarField extends Battlefield {
     stroke(2.4,accent);c.restore();
   }
   heroLevels(s){
-    const c=this.ink;
+    const c=this.ink,now=performance.now();
+    const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Remember each commander's last level. A lower one means a new match.
+    const rises=this.heroRises??=new Map();
+    for(const [i,l] of s.muster.leaders.entries()){
+      if(l.heroXp===undefined){rises.delete(i);continue;}
+      const {level}=xpProgress(l),seen=rises.get(i);
+      if(!seen||seen.level!==level)rises.set(i,{level,at:seen&&level>seen.level?now:-Infinity});
+    }
     c.save();
     c.font='bold 12px Georgia,serif';c.textAlign='center';c.textBaseline='middle';
     for(const u of this.renderedState.units){
@@ -664,7 +672,8 @@ export class WarField extends Battlefield {
         this.project(u.x,u.z,2.75);
       const x=Math.round(p.x),y=Math.round(p.y)-17-(this.selected===u.id?14:0);
       if(x<-16||x>this.viewWidth+16||y<-16||y>this.viewHeight+16)continue;
-      const {level,progress}=xpProgress(l);
+      const {level,progress}=xpProgress(l),age=(now-rises.get(u.commander).at)/1800;
+      if(age<1)this.levelUp(c,root?this.project(root.position.x,root.position.z,root.position.y):this.project(u.x,u.z,0),y,age,u.commander===0?level:0,calm);
       c.beginPath();c.arc(x,y,9,0,Math.PI*2);
       c.lineWidth=3;c.strokeStyle='#100c12';c.stroke();
       c.fillStyle='#151520';c.fill();
@@ -672,6 +681,38 @@ export class WarField extends Battlefield {
       c.fillStyle='#fff1c1';c.fillText(level,x,y+1);
       c.fillStyle='#100d1a';c.fillRect(x-13,y+8,26,5);
       c.fillStyle='#b799ff';c.fillRect(x-12,y+9,Math.round(24*progress),3);
+      // An unspent point stays marked on the hero itself.
+      if(u.commander===0&&points(l)>0){
+        const beat=calm?0:Math.sin(now/190)*1.4;
+        c.beginPath();c.arc(x+20,y,8.5+beat,0,Math.PI*2);
+        c.fillStyle='#74c228';c.fill();c.lineWidth=2;c.strokeStyle='#12200a';c.stroke();
+        c.fillStyle='#fffbd6';c.fillRect(x+15,y-1.5,10,3);c.fillRect(x+18.5,y-5,3,10);
+      }
+    }
+    c.restore();
+  }
+  // A golden pillar, rising motes and a ring at the feet as a hero levels.
+  levelUp(c,foot,top,age,level,calm){
+    const x=foot.x,fade=Math.min(1,(1-age)*1.8),tall=Math.max(60,foot.y-top+34);
+    c.save();
+    if(!calm){
+      c.globalCompositeOperation='lighter';
+      const wide=26*(1-.45*age),glow=c.createLinearGradient(0,foot.y,0,foot.y-tall);
+      glow.addColorStop(0,'rgba(255,205,80,'+.75*fade+')');glow.addColorStop(1,'rgba(255,235,150,0)');
+      c.fillStyle=glow;c.fillRect(x-wide,foot.y-tall,wide*2,tall);
+      c.lineWidth=3;c.strokeStyle='rgba(255,222,120,'+fade+')';
+      c.beginPath();c.ellipse(x,foot.y,16+48*age,(16+48*age)*.42,0,0,Math.PI*2);c.stroke();
+      for(let i=0;i<9;i++){
+        const rise=(age*1.7+i/9)%1,turn=i*2.4+age*7;
+        c.fillStyle='rgba(255,241,170,'+fade*(1-rise)+')';
+        c.beginPath();c.arc(x+Math.cos(turn)*wide,foot.y-rise*tall,2.4,0,Math.PI*2);c.fill();
+      }
+    }
+    if(level){
+      c.globalCompositeOperation='source-over';c.globalAlpha=fade;
+      c.font='bold 19px Georgia,serif';c.lineWidth=4;c.strokeStyle='#1b0f04';c.fillStyle='#ffe27a';
+      const y=top-26-(calm?0:16*age);
+      c.strokeText('Level '+level+'!',x,y);c.fillText('Level '+level+'!',x,y);
     }
     c.restore();
   }
