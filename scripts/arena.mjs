@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { FACTION, teams, resume, matchTick } from '../games/castlestrike/skirmish/lineup.js';
+import { createInputs, deliver, inputReport, nextInput, receive, validInputs } from '../games/castlestrike/skirmish/duel-inputs.js';
 import { ONLINE_ORDERS, TEXT_FIELDS } from '../games/castlestrike/skirmish/online-orders.js';
 import { AI_TIERS, unlockedTier } from '../games/castlestrike/skirmish/ai-tiers.js';
 import { createHold } from '../games/castlestrike/skirmish/pregame.js';
@@ -359,7 +360,7 @@ export function createArena({
     const m = {
       id:randomId(), seed:randomBytes(4).readUInt32LE(), ...setup,
       ready:seats.map(() => false), gone:seats.map(() => ''), seen:seats.map(() => time), created:time,
-      phase:'waiting', winner:null, reason:'', orders:[], counts:[...seats], tick:0, delta:[...seats],
+      phase:'waiting', winner:null, reason:'', orders:[], inputs:createInputs(seats.length), counts:[...seats], tick:0, delta:[...seats],
     };
     matches.set(m.id, m);
     for (const p of m.players) {
@@ -446,6 +447,26 @@ export function createArena({
   const hasTeammate = (m, i, time) => !!m.party &&
     present(m).some(j => j !== i && sideOf(m, j) === sideOf(m, i) && time - m.seen[j] < DISCONNECT_MS);
 
+  // Apply an accepted order and keep it for every player's replay.
+  function record(m, index, cmd) {
+    const result = m.game.command(cmd, m.humans[index]);
+    if (result.ok) {
+      m.counts[index]++;
+      m.orders.push({tick:m.tick, seat:m.humans[index], cmd});
+    }
+    return result;
+  }
+  const useInputs = m => deliver(m.inputs, m.tick, (index, cmd) => m.gone[index] || record(m, index, cmd));
+  // Stop on the way for duel orders that wait for a certain tick.
+  function playTo(m, target) {
+    while (m.tick < target && m.game.state.status === 'playing') {
+      const next = Math.max(m.tick + 1, Math.min(target, nextInput(m.inputs)));
+      m.game.update((next - m.tick) / 10);
+      m.tick = matchTick(m.game.state.muster);
+      useInputs(m);
+    }
+  }
+
   function openGates(m, time, index) {
     m.hold.close(index, time, present(m));
     m.started = m.hold.start;
@@ -467,13 +488,12 @@ export function createArena({
     if (target > m.tick) {
       // A simulation failure in the background timer must not take the other
       // battles down with it, or grant points to either player.
-      try { m.game.update((target - m.tick) / 10); }
+      try { playTo(m, target); }
       catch (error) {
         console.error('Castle Strike battle interrupted', error);
         return finish(m, null, 'Battle interrupted. No rating change.', time);
       }
       m.game.drainAudioEvents();
-      m.tick = matchTick(m.game.state.muster);
       const status = m.game.state.status;
       if (status !== 'playing') return finish(m, status === 'victory' ? 0 : 3, 'Castle destroyed.', time);
     }
@@ -541,6 +561,7 @@ export function createArena({
       for (const {game, hold, ...saved} of store.matches) {
         const m = {...saved, players:saved.players.map(hash => sessions.get(hash)), game:null};
         if (!m.players.every(Boolean)) continue;
+        m.inputs ??= createInputs(m.players.length);
         for (const key of ['created','started','finished']) if (m[key] !== undefined) m[key] += gap;
         for (const key of ['seen','queued']) m[key] = m[key]?.map(t => t + gap);
         matches.set(m.id, m);
@@ -578,7 +599,7 @@ export function createArena({
     }
   }
 
-  function battle(m, p, {action, cmd, after = 0, fresh}, time) {
+  function battle(m, p, {action, cmd, inputs, after = 0, fresh}, time) {
     const index = m?.players.indexOf(p);
     check(index >= 0, 'Battle unavailable.', 404);
     // A page that just loaded the battle can't replay orders given before an
@@ -628,10 +649,16 @@ export function createArena({
       // Bound replay size without letting one captain eat the other's budget.
       check(m.counts[index] < 12500, 'Order limit reached.', 429);
       validateOrder(cmd);
-      const result = m.game.command(cmd, seat);
+      const result = record(m, index, cmd);
       check(result.ok, result.message);
-      m.counts[index]++;
-      m.orders.push({tick:m.tick, seat, cmd});
+    }
+    if (action === 'duel' && m.phase === 'playing' && !left()) {
+      check(!m.hold.active(time), 'The battle has not started yet.', 409);
+      check(m.counts[index] < 12500, 'Order limit reached.', 429);
+      check(validInputs(inputs), 'Invalid duel order.');
+      for (const v of inputs) validateOrder(v.cmd);
+      receive(m.inputs, index, inputs, m.tick);
+      useInputs(m);
     }
     const {id,teamSize,faction,opponentFaction,allies,rivals,seed,humans,difficulty,edge,tier,tick} = m;
     // The battle is over for a player who left it, whatever happens next.
@@ -640,6 +667,7 @@ export function createArena({
       id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, matched:!!m.queued, friendly:!!m.party, humans, difficulty, edge, tier,
       faction, opponentFaction, allies, rivals, seed, tick,
       players:m.players.map((v, i) => ({name:v.name, seat:humans[i], ready:m.ready[i]})),
+      inputs:inputReport(m.inputs, index),
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,
       delta:m.delta[index], unlocked:m.unlocked ?? null, first:!!m.first, sweep:!!m.sweep, rating:m.party ? null : m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
       build, ...(base && phase === 'playing' && {base:base.game}),
@@ -655,7 +683,7 @@ export function createArena({
     const token = req.headers.cookie?.match(/(?:^|;\s*)frontier_session=([a-f0-9]{64})(?:;|$)/)?.[1];
     const p = token && sessions.get(digest(token));
     const time = now();
-    if (['ready','begin','sync','order','resign','cancel'].includes(action)) {
+    if (['ready','begin','sync','order','duel','resign','cancel'].includes(action)) {
       check(p, 'Create a commander first.', 401);
       const m = matches.get(id);
       if (m) advance(m, time);

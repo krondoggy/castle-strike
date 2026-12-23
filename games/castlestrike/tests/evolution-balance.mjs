@@ -108,7 +108,7 @@ function tournament(wave,smoke){
   let games=0,draws=0,timeouts=0,westWins=0;
   function fight(i,j,left,right){
     const leaders=[{...heroes[i],build:left},null,null,{...heroes[j],build:right}];
-    const d=createDuel({wave:wave||30,difficulty:'normal',muster:{evolution:true,laneTraining:true,duelPacing:true,teamSize:1,leaders}});
+    const d=createDuel({wave:wave||30,difficulty:'normal',muster:{evolution:true,laneTraining:true,duelPacing:true,swordplay:true,teamSize:1,leaders}});
     assert.ok(d.cover?.length,'Expected bridge cover');
     assert.deepEqual(d.fighters[0].build,left);
     assert.deepEqual(d.fighters[1].build,right);

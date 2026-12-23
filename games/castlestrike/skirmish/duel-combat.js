@@ -1,5 +1,5 @@
 import { HERO_OPTIONS } from './armies.js';
-import { DUEL_RADIUS as RADIUS, R_WARMUP, RECOVERY } from './duel-skills.js';
+import { DUEL_RADIUS as RADIUS, GUARD, R_WARMUP, recoveryOf, WINDUP, RIPOSTE_WINDUP, GUARD_TICKS, EVADE_TICKS, STAGGER, RIPOSTE, RIPOSTE_POWER } from './duel-skills.js';
 import { emptyBuild, fighterKit } from './evolution.js';
 import { training, ULTIMATE_TIER } from './lane-training.js';
 import { arenaBounds,pillars,PILLAR_HP,intercept,obstacle,outside,stopAtStone,waypoint,VENTS,untilFlare,WARNING } from './duel-terrain.js';
@@ -19,8 +19,8 @@ export function duelHero(l){
   return choices.find(h=>h.id===l.heroChoice)?.id||choices[0].id;
 }
 function fighter(m,seat,{spawn,spacing}){
-  const l=m.leaders[seat],evolved=m.evolution===true,paced=evolved&&m.duelPacing===true;
-  const identity={unitId:duelHero(l),...(paced?{paced}:{}),...(evolved?{build:Array.isArray(l.build)?l.build.slice():emptyBuild()}:{})};
+  const l=m.leaders[seat],evolved=m.evolution===true,paced=evolved&&m.duelPacing===true,stance=paced&&m.swordplay===true;
+  const identity={unitId:duelHero(l),...(paced?{paced}:{}),...(stance?{stance}:{}),...(evolved?{build:Array.isArray(l.build)?l.build.slice():emptyBuild()}:{})};
   const spec=fighterKit(identity),side=seat<3?1:-1;
   // Live duels keep the chosen ultimate. Practice and archived matches
   // have no lane XP and retain the original four-spell loadout.
@@ -28,15 +28,17 @@ function fighter(m,seat,{spawn,spacing}){
   return {seat,team:team(seat),...identity,heroStage:Math.min(3,1+(l.heroMarches||0)),
     ...(evolved?{resolve:0,combo:0}:{}),
     ...(paced?{recovery:0}:{}),
+    ...(stance?{swing:null,guard:0,evade:0,riposte:0}:{}),
     ...(locked?{ultimateLocked:true}:{}),
     x:-side*spawn,z:spacing*(seat%3-(m.teamSize-1)/2),heading:side*Math.PI/2,radius:RADIUS,
     hp:spec.maxHp,maxHp:spec.maxHp,shield:0,ward:0,goal:null,
-    cd:{q:0,w:0,e:0,r:locked?0:spec.r.warmup,dash:0,basic:0},
+    cd:{q:0,w:0,e:0,r:locked?0:spec.r.warmup,dash:0,basic:0,...(stance?{guard:0}:{})},
     stun:0,slow:0,root:0,haste:0,broken:0,curse:0,rally:0,burn:null,attack:0,damage:0,kills:0};
 }
 export function createDuel(s){
   const {teamSize}=s.muster,fighters=[];
-  const version=s.muster.laneTraining?3:2,arena=arenaBounds(version);
+  const stance=s.muster.swordplay===true&&s.muster.duelPacing===true&&s.muster.evolution===true;
+  const version=stance?teamSize===1?4:5:s.muster.laneTraining?3:2,arena=arenaBounds(version);
   for(const start of [0,3])for(let i=start;i<start+teamSize;i++)
     fighters.push(fighter(s.muster,i,arena));
   return {kind:'duel',version,wave:s.wave,tick:0,start:START,end:LIMIT,duration:LIMIT+VERDICT,winner:null,
@@ -50,6 +52,7 @@ function mirrored(item){
   if(item.goal)copy.goal={...item.goal,x:reflect(item.goal.x)};
   if(item.cd)copy.cd={...item.cd};
   if(item.burn)copy.burn={...item.burn,seat:other(item.burn.seat)};
+  if(item.swing)copy.swing={...item.swing,seat:other(item.swing.seat)};
   if(item.hits)copy.hits=item.hits.map(other);
   if(item.build)copy.build=item.build.slice();
   return copy;
@@ -113,7 +116,16 @@ function cast(d,f,action,aim){
   const pos=toward(d,f,aim,spec.range),angle=Math.atan2(aim.x-f.x,aim.z-f.z);
   f.cd[action]=spec.cooldown;
   if(spec.range)f.heading=angle;
+  if(action==='guard'){
+    f.guard=GUARD_TICKS;
+    // Raising the weapon gives up a blow already on its way.
+    if(f.swing){f.swing=null;f.cd.basic=Math.min(f.cd.basic,WINDUP);}
+    effect(d,f,'guard',f,.9,spec.color,f,GUARD_TICKS);
+    return;
+  }
+  if(f.stance)f.guard=0;
   if(action==='dash'){
+    if(f.stance)f.evade=EVADE_TICKS;
     const endpoint=d.cover?stopAtStone(d.cover,f,pos,f.radius):pos;
     effect(d,f,'dash',endpoint,f.radius,spec.color,f,4);
     Object.assign(f,endpoint,{slow:0,goal:null});
@@ -123,7 +135,7 @@ function cast(d,f,action,aim){
     return;
   }
   f.attack=4;
-  if(f.paced)f.recovery=RECOVERY;
+  if(f.paced)f.recovery=recoveryOf(f);
   if(spec.selfWard)protect(d,f,spec.selfWard);
   if(spec.selfHeal)heal(d,f,spec.selfHeal);
   if(spec.selfRally)f.rally=Math.max(f.rally,spec.selfRally);
@@ -149,7 +161,7 @@ export function duelOrder(d,seat,cmd){
   if(!f||!alive(f))return no('Your hero has fallen.');
   if((x!==undefined||z!==undefined)&&(!Number.isFinite(x)||!Number.isFinite(z)))return no('Aim inside the arena.');
   if(action==='stop'){f.goal=null;return {ok:true,message:'Holding position.'};}
-  if(action!=='move'&&!ACTIONS.includes(action))return no('Unknown duel order.');
+  if(action!=='move'&&!ACTIONS.includes(action)&&!(action==='guard'&&f.stance))return no('Unknown duel order.');
   if(action==='r'&&f.ultimateLocked)return no('Learn an ultimate in the lane first.');
   const skill=fighterKit(f)[action];
   const self=skill?.range===0&&x===undefined;
@@ -163,7 +175,7 @@ export function duelOrder(d,seat,cmd){
   if(f.stun)return no('Stunned.');
   if(action==='dash'&&f.root)return no('Rooted.');
   if(f.cd[action])return no(skill.name+' is recharging.');
-  if(f.recovery&&action!=='dash')return no('Recovering from your last spell.');
+  if(f.recovery&&action!=='dash'&&action!=='guard')return no('Recovering from your last spell.');
   if((skill.speed||action==='dash')&&distance(f,aim)<.001)return no('Aim away from your hero.');
   if(d.cover&&action==='dash'&&distance(f,stopAtStone(d.cover,f,toward(d,f,aim,skill.range),f.radius))<.05)
     return no('Pillar in the way.');
@@ -174,7 +186,7 @@ export function duelOrder(d,seat,cmd){
 function walk(d,f){
   if(!f.goal||f.stun||f.root)return;
   const {cover}=d;
-  const step=fighterKit(f).speed*(f.slow ? .5 : 1)*(f.haste?1.35:1);
+  const step=fighterKit(f).speed*(f.slow ? .5 : 1)*(f.haste?1.35:1)*(f.guard?.45:1)*(f.swing&&fighterKit(f).range>4?.85:1);
   const next=cover?waypoint(cover,f):f.goal;
   if(!f.attack&&distance(f,next)>.001)f.heading=Math.atan2(next.x-f.x,next.z-f.z);
   Object.assign(f,toward(d,f,next,step));
@@ -193,15 +205,37 @@ function separate(d,fighters){
 const nearest=f=>(a,b)=>distance(f,a)-distance(f,b)||a.seat-b.seat;
 function autoAttack(d,f,enemies,hits){
   if(f.stun||f.cd.basic||!enemies.length)return;
-  const spec=fighterKit(f),trait=spec.trait;
+  const spec=fighterKit(f),{trait}=spec;
   const foe=d.cover?enemies.find(t=>!obstacle(d.cover,f,t)):enemies[0];
   if(!foe)return;
   const gap=distance(f,foe);
   if(gap>spec.range)return;
-  const wounded=f.hp<f.maxHp/2;
-  const interval=spec.interval-(wounded?trait.frenzy||0:0);
-  f.attack=4;f.cd.basic=Math.round(interval/(f.rally?1.25:1));
+  const interval=spec.interval-(f.hp<f.maxHp/2?trait.frenzy||0:0);
+  f.cd.basic=Math.round(interval/(f.rally?1.25:1));
   f.heading=Math.atan2(foe.x-f.x,foe.z-f.z);
+  if(!f.stance){strike(d,f,foe,hits);return;}
+  const left=f.riposte?RIPOSTE_WINDUP:WINDUP;
+  f.swing={seat:foe.seat,left,from:left};
+}
+// Follow the target through the windup. A target that steps out of reach or
+// behind stone before the blow lands is missed.
+function swing(d,f,hits){
+  if(f.stun){f.swing=null;return;}
+  const {range}=fighterKit(f),foe=member(d,f.swing.seat);
+  if(!alive(foe)){f.swing=null;f.cd.basic=0;return;}
+  f.heading=Math.atan2(foe.x-f.x,foe.z-f.z);
+  if(--f.swing.left>0)return;
+  f.swing=null;
+  if(distance(f,foe)>range+(range>4?1.2:.6)||obstacle(d.cover,f,foe)){
+    f.attack=4;
+    effect(d,f,'miss',foe,.5,'#d9e2ee',f,6);
+    return;
+  }
+  strike(d,f,foe,hits);
+}
+function strike(d,f,foe,hits){
+  const spec=fighterKit(f),trait=spec.trait,gap=distance(f,foe),wounded=f.hp<f.maxHp/2;
+  f.attack=4;
   let damage=spec.attackDamage,leech=trait.drain;
   if(trait.distance&&gap>5)damage+=trait.distance;
   if(trait.sunder&&foe.broken)damage+=trait.sunder;
@@ -215,9 +249,11 @@ function autoAttack(d,f,enemies,hits){
   if(trait.prayer&&wounded)f.cd.e=Math.max(0,f.cd.e-trait.prayer);
   if(trait.bone&&!f.shield)protect(d,f,trait.bone);
   if(trait.mend)heal(d,weakest(friends(d,f,5)),trait.mend);
+  const riposte=!!f.riposte;
+  if(riposte){damage=Math.round(damage*RIPOSTE_POWER);f.riposte=0;}
   const slow=trait.chill||(foe.burn&&trait.venom);
   const extend=trait.eclipse&&foe.broken?Math.min(40,foe.broken+trait.eclipse):0;
-  hits.push({f,foe,spec:{damage,color:'#ffe6b1',leech,slow,break:extend,curse:trait.hex,arc:trait.spark}});
+  hits.push({f,foe,basic:true,...(riposte?{riposte}:{}),spec:{damage,color:'#ffe6b1',leech,slow,break:extend,curse:trait.hex,arc:trait.spark}});
   effect(d,f,'strike',foe,.18,'#ffe6b1',f,3);
 }
 
@@ -240,7 +276,13 @@ function travel(d,p,hits,blocks){
   contacts.sort((a,b)=>a.t-b.t||a.foe.seat-b.foe.seat);
   for(const {foe,t} of contacts){
     if(wall&&wall.t<=t)break;
-    hits.push({f,foe,spec,spell:true});
+    // A dash slips through the whole shot, not only this step of its flight.
+    if(foe.evade){
+      p.hits.push(foe.seat);
+      effect(d,foe,'miss',foe,.7,'#c9ecff',foe,7);
+      continue;
+    }
+    hits.push({f,foe,spec,spell:true,shot:p.action!=='r'});
     if(!spec.pierce)return false;
     p.hits.push(foe.seat);
   }
@@ -263,8 +305,22 @@ function detonate(d,p,hits,blocks){
     blocks.push({f,stone,damage:Math.ceil(spec.damage*.6)});
   return false;
 }
-function resolve(d,{f,foe,spec,spell}){
+// Turn the blow away. Only an attacker within reach is thrown off balance.
+function parry(d,f,foe,basic){
+  effect(d,foe,'parry',foe,.95,'#fff0b0',f,9);
+  Object.assign(foe,{guard:Math.min(foe.guard,1),riposte:RIPOSTE});
+  foe.cd.basic=0;
+  if(!basic||!alive(f)||distance(f,foe)>3.8)return;
+  f.stun=Math.max(f.stun,Math.ceil(STAGGER*(f.resolve?.5:1)*(fighterKit(f).trait.tenacity||1)));
+  f.swing=null;f.resolve=25;
+}
+function resolve(d,{f,foe,spec,spell,basic,shot,riposte}){
   if(!alive(foe))return;
+  if(foe.evade&&(spell||basic)){
+    effect(d,foe,'miss',foe,.7,'#c9ecff',foe,7);
+    return;
+  }
+  if(foe.guard&&(basic||shot)){parry(d,f,foe,basic);return;}
   const guard=fighterKit(foe).trait;
   let amount=spec.damage;
   // A teammate can convert an opening too. The lockout is per victim,
@@ -288,6 +344,7 @@ function resolve(d,{f,foe,spec,spell}){
   if(d.cover){
     flash.value=dealt;
     if(combo)flash.combo=true;
+    if(riposte)flash.riposte=true;
     if(blocked&&!dealt)flash.blocked=true;
   }
   if(spec.leech)heal(d,f,spec.leech);
@@ -302,6 +359,7 @@ function resolve(d,{f,foe,spec,spell}){
   }
   if(!alive(foe)){
     foe.burn=null;foe.goal=null;f.kills++;
+    if(foe.stance)Object.assign(foe,{swing:null,guard:0,evade:0,riposte:0});
     if(d.cover)effect(d,f,'finish',foe,1.8,'#ffdda1',f,10);
     effect(d,foe,'death',foe,1.4,spec.color,foe,12);
     return;
@@ -321,9 +379,9 @@ function timers(d,f,hits){
   if(f.resolve)f.resolve--;
   if(f.combo)f.combo--;
   if(f.recovery)f.recovery--;
-  for(const k of ['stun','slow','root','broken','haste','curse','rally','attack'])if(f[k])f[k]--;
+  for(const k of ['stun','slow','root','broken','haste','curse','rally','attack','guard','evade','riposte'])if(f[k])f[k]--;
   if(f.ward&&d.tick>START)f.ward--;
-  for(const k of ['q','w','e','r','dash','basic'])if(f.cd[k]&&(k!=='r'||d.tick>START))f.cd[k]--;
+  for(const k of ['q','w','e','r','dash','basic','guard'])if(f.cd[k]&&(k!=='r'||d.tick>START))f.cd[k]--;
   if(!f.ward)f.shield=0;
   if(f.burn){
     if(--f.burn.life%5===0)hits.push({f:member(d,f.burn.seat),foe:f,spec:{damage:f.burn.damage,color:'#ff8b56'}});
@@ -341,7 +399,10 @@ function verdict(d){
   if(!d.winner)return;
   d.end=d.tick;d.duration=d.end+VERDICT;
   d.shots=[];d.zones=[];
-  for(const f of d.fighters){f.goal=null;f.attack=0;}
+  for(const f of d.fighters){
+    f.goal=null;f.attack=0;
+    if(f.stance)Object.assign(f,{swing:null,guard:0,evade:0});
+  }
 }
 
 export function stepDuel(d,humans=[]){
@@ -359,7 +420,8 @@ export function stepDuel(d,humans=[]){
   for(const f of live)walk(d,f);
   separate(d,live);
   if(d.cover)for(const f of live)outside(d.cover,f,f.radius);
-  for(const f of live)autoAttack(d,f,live.filter(t=>t.team!==f.team).sort(nearest(f)),hits);
+  for(const f of live)if(f.swing)swing(d,f,hits);
+  else if(!f.guard)autoAttack(d,f,live.filter(t=>t.team!==f.team).sort(nearest(f)),hits);
   d.shots=d.shots.filter(p=>travel(d,p,hits,blocks));
   d.zones=d.zones.filter(p=>detonate(d,p,hits,blocks));
   // Commit impacts after traversal. Simultaneous casts see the same wall,
@@ -427,8 +489,27 @@ function dodge(d,f,risk,kit,hard,order){
   order(dash?'dash':'move',goal);
   return true;
 }
+// Raise the guard against a blow or a shot about to land. Harder bots read
+// more of them. The roll comes from the duel itself, so every player and
+// every replay sees the same choice.
+const PARRY={easy:.06,normal:.28,hard:.55};
+const roll=(d,f)=>(Math.imul(Math.imul(d.tick*31+f.seat*7+d.serial*131+d.wave,0x9e3779b1)^0x5bd1e995,0x85ebca6b)>>>0)/4294967296;
+function reflex(d,f,level,intents){
+  if(f.stun||f.guard||f.evade||f.cd.guard)return false;
+  const blow=d.fighters.some(t=>alive(t)&&t.swing?.seat===f.seat&&t.swing.left===Math.min(3,t.swing.from));
+  const shot=!blow&&d.shots.some(p=>{
+    if(p.team===f.team||p.action==='r'||p.wait||p.hits.includes(f.seat))return false;
+    const speed=Math.hypot(p.vx,p.vz),t=((f.x-p.x)*p.vx+(f.z-p.z)*p.vz)/(speed*speed);
+    return t>1&&t<=2&&Math.hypot(p.x+t*p.vx-f.x,p.z+t*p.vz-f.z)<p.radius+f.radius&&
+      !intercept(d.cover,p,p.vx/speed,p.vz/speed,t*speed,p.radius);
+  });
+  if(!blow&&!shot||roll(d,f)>=(PARRY[level]??PARRY.normal))return false;
+  intents.push({type:'duel',seat:f.seat,action:'guard'});
+  return true;
+}
 function bot(d,f,live,intents){
   const level=f.team==='enemy'?d.difficulty:'normal',hard=level==='hard',easy=level==='easy';
+  if(f.stance&&reflex(d,f,level,intents))return;
   const every=easy?7:hard?2:4;
   if(f.stun||d.tick<START+every||(d.tick+f.seat%3)%every)return;
   const spec=fighterKit(f),ranged=spec.range>4;
@@ -481,7 +562,7 @@ function bot(d,f,live,intents){
   else if(ranged&&gap<4.1&&!easy)order('move',offset(Math.PI,2.9));
   else if(gap>spec.range*.84)order('move',foe);
   else if(f.goal)order('stop',f);
-  if(f.recovery)return;
+  if(f.recovery||f.guard)return;
   // Space out casts so the opponent has a chance to react. Save healing
   // for wounded teammates and avoid replacing an active, stronger shield.
   const spells=f.ultimateLocked?['e','w','q']:['r','e','w','q'];
@@ -499,6 +580,8 @@ function bot(d,f,live,intents){
   for(const action of spells){
     if(f.cd[action])continue;
     const skill=spec[action];
+    // A good duelist does not throw a shot into a raised guard.
+    if(hard&&foe.guard&&skill.speed&&action!=='r')continue;
     if(skill.kind==='ward'){
       const help=friends(d,f,skill.radius).some(t=>
         (skill.heal||skill.overflow&&t.shield)&&t.hp/t.maxHp<(action==='r' ? .74 : .88)||
@@ -522,6 +605,8 @@ const finite=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
 const whole=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
 const color=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
 const timer=p=>whole(p.maxLife,12)&&p.life>0&&whole(p.life,p.maxLife);
+const stanceOK=f=>f.cd&&whole(f.cd.guard,GUARD.cooldown)&&whole(f.guard,GUARD_TICKS)&&whole(f.evade,EVADE_TICKS)&&whole(f.riposte,RIPOSTE)&&
+  (f.swing===null||[WINDUP,RIPOSTE_WINDUP].includes(f.swing?.from)&&whole(f.swing.left,f.swing.from)&&f.swing.left>0&&f.hp>0);
 export function validateDuel(d,s){
   if(!d||d.kind!=='duel'||d.wave!==s.wave||d.start!==START||!whole(d.end,LIMIT)||d.end<START||
     d.duration!==d.end+VERDICT||!whole(d.tick,d.duration-1)||!whole(d.serial,100000)||
@@ -554,8 +639,9 @@ export function validateDuel(d,s){
     if(initial.build?!Array.isArray(f?.build)||f.build.length!==initial.build.length||
        !initial.build.every((n,j)=>n===f.build[j]):f?.build!==undefined)return false;
     if(d.cover?!whole(f?.resolve,25)||!whole(f?.combo,18):f?.resolve!==undefined||f?.combo!==undefined)return false;
-    if(initial.paced?!whole(f.recovery,RECOVERY):f.recovery!==undefined)return false;
-    if(!position(f)||['seat','team','unitId','heroStage','maxHp','radius','ultimateLocked','paced'].some(k=>f[k]!==initial[k])||
+    if(initial.stance?!stanceOK(f):['swing','guard','evade','riposte'].some(k=>f[k]!==undefined)||f.cd?.guard!==undefined)return false;
+    if(initial.paced?!whole(f.recovery,recoveryOf(f)):f.recovery!==undefined)return false;
+    if(!position(f)||['seat','team','unitId','heroStage','maxHp','radius','ultimateLocked','paced','stance'].some(k=>f[k]!==initial[k])||
       !finite(f.heading,-Math.PI,Math.PI)||!whole(f.hp,f.maxHp)||!whole(f.shield,390)||
       !whole(f.ward,35)||f.shield&&!f.ward||!whole(f.attack,4)||!whole(f.damage,100000)||
       !whole(f.kills,s.muster.teamSize)||!whole(f.root,d.cover?30:19)||!whole(f.stun,d.cover?24:13)||!whole(f.slow,d.cover?50:35)||
@@ -566,6 +652,7 @@ export function validateDuel(d,s){
         alive(f)&&elapsed<spec.r.warmup&&f.cd.r!==spec.r.warmup-elapsed))return false;
   }
   const against=(seat,side)=>member(d,seat)?.team===(side==='player'?'enemy':'player');
+  for(const f of d.fighters)if(f.swing&&!against(f.swing.seat,f.team))return false;
   for(const f of d.fighters)if(f.burn!==null){
     const burn=f.burn;
     if(!burn||!against(burn.seat,f.team)||!whole(burn.life,20)||!burn.life||!alive(f))return false;
@@ -583,7 +670,7 @@ export function validateDuel(d,s){
     if(!SPELLS.includes(p.action)||!Array.isArray(p.hits)||p.hits.length>3||new Set(p.hits).size!==p.hits.length||
       !p.hits.every(i=>against(i,p.team)))return false;
     const spec=data(d,p);
-    if(!spec.speed||!spec.pierce&&p.hits.length||p.wait!==undefined&&(!spec.twin||!whole(p.wait,2))||
+    if(!spec.speed||!spec.pierce&&p.hits.length&&d.version<4||p.wait!==undefined&&(!spec.twin||!whole(p.wait,2))||
        p.radius!==spec.radius||p.color!==spec.color||!position(p,p.radius)||!finite(p.left,.00000001,spec.range)||
        !Number.isFinite(p.vx)||!Number.isFinite(p.vz)||Math.abs(Math.hypot(p.vx,p.vz)-spec.speed)>1e-6)return false;
   }
@@ -593,8 +680,8 @@ export function validateDuel(d,s){
     if(spec.kind!=='ring'||spec.delay!==p.maxLife||p.radius!==spec.radius||p.color!==spec.color)return false;
   }
   for(const p of d.effects)if(!position(p)||!position({x:p.tx,z:p.tz})||!timer(p)||!finite(p.radius,0,6)||
-    (!['ward','heal','hit','dash','ring','death','strike'].includes(p.kind)&&!(d.cover&&['chip','shatter','finish'].includes(p.kind)))||
+    (!['ward','heal','hit','dash','ring','death','strike'].includes(p.kind)&&!(d.cover&&['chip','shatter','finish'].includes(p.kind))&&!(d.version>=4&&['guard','parry','miss'].includes(p.kind)))||
     p.value!==undefined&&(!d.cover||p.kind!=='hit'||!whole(p.value,10000))||
-    ['blocked','combo'].some(k=>p[k]!==undefined&&(!d.cover||p.kind!=='hit'||p[k]!==true)))return false;
+    ['blocked','combo','riposte'].some(k=>p[k]!==undefined&&(!d.cover||p.kind!=='hit'||p[k]!==true)))return false;
   return result(d)===d.winner;
 }

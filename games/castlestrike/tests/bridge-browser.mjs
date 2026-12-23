@@ -75,11 +75,11 @@ try{
     assert.equal(frozen,700);
     await page.waitForFunction(()=>castleStrike.state.muster.interlude?.tick>=31);
     assert.equal(await page.evaluate(()=>castleStrike.audio.duelPhase),'fight');
-    assert.equal(await page.evaluate(()=>castleStrike.state.muster.interlude.version),3);
-    assert.equal(await page.locator('[data-duel-action]').count(),5);
+    assert.equal(await page.evaluate(()=>castleStrike.state.muster.interlude.version),size===1?4:5);
+    assert.equal(await page.locator('[data-duel-action]').count(),6);
     assert.ok(await page.isVisible('#duel-trait'));
     assert.deepEqual(await art('#duel-trait'),[pick+'-trait']);
-    assert.deepEqual(await art('#duel-actions'),[pick+'-q',pick+'-e',pick+'-w',pick+'-r','dash']);
+    assert.deepEqual(await art('#duel-actions'),[pick+'-q',pick+'-e',pick+'-w',pick+'-r','dash','guard']);
     assert.equal(await page.textContent('[data-duel-action=w] kbd'),'F');
     assert.ok(await page.isDisabled('[data-duel-action="r"]'));
     assert.ok(await page.locator('.duel-tools').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -89,7 +89,7 @@ try{
     if(!touch){
       assert.match(await page.locator('#duel-field canvas').first().evaluate(el=>getComputedStyle(el).cursor),/^url\(.*\) 16 16, crosshair$/);
       await page.keyboard.down('d');
-      await page.waitForFunction(()=>castleStrike.state.muster.interlude?.fighters[0].x>-15);
+      await page.waitForFunction(()=>castleStrike.state.muster.interlude?.fighters[0].x>(castleStrike.state.muster.teamSize===1?-7:-15));
       await page.keyboard.up('d');
       await page.mouse.move(Math.round(width*.95),Math.round(height*.19));
       await page.keyboard.press('q');
@@ -109,7 +109,7 @@ try{
       if(webgl){
         await click('#duel-bind');
         assert.match(await page.textContent('#duel-bind'),/QWER/);
-        assert.deepEqual(await art('#duel-actions'),[pick+'-q',pick+'-w',pick+'-e',pick+'-r','dash']);
+        assert.deepEqual(await art('#duel-actions'),[pick+'-q',pick+'-w',pick+'-e',pick+'-r','dash','guard']);
         assert.equal(await page.textContent('[data-duel-action=w] kbd'),'W');
         await page.mouse.move(Math.round(width*.78),Math.round(height*.45));
         await page.keyboard.press('w');
@@ -133,14 +133,24 @@ try{
       if(d.fighters[0].cd.r)g.update(d.fighters[0].cd.r/10);
     });
     await page.waitForSelector('[data-duel-action=r]:enabled');
+    // Parry answers to its key, the right mouse button and its own button.
+    const parried=()=>page.waitForFunction(()=>castleStrike.state.muster.interlude.fighters[0].cd.guard>0);
+    await page.evaluate(()=>{castleStrike.state.muster.interlude.fighters[0].cd.guard=0;});
+    if(touch)await click('[data-duel-action=guard]');
+    else{
+      await page.keyboard.press('c');await parried();
+      await page.evaluate(()=>{castleStrike.state.muster.interlude.fighters[0].cd.guard=0;});
+      await page.mouse.click(Math.round(width*.6),Math.round(height*.5),{button:'right'});
+    }
+    await parried();
     if(touch){
       await click('[data-duel-action=r]');
       await tap(width*.58,height*.46);
     }else await page.keyboard.press('r');
     const commands=await page.evaluate(()=>castleStrike.state.muster.log.filter(c=>c.type==='duel'));
-    for(const action of ['move','q','w','e','r','dash'])assert.ok(commands.some(c=>c.action===action),action+JSON.stringify(commands));
+    for(const action of ['move','q','w','e','r','dash','guard'])assert.ok(commands.some(c=>c.action===action),action+JSON.stringify(commands));
     const edge=commands.find(c=>c.action==='q');
-    assert.ok(edge.x>18&&Math.abs(edge.z)>11,JSON.stringify(edge));
+    assert.ok(size===1?edge.x>10&&Math.abs(edge.z)>6:edge.x>18&&Math.abs(edge.z)>11,JSON.stringify(edge));
     assert.equal(await page.evaluate(()=>castleStrike.state.time),frozen);
     await snap('ultimate');
     await page.evaluate(()=>{

@@ -1,23 +1,26 @@
 import { CARDS } from './armies.js';
 import { portrait } from './cards.js';
 import { createDuel, stepDuel, duelOrder } from './duel-combat.js';
-import { DUEL_SKILLS, DUEL_X, DUEL_Z, RECOVERY } from './duel-skills.js';
+import { DUEL_SKILLS, recoveryOf } from './duel-skills.js';
+import { arenaBounds } from './duel-terrain.js';
+import { peek } from './duel-forecast.js';
 import { createDuelField } from './duel-field.js';
 import { fighterKit } from './evolution.js';
 import { keyLabel, spellOrder, walkKeys } from './spellbook.js';
 import { rune } from './spell-art.js';
-import { isDuelWave } from './lineup.js';
+import { duelists, isDuelWave } from './lineup.js';
 import { initRoyalDecree } from './royal-decree.js';
 import { KINGS, verdict } from './lore.js';
 
-const keys={KeyQ:'q',KeyE:'e',KeyR:'r',Space:'dash'};
+const keys={KeyQ:'q',KeyE:'e',KeyR:'r',KeyC:'guard',Space:'dash'};
 const motion={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-// Hold a press made this many ticks before the spell is ready.
-const EARLY=3;
+// Hold a press made this many ticks before the spell is ready. In a stance
+// duel that covers the whole recovery, so no press between spells is lost.
+const early=f=>f.stance?recoveryOf(f):3;
 const label=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 const stamp=ticks=>(ticks/10).toFixed(1);
-const aimTypes={dash:'Move',wave:'Pierce',bolt:'Shot',ring:'Area'};
-const aimType=d=>d.range===0?'Self':aimTypes[d.kind]||'Aim';
+const aimTypes={guard:'Parry',dash:'Move',wave:'Pierce',bolt:'Shot',ring:'Area'};
+const aimType=d=>d.kind==='guard'?'Block':d.range===0?'Self':aimTypes[d.kind]||'Aim';
 const veterans=(team,heroes)=>'<div class="duel-party '+team+'">'+heroes.map(id=>
   '<span>'+portrait(id)+'<b>'+CARDS[id].name+'</b></span>').join('')+'</div>';
 
@@ -76,7 +79,8 @@ export function initBridgeDuel(match,audio){
     bind.textContent=(walk?'WASD':'QWER')+' ⇄';
     bind.title=walk?'Use QWER spells with click or arrow movement':'Use WASD movement with Q, E, F and R spells';
     bind.setAttribute('aria-label',bind.title);
-    actions=[...spellOrder(walk),'dash'];
+    actions=[...spellOrder(walk),'dash',...(me.stance?['guard']:[])];
+    bar.style.setProperty('--extra',me.stance?1:0);
     trait.innerHTML=rune(kit.trait)+'<span>Passive</span>';
     trait.setAttribute('aria-label',kit.trait.name+' · '+kit.trait.text);
     bar.innerHTML=actions.map(k=>{
@@ -86,7 +90,7 @@ export function initBridgeDuel(match,audio){
         rune(spell)+'<b>'+spell.name+'</b><kbd>'+key+'</kbd><small></small></button>';
     }).join('');
   }
-  let renderer,duel,me,kit,aim,armed,queued,hovered,capture,drag,previous=-1,direction='',notice='',expires=0,film=false;
+  let cursor,ahead,aheadOf,renderer,duel,me,kit,aim,armed,queued,hovered,capture,drag,previous=-1,direction='',notice='',expires=0,film=false;
   const interactive=()=>duel&&duel.tick>=duel.start&&!film&&!duel.winner&&me?.hp>0;
   function say(text,ms=950){
     notice=text;expires=performance.now()+ms;
@@ -97,7 +101,7 @@ export function initBridgeDuel(match,audio){
     release();walk=!walk;
     try{localStorage.setItem('frontier-keys',walk?'wasd':'qwer');}catch{}
     buttons();bind.blur();
-    say(walk?'WASD to move · Q E F R to cast':'Click or use arrows to move · Q W E R to cast',2200);
+    say(walk?'WASD to move · Q E F R to cast · C or right click to parry':'Click or use arrows to move · Q W E R to cast · C to parry',2200);
   };
   trait.onfocus=trait.onpointerenter=()=>{hovered='trait';};
   trait.onblur=trait.onpointerleave=()=>{hovered=null;};
@@ -109,6 +113,7 @@ export function initBridgeDuel(match,audio){
       cmd.x=Math.round(point.x*100)/100;cmd.z=Math.round(point.z*100)/100;
       if(!Number.isFinite(cmd.x+cmd.z))return;
     }
+    ahead=null;
     const res=training?duelOrder(duel,0,cmd):match()?.command(cmd);
     if(res&&!res.ok&&action!=='move'&&action!=='stop')say(res.message||'Not ready');
   }
@@ -130,14 +135,17 @@ export function initBridgeDuel(match,audio){
     armed=null;drag=null;queued=null;
     if(!interactive())return;
     if(action==='r'&&me.ultimateLocked){say('Learn an ultimate at level 5 in the lane');return;}
-    const wait=Math.max(me.cd[action],action==='dash'?0:me.recovery||0);
-    if(wait&&wait<=EARLY){queued={action,target};return;}
+    if(action==='guard'&&!me.stance)return;
+    const free=action==='dash'||action==='guard';
+    const wait=Math.max(me.cd[action],free?0:me.recovery||0);
+    if(wait&&wait<=early(me)){queued={action,target};return;}
     if(me.cd[action]){say(kit[action].name+' · '+stamp(me.cd[action])+'s');return;}
-    if(me.recovery&&action!=='dash'){say('Recovering · '+stamp(me.recovery)+'s');return;}
+    if(me.recovery&&!free){say('Recovering · '+stamp(me.recovery)+'s');return;}
     if(!target&&action==='dash'&&direction){
       const [x,z]=direction.split('/').map(Number);
       target={x:me.x+x*6,z:me.z+z*6};
     }
+    if(action==='guard'){send(action);return;}
     if(!target)target=duel.fighters.filter(f=>f.seat>=3&&f.hp>0)
       .sort((a,b)=>Math.hypot(a.x-me.x,a.z-me.z)-Math.hypot(b.x-me.x,b.z-me.z))[0];
     send(action,target||me);
@@ -149,9 +157,14 @@ export function initBridgeDuel(match,audio){
     expires=0;
   }
   function point(e){
-    const p=renderer?.project(e.clientX,e.clientY);
+    if(e.pointerType!=='touch')cursor={clientX:e.clientX,clientY:e.clientY};
+    return project(e);
+  }
+  // The camera moves under a resting mouse, so ask again on every frame.
+  function project(e){
+    const {X,Z}=arenaBounds(duel?.version),p=renderer?.project(e.clientX,e.clientY);
     if(!p||!Number.isFinite(p.x+p.z))return null;
-    return {x:Math.max(-DUEL_X,Math.min(DUEL_X,p.x)),z:Math.max(-DUEL_Z,Math.min(DUEL_Z,p.z))};
+    return {x:Math.max(-X,Math.min(X,p.x)),z:Math.max(-Z,Math.min(Z,p.z))};
   }
   const button=e=>e.target.closest('[data-duel-action]');
   const preview=e=>{hovered=button(e)?.dataset.duelAction;};
@@ -182,6 +195,12 @@ export function initBridgeDuel(match,audio){
     if(!interactive())return;
     aim=point(e);
     if(!aim)return;
+    // The right button blocks, like the off hand. With mouse movement it walks.
+    if(e.button===2&&walk&&me.stance){
+      if(armed)armed=null;
+      else cast('guard');
+      return;
+    }
     if(armed&&e.button!==2){cast(armed,aim);return;}
     armed=null;
     capture=e.pointerId;
@@ -198,7 +217,7 @@ export function initBridgeDuel(match,audio){
   };
   field.onlostpointercapture=()=>{capture=null;};
   function release(){
-    held.clear();direction='';armed=queued=hovered=aim=drag=capture=null;
+    held.clear();direction='';armed=queued=hovered=aim=cursor=ahead=drag=capture=null;
     previous=-1;expires=0;
   }
   window.addEventListener('blur',()=>{if(direction)send('stop');release();});
@@ -211,7 +230,10 @@ export function initBridgeDuel(match,audio){
     if(training&&e.key==='Escape'&&!armed){close();return;}
     if(e.repeat||!interactive())return;
     if(moving){held.add(e.code);movement();}
-    else if(action)cast(action,aim);
+    else if(action){
+      if(cursor)aim=project(cursor);
+      cast(action,aim);
+    }
     else armed=null;
   },true);
   window.addEventListener('keyup',e=>{if(held.delete(e.code))movement();},true);
@@ -237,9 +259,9 @@ export function initBridgeDuel(match,audio){
       for(const f of d.fighters.filter(f=>f.team===group)){
         const badge=document.createElement('div');
         badge.className='duel-hero'+(f.seat===0?' mine':'');
-        badge.innerHTML='<div>'+portrait(f.unitId)+'</div><span><b>'+CARDS[f.unitId].name+'</b><i><em></em></i><small></small></span>';
+        badge.innerHTML='<div>'+portrait(f.unitId)+'</div><span><b>'+CARDS[f.unitId].name+'</b><i><u></u><em></em></i><small></small></span>';
         root.append(badge);
-        badges.set(f.seat,{badge,health:badge.querySelector('em'),hp:badge.querySelector('small')});
+        badges.set(f.seat,{badge,health:badge.querySelector('em'),trail:badge.querySelector('u'),hp:badge.querySelector('small')});
       }
     }
     buttons();
@@ -271,13 +293,13 @@ export function initBridgeDuel(match,audio){
     if(queued){
       const {action,target}=queued;
       if(!interactive())queued=null;
-      else if(!me.stun&&!me.cd[action]&&(action==='dash'||!me.recovery))cast(action,target);
+      else if(!me.stun&&!me.cd[action]&&(action==='dash'||action==='guard'||!me.recovery))cast(action,target);
     }
     const before=d.tick<d.start,locked=before||!!d.winner||!me.hp;
     for(const f of d.fighters){
-      const {badge,health,hp}=badges.get(f.seat);
+      const {badge,health,trail,hp}=badges.get(f.seat);
       badge.classList.toggle('fallen',f.hp<=0);
-      health.style.width=Math.max(0,f.hp/f.maxHp*100)+'%';
+      health.style.width=trail.style.width=Math.max(0,f.hp/f.maxHp*100)+'%';
       label(hp,f.hp<=0?'Fallen':Math.ceil(f.hp)+(f.shield>0?' +'+Math.ceil(f.shield):''));
     }
     const seconds=Math.ceil(Math.max(0,(before?d.start:d.end)-d.tick)/10);
@@ -327,12 +349,12 @@ export function initBridgeDuel(match,audio){
         if(b.getAttribute('aria-pressed')!==pressed)b.setAttribute('aria-pressed',pressed);
         // The ultimate starts on a short warmup, separate from its real
         // cooldown. Repaint only when a simulation tick changes the dial.
-        const rest=k==='dash'||k==='r'&&me.ultimateLocked?0:me.recovery||0,dial=cool+'/'+rest;
+        const rest=k==='dash'||k==='guard'||k==='r'&&me.ultimateLocked?0:me.recovery||0,dial=cool+'/'+rest;
         if(b.lastCool!==dial){
           b.lastCool=dial;
           const duration=k==='r'&&d.tick<d.start+kit.r.warmup?kit.r.warmup:kit[k].cooldown;
           b.classList.toggle('recovering',rest>cool);
-          b.style.setProperty('--wait',Math.round(100*(rest>cool?rest/RECOVERY:cool/duration))+'%');
+          b.style.setProperty('--wait',Math.round(100*(rest>cool?rest/recoveryOf(me):cool/duration))+'%');
           label(b.lastElementChild,cool?stamp(cool)+'s':k==='r'?'Ultimate':aimType(kit[k]));
         }
       }
@@ -341,10 +363,19 @@ export function initBridgeDuel(match,audio){
         hovered==='r'&&me.ultimateLocked?'Ultimate locked · Learn one in lane at level 5':
         hovered?kit[hovered].name+' · '+kit[hovered].text:
         before?kit.trait.name+' · '+kit.trait.text:
+        me.stance&&me.riposte?'Riposte! Your next attack hits 60% harder':
+        me.stance?(touch?'Tap Parry when the ring closes on you · Dash out of red circles':(walk?'C or right click':'C')+' to parry when the ring closes on you · Space to dash out of red circles'):
         touch?'Tap to move · Drag a skill to aim and release':(walk?'WASD':'Arrows')+' or click to move · Aim with mouse · Auto attack');
     }
-    const fraction=film||s.syncInterval?undefined:s.accumulator*10;
-    renderer.draw(d,dt,!film&&aim&&me.hp&&!d.winner?{...aim,action:armed||'move'}:null,fraction,film?0:s.syncInterval);
+    if(cursor&&!film)aim=project(cursor);
+    const live=film||training?null:match()?.forecast;
+    if(!live&&(!ahead||aheadOf!==d.tick)){
+      aheadOf=d.tick;
+      ahead=peek(d,training?[0]:duelists(s.muster));
+    }
+    const fraction=film?undefined:live?live.partial:s.accumulator*10;
+    const fresh=renderer.draw(d,dt,!film&&aim&&me.hp&&!d.winner?{...aim,action:armed||'move'}:null,fraction,live?live.next:ahead);
+    if(!film)audio.duelCues(fresh,d);
     return true;
   }
   // The drill has its own clock and never touches a saved match, command
@@ -359,7 +390,7 @@ export function initBridgeDuel(match,audio){
       leaders[0].build=build.slice();
       leaders[3].build=build.map((v,i)=>v?[1,3,1,2,2][i]:0);
     }
-    const s={wave:0,muster:{teamSize:1,leaders,evolution:true,laneTraining:true,duelPacing:true}};
+    const s={wave:0,muster:{teamSize:1,leaders,evolution:true,laneTraining:true,duelPacing:true,swordplay:true}};
     const d=s.muster.interlude=createDuel(s);
     training=document.createElement('dialog');
     training.id='duel-practice';

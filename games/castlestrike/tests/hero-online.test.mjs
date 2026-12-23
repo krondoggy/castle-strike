@@ -4,11 +4,11 @@ import {createReferee} from '../skirmish/friendly-match.js';
 import {liveMatch,replica} from '../skirmish/online.js';
 import {PICK_TICKS,WAVE,matchTick} from '../skirmish/lineup.js';
 import {mirrorDuel} from '../skirmish/duel-combat.js';
-import {RECOVERY} from '../skirmish/duel-skills.js';
+import {recoveryOf} from '../skirmish/duel-skills.js';
 import {recording,playback} from '../skirmish/replay.js';
 import {heroLevel,SPELL_TIER,ULTIMATE_TIER,ULTIMATE_LEVEL} from '../skirmish/lane-training.js';
 
-const draft=5*WAVE;
+const draft=5*WAVE,RECOVERY=recoveryOf({stance:true});
 const pick=id=>({type:'hero',id});
 const duel=(action,x,z)=>({type:'duel',action,...(x===undefined?{}:{x,z})});
 const wire=value=>JSON.parse(JSON.stringify(value));
@@ -116,7 +116,7 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
     return liveMatch(b.poll(seat),{
       send(action,payload){
         const reply=b.handle(seat,action,wire(payload));
-        if(loseReply&&seat===3&&action==='order'){
+        if(loseReply&&seat===3&&action==='duel'){
           loseReply=false;
           throw Error('The order arrived but its reply was lost');
         }
@@ -154,9 +154,11 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
   assert.throws(()=>b.order(0,duel('move',999,0)));
   assert.throws(()=>b.order(3,{...duel('move',1,2),seat:0}));
   assert.throws(()=>b.order(0,{type:'hire',job:'gold'}));
+  // On a connection without delay the page plays at the referee's tick.
+  for(let i=1;i<20;i++)await sync(bridge+i);
   await send(host,duel('move',-6,0));
   await send(guest,duel('move',-5,1));
-  await sync(bridge+1);
+  await sync(bridge+20);
   assert.deepEqual(phase(host).fighters[1].goal,{x:5,z:1});
   assert.deepEqual(phase(guest).fighters[0].goal,{x:-5,z:1});
   // Cross the larger bridge to bring both captains into projectile range.
@@ -164,9 +166,10 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
   await sync(combat);
   await send(host,duel('stop'));
   await send(guest,duel('stop'));
-  // Queue two spells before the first is confirmed. The referee's recovery
-  // drops the second without a warning or a lost connection.
-  for(const action of ['q','w'])assert.ok(guest.command(duel(action,8,0)).ok);
+  // The page knows the recovery at once, before the referee answers.
+  assert.ok(guest.command(duel('q',8,0)).ok);
+  assert.ok(phase(guest).shots.length);
+  assert.equal(guest.command(duel('w',8,0)).ok,false);
   await Promise.resolve();
   await sync(combat+1);
   assert.ok(phase(guest).shots[0].vx>0&&phase(host).shots[0].vx<0);
@@ -193,7 +196,7 @@ test('East-side talents, a lost reply and a duel reward stay mirrored through a 
   assert.equal(guest.command(duel('move',2,3)).ok,false);
   await sync(combat+42,1200);
   assert.deepEqual(connections,[[3,true],[3,false]]);
-  assert.equal(failures.length,1);
+  assert.deepEqual(failures,[]);
   assert.equal(b.poll(0).orders.filter(o=>o.cmd.action==='dash').length,1);
   assert.deepEqual(phase(replica(b.poll(3))),phase(guest));
   await sync(combat+50);
