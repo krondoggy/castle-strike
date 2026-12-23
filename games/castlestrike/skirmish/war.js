@@ -2,6 +2,7 @@ import { RenderBudget } from './render-budget.js';
 import { primeGraphics, yieldToBrowser } from './loading.js';
 import { initOnline } from './lobby.js';
 import { initFriends } from './friend-lobby.js';
+import { initParty } from './party.js';
 import { initHall, initModes, describeOnline, initLadder } from './hall.js';
 import { initHints } from './hints.js';
 import { bindPlacement, bindRecruitDrag, formationHistory, locateMarker } from './placement.js';
@@ -426,6 +427,7 @@ function enter(match){
   $('home').dataset.hint=game.online?leave:game.state.muster.practice&&soloSave?
     'End practice and return to your saved battle.':'Save and return to the main menu.';
   $('home').setAttribute('aria-label',game.online?leave:'Main menu');
+  $('back').textContent=game.friendly&&party?'Back to lobby':'Main menu';
   $('rematch').hidden=!!game.online||!!game.state.muster.practice;
   $('repeat').setAttribute('aria-pressed','false');clearDrag();const s=game.state;
   $('menu').hidden=true;$('arena').inert=false;
@@ -614,11 +616,11 @@ const multiplayer={
   show,briefing,options:()=>({faction,size}),
   rankedResult:result=>hall.result(result),
   // Call back a player who switched tabs during the search.
-  found(){
+  found(news='Match found!'){
     audio.play('wave');
     if(!document.hidden)return;
     const title=document.title;
-    document.title='Match found! · '+title;
+    document.title=news+' · '+title;
     document.addEventListener('visibilitychange',()=>{document.title=title;},{once:true});
   },
   start(match,username){
@@ -636,6 +638,7 @@ const multiplayer={
 };
 const arenaPage=frontier&&document.documentElement.hasAttribute('data-arena');
 const arenaLobby=arenaPage?initOnline(multiplayer):null;
+let party=null;
 $('new').onclick=()=>{
   if (game && !finished) confirmAction('Start over?', 'Your current match will be replaced.', frontier?'New battle':'New skirmish',()=>fresh());
   else fresh();
@@ -651,7 +654,11 @@ $('rematch').onclick=()=>{
   chooseSize(teamSize(game.state));
   fresh(game.state.muster.seed,game.state.muster.picks,game.state.muster.rivals||[]);
 };
-$('back').onclick=()=>{$('result').close();menu();};
+$('back').onclick=()=>{
+  const friends=game.friendly&&party;
+  $('result').close();menu();
+  if(friends)void party.open();
+};
 $('result').oncancel=e=>{e.preventDefault();$('back').click();};
 $('pause').onclick=$('resume').onclick=()=>{
   if (game.togglePause().ok) {updateHud();save();}
@@ -1640,9 +1647,12 @@ if(frontier&&!arenaPage&&arenaHost){
   $('ranked-ai').onclick=()=>visit('online-ai');
   // Friend invites also run on the arena, so they use the same commander.
   $('invite').onclick=()=>visit('invite');
-  if(/^#(invite$|join=)/.test(location.hash))visit(location.hash.slice(1));
+  if(/^#(invite$|join=|party=)/.test(location.hash))visit(location.hash.slice(1));
+}else if(arenaLobby){
+  party=initParty({...multiplayer,...arenaLobby});
 }else if(frontier&&location.protocol!=='file:'&&window.isSecureContext){
-  initFriends({...multiplayer,identity:arenaLobby?.identity});
+  // A copy of the site without an arena connects the two browsers directly.
+  initFriends(multiplayer);
 }
 if(frontier){
   hall=initHall(arenaPage?'':arenaHost||null,arenaLobby?.identity);

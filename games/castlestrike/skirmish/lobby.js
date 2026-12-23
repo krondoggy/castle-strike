@@ -166,7 +166,16 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
         clearInterval(searchTimer);
         $('lobby-content').hidden=true;
         status.textContent='Joining battle…';
-        negotiate(result.match.id,result.me.name,current);
+        negotiate(result.match.id,result.me.name,{
+          current:()=>lobby.open&&current===sequence,
+          close:()=>lobby.close(),
+          fail(message){
+            if(!lobby.open)show(lobby);
+            status.textContent=message;
+            $('retry').hidden=false;
+          },
+          back:openLobby,
+        });
         return;
       }
       if(!poll||unreachable||!data)status.textContent='';
@@ -234,14 +243,15 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
 
   function done(result){
     remember(null);
-    if(result.phase!=='finished')return;
+    if(result.phase!=='finished'||result.friendly)return;
     showCommander(result.me);
     rankedResult(result);
   }
 
   // A challenge reserves two seats. The server starts the clock only
   // when both players have finished the briefing, even after a reload.
-  function negotiate(id,username,session){
+  // screen is the dialog the battle was made in: the ranked or friend lobby.
+  function negotiate(id,username,screen){
     remember(id);
     let waiting=false,action='sync',inFlight=false,poll;
     function choose(next){
@@ -259,16 +269,14 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
       let reply;
       try{reply=await request(current,{id});}
       catch(e){
-        if(!waiting&&(!lobby.open||session!==sequence))return;
+        if(!waiting&&!screen.current())return;
         if(waiting)brief.close();
-        if(!lobby.open)show(lobby);
-        status.textContent=issue(e);
-        $('retry').hidden=false;
+        screen.fail(issue(e));
         return;
       }finally{inFlight=false;}
       if(!waiting){
-        if(!lobby.open||session!==sequence)return;
-        lobby.close();
+        if(!screen.current())return;
+        screen.close();
       }
       const {seat,opponent,phase,ready}=reply;
       if(phase==='waiting'){
@@ -287,7 +295,7 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
       if(waiting)brief.close();
       if(phase!=='playing'){
         done(reply);
-        openLobby(reply.reason);
+        screen.back(reply.reason);
         return;
       }
       const match=liveMatch(reply,{fault,connection:lost=>{$('connection').hidden=!lost;},done});
@@ -349,7 +357,7 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
   // when this tab previously joined a battle.
   const asked=location.hash==='#online-ai'?'solo':location.hash==='#online'?'match':null;
   let rejoin=false;
-  try{rejoin=!/^#(invite|join)/.test(location.hash)&&!!sessionStorage.getItem(onlineKey);}catch{}
+  try{rejoin=!/^#(invite|join|party)/.test(location.hash)&&!!sessionStorage.getItem(onlineKey);}catch{}
   const ready=request('me').then(({me})=>{
     showCommander(me);
     if(!me&&asked)needCommander(asked);
@@ -364,5 +372,5 @@ export function initOnline({show,briefing,options,start,fault,rankedResult,found
     get commander(){return commander;},
     need(then,message){needCommander(then,message);},
   };
-  return {open:openLobby,identity};
+  return {open:openLobby,identity,negotiate};
 }

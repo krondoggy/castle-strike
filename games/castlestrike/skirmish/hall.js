@@ -128,7 +128,7 @@ export function initHall(host,identity){
       'No '+size+'v'+size+' ranked battles yet. Claim the top spot.';
   }
   function live(){
-    const online=data?.online??null,battles=data?data.battles.ranked+data.battles.ai:0;
+    const online=data?.online??null,battles=data?data.battles.ranked+data.battles.ai+(data.battles.friends||0):0;
     $('hall-online').textContent=online===null?'–':online.toLocaleString();
     $('hall-battles').textContent=battles.toLocaleString();
     $('hall-live').classList.toggle('quiet',!online);

@@ -13,6 +13,8 @@ const DISCONNECT_MS = 60_000, RETAIN_MS = 300_000, GAME_MS = 60 * 60_000;
 // anyone waiting for the same battle size will do. Both players must confirm
 // a found match quickly, so a player who walked away can't hold up the other.
 const MATCH_READY_MS = 45_000, MATCH_RANGE = 100, MATCH_WIDEN = 5, MATCH_ANYONE_MS = 60_000, REMATCH_MS = 30_000;
+// Friend lobbies stay open while someone sends the link from another app.
+const PARTY_AWAY_MS = 20_000, PARTY_GONE_MS = 10 * 60_000, MAX_PARTIES = 500, PARTY_SEATS = 2;
 const COOKIE = 'frontier_session';
 // Ranked vs AI: one human captain against an AI tier they have unlocked, in
 // a 1v1 the server simulates. Everyone starts at the first tier, and beating
@@ -98,6 +100,8 @@ export function createArena({
   const recent = new Map(), visitors = new Map();
   // Players looking for a ranked match, and each player's last ranked rival.
   const queue = new Map(), rivals = new WeakMap();
+  // Friend lobbies by id. The first member is the host.
+  const parties = new Map();
   let boardCache = null;
   function limit(key, maximum, time, message) {
     const times = (recent.get(key) || []).filter(t => time - t < 60_000);
@@ -178,7 +182,7 @@ export function createArena({
         .map(({id,from,to,teamSize}) => ({id,from:from.name,to:to.name,teamSize})),
       queue:queue.has(p) ? {teamSize:queue.get(p).teamSize, waited:Math.floor((time - queue.get(p).since) / 1000)} : null,
       searching:formats(n => [...queue].filter(([v,q]) => v !== p && q.teamSize === n).length),
-      match:m ? {id:m.id,teamSize:m.teamSize,solo:!!m.solo,opponent:opponentName(m, p)} : null,
+      match:m ? {id:m.id,teamSize:m.teamSize,solo:!!m.solo,friendly:!!m.party,opponent:opponentName(m, p)} : null,
       tiers:AI_TIERS.map(({name, rating, blurb}) => ({name, rating, blurb})),
     };
   }
@@ -188,6 +192,74 @@ export function createArena({
   function draw() {
     const faction = pick(FACTION);
     return {faction, opponentFaction:pick(FACTION.filter(f => f !== faction))};
+  }
+
+  const seatOf = (g, p) => g.members.find(v => v.p === p);
+  function party(g, p, time) {
+    seatOf(g, p).seen = time;
+    const m = playing.get(p);
+    return {
+      party:{id:g.id, teamSize:g.teamSize, host:g.members[0].p.name, members:g.members.map(v => ({
+        name:v.p.name, faction:v.faction, busy:playing.has(v.p), away:!playing.has(v.p) && time - v.seen >= PARTY_AWAY_MS,
+      }))},
+      match:m?.party === g.id ? {id:m.id} : null,
+    };
+  }
+  // The next member becomes the host. An empty lobby closes.
+  function leaveParty(g, p) {
+    g.members = g.members.filter(v => v.p !== p);
+    if (!g.members.length) parties.delete(g.id);
+  }
+  function partyAction(action, {id, teamSize, faction}, p, time) {
+    const pickFaction = () => check(FACTION.includes(faction), 'Choose a faction.');
+    const pickSize = () => check(FORMATS.includes(teamSize), 'Choose a battle size.');
+    if (action === 'host') {
+      pickFaction();
+      pickSize();
+      check(parties.size < MAX_PARTIES, 'Too many lobbies are open. Try again in a few minutes.', 503);
+      limit('party ' + p.name, 10, time, 'Too many lobbies. Try again in a minute.');
+      // One lobby per commander.
+      for (const g of parties.values()) if (seatOf(g, p)) leaveParty(g, p);
+      const g = {id:randomBytes(8).toString('hex'), teamSize, members:[{p, faction, seen:time}]};
+      parties.set(g.id, g);
+      return party(g, p, time);
+    }
+    const g = parties.get(id);
+    if (action === 'leave') {
+      if (g) leaveParty(g, p);
+      return {};
+    }
+    check(g, 'This lobby has closed. Ask your friend for a new link.', 404);
+    if (action === 'join' && !seatOf(g, p)) {
+      pickFaction();
+      check(g.members.length < PARTY_SEATS, 'This lobby is full.', 409);
+      for (const old of parties.values()) if (seatOf(old, p)) leaveParty(old, p);
+      g.members.push({p, faction, seen:time});
+    }
+    const seat = seatOf(g, p), host = g.members[0] === seat;
+    check(seat, 'You are no longer in this lobby.', 404);
+    if (action === 'arrange' && faction !== undefined) {
+      pickFaction();
+      seat.faction = faction;
+    }
+    if (action === 'arrange' && teamSize !== undefined) {
+      pickSize();
+      check(host, 'Only the host can change the battle size.', 403);
+      g.teamSize = teamSize;
+    }
+    if (action === 'launch') {
+      check(host, 'Only the host can start the battle.', 403);
+      check(g.members.length === PARTY_SEATS, 'Wait for your friend to join.', 409);
+      seat.seen = time;
+      for (const v of g.members) {
+        check(!playing.has(v.p), v.p.name + ' is still in a battle.', 409);
+        check(time - v.seen < PARTY_AWAY_MS, v.p.name + ' is away.', 409);
+      }
+      const [a, b] = g.members;
+      open({party:g.id, teamSize:g.teamSize, faction:a.faction, opponentFaction:b.faction,
+        players:[a.p, b.p], humans:[0,3], difficulty:'normal', edge:0}, time);
+    }
+    return party(g, p, time);
   }
 
   function duel(teamSize, players, time, extra) {
@@ -267,12 +339,14 @@ export function createArena({
   function finish(m, winner, reason, time) {
     if (!active(m)) return;
     const unconfirmed = m.phase === 'waiting';
-    if (winner !== null && m.solo) {
+    // Friend battles never touch ratings.
+    const rated = winner !== null && !m.party;
+    if (rated && m.solo) {
       if (!scoreSolo(m, winner, time)) {
         winner = null;
         reason = 'Rankings unavailable. No rating change.';
       }
-    } else if (winner !== null) {
+    } else if (rated) {
       const index = winner / 3, n = m.teamSize;
       rivals.set(m.players[0], m.players[1]);
       rivals.set(m.players[1], m.players[0]);
@@ -293,7 +367,7 @@ export function createArena({
       }
     }
     m.winner = winner;
-    m.rating = m.players.map(p => m.solo ? p.ai.rating : p.stats[m.teamSize].rating);
+    m.rating = m.players.map(p => m.party ? null : m.solo ? p.ai.rating : p.stats[m.teamSize].rating);
     m.phase = winner === null ? 'cancelled' : 'finished';
     m.reason = reason;
     m.finished = time;
@@ -345,6 +419,12 @@ export function createArena({
     for (const p of queue.keys()) if (!presence.has(p)) queue.delete(p);
     for (const [id,c] of invites) if (time - c.created >= INVITE_MS) invites.delete(id);
     for (const m of matches.values()) advance(m, time);
+    for (const g of parties.values()) {
+      for (const v of g.members) {
+        if (playing.has(v.p)) v.seen = time;
+        else if (time - v.seen >= PARTY_GONE_MS) leaveParty(g, v.p);
+      }
+    }
     pair(time);
   }
 
@@ -382,10 +462,10 @@ export function createArena({
     }
     const {id,teamSize,faction,opponentFaction,seed,humans,difficulty,edge,tier,tick,phase,winner,reason} = m;
     return {
-      id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, matched:!!m.queued, humans, difficulty, edge, tier,
+      id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, matched:!!m.queued, friendly:!!m.party, humans, difficulty, edge, tier,
       faction, opponentFaction, seed, tick,
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,
-      delta:m.delta[index], unlocked:m.unlocked ?? null, rating:m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
+      delta:m.delta[index], unlocked:m.unlocked ?? null, rating:m.party ? null : m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
       // Deliver the committed rating and standings together, even for a
       // commander outside the top ten. Keep regular simulation ticks small.
       ...(phase === 'finished' && {me:publicProfile(p), hall:headlines(time)}),
@@ -412,6 +492,7 @@ export function createArena({
       return lobby(signup(data, req, res, time), time);
     }
     check(p, 'Create a commander first.', 401);
+    if (['host','join','party','arrange','launch','leave'].includes(action)) return partyAction(action, data, p, time);
     if (action === 'unqueue') {
       queue.delete(p);
       return lobby(p, time);
@@ -477,6 +558,7 @@ export function createArena({
     if (m) finish(m, null, 'Battle cancelled by the arena admin. No rating change.', time);
     presence.delete(p);
     queue.delete(p);
+    for (const g of parties.values()) if (seatOf(g, p)) leaveParty(g, p);
     for (const [id, c] of invites) if (c.from === p || c.to === p) invites.delete(id);
   }
   function resetStats(p, board) {
@@ -554,11 +636,11 @@ export function createArena({
   }
   function headlines(time) {
     if (!boardCache || time - boardCache.time > 2000) boardCache = {time, ...standings(BOARD_SIZE)};
-    let ranked = 0, solo = 0;
-    for (const m of matches.values()) if (m.phase === 'playing') m.solo ? solo++ : ranked++;
+    let ranked = 0, solo = 0, friends = 0;
+    for (const m of matches.values()) if (m.phase === 'playing') m.solo ? solo++ : m.party ? friends++ : ranked++;
     return {
       online:Math.max(visitors.size, presence.size + playing.size),
-      battles:{ranked, ai:solo}, boards:boardCache.boards, ai:boardCache.ai,
+      battles:{ranked, ai:solo, friends}, boards:boardCache.boards, ai:boardCache.ai,
     };
   }
 
