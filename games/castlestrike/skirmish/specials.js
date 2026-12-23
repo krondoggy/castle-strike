@@ -312,6 +312,21 @@ export const SPECIALS={
       const victims=circle(5,4);victims.forEach(t=>hit(t,n));shield(u,victims.length*35,5);
     }),
 };
+// Two troops per army hit a whole area. The listed targets take full damage.
+// Everyone else in the wider area takes half, and none of the control
+// effects. `self` centers it on the caster, a length makes it a lane.
+export const AREA={
+  mage:{type:'magic',r:5},gryphon:{type:'magic',r:5.5},
+  demolisher:{type:'siege',r:6.5},tauren:{type:'normal',length:10,width:3},
+  briarshot:{type:'siege',r:5},spore:{type:'poison',r:5.5,self:true},
+  roc:{type:'magic',r:6},stormseer:{type:'magic',r:7},
+  belfry:{type:'siege',r:5.5},templar:{type:'magic',r:5,self:true},
+  graveengine:{type:'magic',r:5.5},frostwyrm:{type:'magic',length:14,width:3.4},
+};
+for(const [id,{type,r,length}] of Object.entries(AREA)){
+  const d=SPECIALS[id],text=d.describe,reach=r?'within '+r+'m':'in a '+length+'m lane';
+  d.describe=n=>text(n)+' Others '+reach+' take half the '+(type==='poison'?'poison.':'damage.');
+}
 export const MAX_SKILL=3;
 export function costOf(id,tier){
   if(tier>=MAX_SKILL||CARDS[id]?.legendary)return null;
@@ -352,7 +367,8 @@ export function castSpecial(s,u,target,tools,raiseFallen){
     return;
   }
   const {nearby,abilityHits,applyStatus,heal}=tools;
-  const victims=new Set(),friends=new Set();
+  const victims=new Set(),friends=new Set(),grazed=new Set();
+  let zone;
   const sortFrom=p=>(a,b)=>distance(p,a)-distance(p,b)||a.id.localeCompare(b.id);
   const foes=(from,r)=>nearby(from,target.team,r,card.canHitAir).sort(sortFrom(from));
   const includeTarget=(list,max)=>[target,...list.filter(t=>t!==target)].slice(0,max);
@@ -408,6 +424,19 @@ export function castSpecial(s,u,target,tools,raiseFallen){
   }else{
     // Only the opening special triggers faction and veteran bonuses.
     d.cast(spell,d.base);
+    const blast=AREA[id];
+    if(blast){
+      const {type,r,length,width}=blast,from=blast.self||length?u:target,span=distance(u,target)||1;
+      const dx=(target.x-u.x)/span,dz=(target.z-u.z)/span;
+      zone=length?{x:u.x,z:u.z,dx,dz,length,width}:{x:from.x,z:from.z,r};
+      for(const t of foes(from,r||length)){
+        const a=t.x-u.x,b=t.z-u.z;
+        if(victims.has(t)||length&&(a*dx+b*dz<=0||Math.abs(a*dz-b*dx)>=width))continue;
+        grazed.add(t);
+        if(type==='poison')applyStatus(t,'poisons',d.base/2,3,{id:u.id+'-special',team:u.team,unitId:id});
+        else abilityHits.push({target:t,damage:d.base/2,type,source:u});
+      }
+    }
     const path=veteran(id,u.branch);
     if(path?.burst)spell.hit(target,path.burst);
     if(path?.guard||path?.mend){
@@ -423,7 +452,7 @@ export function castSpecial(s,u,target,tools,raiseFallen){
     }
     if(card.faction==='storm'&&victims.size){
       const fork=u.tradition==='tempest';
-      const chain=foes(target,fork?6:4).filter(t=>!victims.has(t));
+      const chain=foes(target,fork?6:4).filter(t=>!victims.has(t)&&!grazed.has(t));
       const arcs=chain.slice(0,fork?2:1);
       for(const next of arcs)spell.hit(next,22);
       if(fork&&arcs.length)battleCue(s,'tempest',u,arcs);
@@ -437,7 +466,8 @@ export function castSpecial(s,u,target,tools,raiseFallen){
   const queue=cues.get(s)||[];
   if(queue.length>=96)queue.shift();
   queue.push({unitId:id,sourceId:u.id,at:s.time,source:point(u),tier:u.specialLevel,lesson,name:move.name,style:move.style,
-    targets:[...victims].map(point),allies:[...friends].map(point)});
+    targets:[...victims].map(point),allies:[...friends].map(point),
+    ...(zone?{zone,splash:[...grazed].slice(0,16).map(point)}:{})});
   cues.set(s,queue);
   return lesson;
 }

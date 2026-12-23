@@ -168,5 +168,6 @@ export function takePerspectiveCasts(view){
   const original=originals.get(view);
   if(!mirrors.has(view))return takeCasts(original||view);
   return takeCasts(original).map(c=>({...c,source:point(c.source),
-    targets:c.targets.map(point),allies:c.allies.map(point)}));
+    targets:c.targets.map(point),allies:c.allies.map(point),
+    ...(c.zone?{zone:{...point(c.zone),...(c.zone.length?{dx:-c.zone.dx}:{})},splash:c.splash.map(point)}:{})}));
 }

@@ -494,7 +494,7 @@ const scaled=(id,scale)=>Math.min(62,Math.max(7.5,scale))*HEAVY(id);
 const floor=(a,project,s)=>a.z===undefined?{x:a.x,y:a.y+.7*s}:project({x:a.x,z:a.z,y:.05});
 
 export function paintCast(c,spell,age,scale,project,reduced=false,compact=false){
-  const {unitId:id,source,targets,allies,tier=0,lesson=0,zone}=spell,look=R[id],life=castLife(spell);
+  const {unitId:id,source,targets,allies,tier=0,lesson=0,zone,splash}=spell,look=R[id],life=castLife(spell);
   if(!look||age<0||age>=life)return;
   const u=reduced?.3:age/life,s=scaled(id,scale)*(lesson?.8+lesson*.05:1+tier*.04);
   const p=project(source),foes=targets.map(project),friends=allies.map(project);
@@ -512,7 +512,14 @@ export function paintCast(c,spell,age,scale,project,reduced=false,compact=false)
     FOLLOW[style]?.(e,b,lesson);
     const [name,color]=DEBRIS[look.m];
     b.bits(main,4+lesson,1.2,name,{color,size:.17});
-  }else look.hit(e,b);
+  }else{
+    look.hit(e,b);
+    // The rest of the crowd takes a visibly lighter hit.
+    if(splash){
+      const [name,color]=DEBRIS[look.m];
+      splash.map(project).forEach((a,i)=>{b.glow(a,.9,.6-b.u);if(i<(compact?5:16))b.bits(a,3,.9,name,{color,size:.17,seed:i+3});});
+    }
+  }
   c.restore();
 }
 
