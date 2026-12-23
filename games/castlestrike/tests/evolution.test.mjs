@@ -11,6 +11,8 @@ import { inspectUnit } from '../skirmish/inspection.js';
 import { serviceSheet } from '../skirmish/reports.js';
 import { laneCooldown } from '../skirmish/lane-spells.js';
 import { SPELL_TIER, XP_THRESHOLDS } from '../skirmish/lane-training.js';
+// These checks count exact waves on the original clock, which older saves and
+// replays still use. quick-start.test.mjs covers the 30-second first wave.
 
 const learn=(tier,choice)=>({type:'learn',tier,choice});
 const reward=id=>({type:'reward',id});
@@ -33,7 +35,7 @@ function invalid(g,edit){
 }
 function draft(size=1,ai=false,laneTraining=true){
   const humans=ai?[0]:size===1?[0,3]:[0,1,2,3,4,5];
-  const g=teams({frontier:true,faction:'alliance',opponentFaction:'alliance',teamSize:size,humans,seed:70,laneTraining});
+  const g=teams({quickStart:false,frontier:true,faction:'alliance',opponentFaction:'alliance',teamSize:size,humans,seed:70,laneTraining});
   tick(g,WAVE*5);
   order(g,{type:'hero',id:'cassian'});
   if(!ai)order(g,{type:'hero',id:'paladin'},3);
@@ -154,7 +156,7 @@ test('The lane automatically casts the alternative ultimate without manual input
 
 test('Every alternate ultimate casts from a live lane hero after two attacks with First strike',()=>{
   for(const id of Object.keys(HEROES)){
-    const g=teams({frontier:true,faction:CARDS[id].faction,opponentFaction:'alliance',teamSize:1,humans:[0,3]});
+    const g=teams({quickStart:false,frontier:true,faction:CARDS[id].faction,opponentFaction:'alliance',teamSize:1,humans:[0,3]});
     const s=g.state,m=s.muster;
     tick(g,WAVE*5);
     order(g,{type:'hero',id});

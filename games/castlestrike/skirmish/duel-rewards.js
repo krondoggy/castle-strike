@@ -1,4 +1,4 @@
-import { WAVE } from './campaign.js';
+import { WAVE, QUICK_START, waveAt } from './campaign.js';
 import { ESCORTS } from './siege-workshop.js';
 
 export const REWARD_TICKS=150;
@@ -42,7 +42,7 @@ function grant(s,d,id,creditGold,updateFunds){
 }
 export function chooseReward(s,seat,id,creditGold,updateFunds){
   const d=pendingReward(s.muster);
-  if(!d||d.winner!==team(seat)||!valid(id)||s.muster.tick>=d.wave*WAVE+REWARD_TICKS)
+  if(!d||d.winner!==team(seat)||!valid(id)||s.muster.tick>=waveAt(s.muster,d.wave)+REWARD_TICKS)
     return {ok:false,message:'No reward available.'};
   if(id==='fortification'&&!canRepair(s,d.winner))return {ok:false,message:'Your defenses are at full health.'};
   grant(s,d,id,creditGold,updateFunds);
@@ -62,7 +62,7 @@ export function rewardTick(s,spawn,creditGold,updateFunds){
   if(!d||d.winner==='draw')return;
   if(!d.reward){
     const assisted=m.humans.some(i=>team(i)===d.winner);
-    if(assisted&&m.tick<d.wave*WAVE+REWARD_TICKS)return;
+    if(assisted&&m.tick<waveAt(m,d.wave)+REWARD_TICKS)return;
     grant(s,d,assisted?'banner':botReward(s,d),creditGold,updateFunds);
   }
   if(d.remaining&&m.tick<=d.picked+WAVE){
@@ -79,11 +79,11 @@ export function validRewards(s){
   const m=s.muster,active=new Map();
   for(const d of m.duels||[]){
     if(d.reward===undefined){
-      if(d.picked!==undefined||d.remaining!==undefined||m.evolution&&d.winner!=='draw'&&m.tick>=d.wave*WAVE+REWARD_TICKS)return false;
+      if(d.picked!==undefined||d.remaining!==undefined||m.evolution&&d.winner!=='draw'&&m.tick>=waveAt(m,d.wave)+REWARD_TICKS)return false;
       continue;
     }
     if(!m.evolution||!valid(d.reward)||d.winner==='draw'||!Number.isInteger(d.picked)||
-        d.picked<d.wave*WAVE||d.picked>Math.min(m.tick,d.wave*WAVE+REWARD_TICKS))return false;
+        d.picked<waveAt(m,d.wave)||d.picked>Math.min(m.tick,waveAt(m,d.wave)+REWARD_TICKS))return false;
     if(d.reward==='reinforcements'){
       if(!Number.isInteger(d.remaining)||d.remaining<0||d.remaining>2)return false;
       active.set(d.wave,2-d.remaining);
@@ -99,7 +99,7 @@ export function validRewards(s){
     }
     if(u.boon!==undefined){
       if(!['arcane','banner'].includes(u.boon)||u.summonedBy||u.boon==='arcane'&&!u.hero)return false;
-      const wave=Math.round((s.time-u.age+.1)*10/WAVE);
+      const wave=Math.round(((s.time-u.age+.1)*10+(m.quickStart?QUICK_START:0))/WAVE);
       if(!m.duels?.some(d=>d.winner===u.team&&d.reward===u.boon&&wave>d.wave&&wave<=d.wave+m.teamSize))return false;
     }
   }

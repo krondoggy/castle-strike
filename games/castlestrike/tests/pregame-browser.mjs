@@ -29,7 +29,7 @@ try{
     await page.click('#begin');
     await page.waitForSelector('#pregame[open]');
     const first=await count(page);
-    assert.ok(first>15&&first<=20);
+    assert.ok(first>25&&first<=30);
     await page.waitForFunction(first=>Number(document.getElementById('pregame-clock').textContent)<first,first);
     // Nothing runs and nothing can be bought behind the instructions.
     await page.keyboard.press('k');
@@ -53,11 +53,11 @@ try{
       await page.keyboard.press('Escape');
     }else if(name==='phone'){
       // Left alone, the battle starts by itself.
-      await page.waitForSelector('#pregame',{state:'hidden',timeout:40000});
+      await page.waitForSelector('#pregame',{state:'hidden',timeout:50000});
     }else await page.click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.state.muster.tick>0);
-    assert.equal(await page.textContent('#clock-label'),'Starts in');
-    // Reading the instructions took nothing from the first wave's 35 seconds.
+    assert.equal(await page.textContent('#clock-label'),'First wave');
+    // Reading the instructions took nothing from the first wave's 30 seconds.
     assert.ok(await tick(page)<100);
     assert.ok(await page.evaluate(()=>castleStrike.game.command({type:'hire',job:'gold'}).ok));
     if(name==='desktop'){

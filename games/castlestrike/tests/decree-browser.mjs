@@ -2,7 +2,8 @@
 // order of the scrolls, that they never block a press, and that they fit.
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-import {WAVE} from '../skirmish/lineup.js';
+import {waveAt} from '../skirmish/campaign.js';
+const at=wave=>waveAt({quickStart:true},wave);
 import {OATHS} from '../skirmish/lore.js';
 
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
@@ -45,7 +46,7 @@ async function run([width,height,size,battle,faction,pick]){
     }
   },tick);
   const scroll=kind=>page.waitForSelector('#royal-decree[data-kind='+kind+']:visible');
-  await until(5*WAVE);await page.waitForSelector('#hero-choice[open]');
+  await until(at(5));await page.waitForSelector('#hero-choice[open]');
   assert.match(await page.textContent('#hero-duel-note'),/King .* duel at wave 20/);
   await click('[data-hero-pick='+pick+']');
   assert.ok((await page.textContent('.draft-oath')).includes(OATHS[pick]));
@@ -58,9 +59,9 @@ async function run([width,height,size,battle,faction,pick]){
   }
   await click('#hero-claim');await scroll('oath');await fits('#royal-decree');await snap('oath');
   if(battle&&await page.evaluate(()=>document.querySelector('#field').classList.contains('editing')))await page.keyboard.press('f');
-  await until(18*WAVE+5);await scroll('rumor');await fits('#royal-decree');await snap('rumor');
+  await until(at(18)+5);await scroll('rumor');await fits('#royal-decree');await snap('rumor');
   assert.ok(await page.isHidden('#duel-call'));
-  await until(19*WAVE+5);await scroll('decree');await fits('#royal-decree');
+  await until(at(19)+5);await scroll('decree');await fits('#royal-decree');
   assert.match(await page.textContent('#royal-decree'),/have decided\. A duel will be fought between champions/);
   assert.equal(await page.locator('#royal-decree .decree-face').count(),2*size);
   assert.ok(await page.evaluate(()=>{
@@ -87,8 +88,8 @@ async function run([width,height,size,battle,faction,pick]){
     await page.waitForTimeout(500);
   }
   await snap('ground');
-  await until(20*WAVE-85);await scroll('summon');await fits('#royal-decree');await snap('summon');
-  await until(20*WAVE);
+  await until(at(20)-85);await scroll('summon');await fits('#royal-decree');await snap('summon');
+  await until(at(20));
   await page.waitForSelector('#duel-field canvas:visible');
   assert.ok(await page.isHidden('#royal-decree'));
   await page.evaluate(()=>{

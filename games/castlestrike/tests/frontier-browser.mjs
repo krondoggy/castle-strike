@@ -58,7 +58,7 @@ async function check(width,height,touch){
   }),[true,false,false]);
   await click('#new');
   assert.ok(await page.isVisible('#briefing[open]'));
-  assert.match(await page.innerText('#brief-timing'),/35/);
+  assert.match(await page.innerText('#brief-timing'),/30s.*35|30s.*105/);
   assert.ok(await page.locator('#briefing').evaluate(el=>el.scrollWidth<=el.clientWidth));
   await shot('briefing');
   // Give the 10 Hz simulation several ticks. Reading the briefing must not
@@ -76,7 +76,7 @@ async function check(width,height,touch){
   await click('#pregame-start');
   await ready();
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.teamSize),3);
-  assert.equal(await page.textContent('#clock-label'),'Starts in');
+  assert.equal(await page.textContent('#clock-label'),'First wave');
   assert.equal(await page.textContent('#wave-number'),'1');
   assert.match(await page.textContent('#clock'),/^00:[0-3]\d$/);
   assert.equal(await page.textContent('#march'),'Set formation');

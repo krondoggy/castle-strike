@@ -6,11 +6,13 @@ import {MAX_HOUSES,population,populationLimit} from '../skirmish/frontier.js';
 import {practiceBattle} from '../skirmish/formation-library.js';
 import {XP_THRESHOLDS,ULTIMATE_LEVEL,ULTIMATE_TIER} from '../skirmish/lane-training.js';
 import {RECOVERY} from '../skirmish/duel-skills.js';
+// These checks count exact waves on the original clock, which older saves and
+// replays still use. quick-start.test.mjs covers the 30-second first wave.
 
 const pick=id=>({type:'hero',id});
 const recruit=(slot,id='footman')=>({type:'recruit',slot,id});
 const duel=(action,x,z)=>({type:'duel',action,x,z});
-const threeAside=()=>teams({frontier:true,teamSize:3,seed:111,humans:[0,1,2,3,4,5],
+const threeAside=()=>teams({quickStart:false,frontier:true,teamSize:3,seed:111,humans:[0,1,2,3,4,5],
   faction:'alliance',opponentFaction:'alliance',allies:['storm','horde']});
 function order(g,cmd,seat=0){
   const result=g.command(cmd,seat);
@@ -37,7 +39,7 @@ function lane(g){
 }
 
 test('Wave five freezes combat, workers and AI for exactly 20 seconds, even across a save',()=>{
-  const g=teams({frontier:true,teamSize:1,seed:123,opponentFaction:'storm'});
+  const g=teams({quickStart:false,frontier:true,teamSize:1,seed:123,opponentFaction:'storm'});
   order(g,{type:'hire',job:'gold'});
   order(g,{type:'hire',job:'lumber'});
   order(g,recruit(35));
@@ -183,7 +185,7 @@ function uninterrupted(g){
 }
 
 test('Legacy saves keep purchased heroes and skip draft and duel rounds',()=>{
-  const g=teams({frontier:true,teamSize:1,heroDraft:false,opponentFaction:'alliance',humans:[0,3]});
+  const g=teams({quickStart:false,frontier:true,teamSize:1,heroDraft:false,opponentFaction:'alliance',humans:[0,3]});
   for(const seat of [0,3]){
     const l=g.state.muster.leaders[seat];
     l.gold=9000;l.lumber=2000;

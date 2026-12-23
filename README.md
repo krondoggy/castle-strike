@@ -2,7 +2,7 @@
 
 [Play Castle Strike](https://krondoggy.github.io/castle-strike/) · [Player guide](games/castlestrike/skirmish/README.md)
 
-Choose 1v1, 2v2 or 3v3. Defend four towers and a shared castle. One commander per side marches every 35 seconds, so your army deploys every 35, 70 or 105 seconds. Each new match opens with a short briefing before the clock starts.
+Choose 1v1, 2v2 or 3v3. Defend four towers and a shared castle. The first wave marches after 30 seconds. After that, one commander per side marches every 35 seconds, so your army deploys every 35, 70 or 105 seconds. Each new match opens with a short briefing before the clock starts.
 
 In **vs AI → Custom battle**, choose any mix of friendly and enemy factions, including mirror matches. Leave slots on **Auto** for a surprise. The briefing offers three openings. **Manual** starts with one house, 10 population spaces and no workers. **Economy** hires a miner and a woodcutter and recruits one frontliner. **Vanguard** hires a miner and recruits a frontliner and a ranged troop. Both presets use the normal treasury and population limits.
 

@@ -4,9 +4,11 @@ import {teams,resume,WAVE} from '../skirmish/lineup.js';
 import {TROOPS} from '../skirmish/armies.js';
 import {ESCORTS} from '../skirmish/siege-workshop.js';
 import {inspectUnit} from '../skirmish/inspection.js';
+// These checks count exact waves on the original clock, which older saves and
+// replays still use. quick-start.test.mjs covers the 30-second first wave.
 
 function battle(faction='alliance'){
-  const game=teams({frontier:true,teamSize:1,humans:[0,3],faction,opponentFaction:'horde'});
+  const game=teams({quickStart:false,frontier:true,teamSize:1,humans:[0,3],faction,opponentFaction:'horde'});
   const s=game.state,l=s.muster.leaders[0];
   l.keep=2;
   l.gold=s.gold=5000;

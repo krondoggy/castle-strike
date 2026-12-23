@@ -38,16 +38,16 @@ test('Skirmish and Frontier keep their own economies and commands',()=>{
   }
 });
 
-test('The first pair marches automatically at 35 seconds, even with an empty formation',()=>{
+test('The first pair marches automatically at 30 seconds, even with an empty formation',()=>{
   const g=create(),s=g.state;
   assert.equal(s.status,'playing');
   assert.equal(s.muster.timedStart,true);
   assert.equal(s.wave,0);
-  assert.equal(timeToWave(s),35);
-  assert.equal(timeToTurn(s),35);
+  assert.equal(timeToWave(s),30);
+  assert.equal(timeToTurn(s),30);
   assert.equal(g.command({type:'start'}).ok,false);
   assert.equal(g.togglePause().ok,false);
-  g.update(34.9);
+  g.update(29.9);
   assert.equal(s.units.length,0);
   assert.equal(s.wave,0);
   assert.equal(timeToWave(s),.1);
@@ -76,7 +76,7 @@ test('The first pair marches automatically at 35 seconds, even with an empty for
 
 test('Troops placed during the countdown join wave one without starting it early',()=>{
   const g=create();
-  g.update(34.9);
+  g.update(29.9);
   placeGuard(g);
   assert.equal(g.command({type:'start'}).ok,false);
   order(g,'sell',{slot:0});

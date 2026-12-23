@@ -10,7 +10,7 @@ import { autoCast, castAlternate, validLaneSpells } from './lane-spells.js';
 import { learn, trainBot, validBuild, activeBuild, trainHero, refreshHero } from './evolution.js';
 import { training, validTraining, hasUltimate, awardExperience, heroLevel } from './lane-training.js';
 import { chooseReward, rewardTick, rotationReward, validRewards } from './duel-rewards.js';
-import { WAVE, BRIDGE_GUNS, bombard, validChallenge, validRequest, requestAlly } from './campaign.js';
+import { WAVE, waveAt, waveOf, ticksToWave, BRIDGE_GUNS, bombard, validChallenge, validRequest, requestAlly } from './campaign.js';
 import { fallen as feedEngines, raise, validLegends } from './legendary-siege.js';
 import { tradition, TRADITIONS, validTradition, combatTradition, marchShield, SANCTUARY, FEAST } from './traditions.js';
 import { commandAI, heroFor, planOrders, playerLeads } from './commanders.js';
@@ -76,7 +76,8 @@ function layout(old=false,towerZ=TOWER_Z,gates=false){
     ];
   });
 }
-export const timeToWave = s => (WAVE-s.muster.tick%WAVE)/10;
+export const timeToWave = s => ticksToWave(s.muster)/10;
+export const firstWave = m => waveAt(m,1)/10;
 // A teammate's view renumbers the seats so the local player is always first.
 // turn is that view's offset into the marching order. A real match has none.
 export const marchPair = (s,wave=s.wave) => (wave-1+teamSize(s)+(s.muster?.turn||0))%teamSize(s);
@@ -129,7 +130,7 @@ export function factionsFor(faction,seed,allies=[],opponentFaction,rivals=[]){
   const friendly=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:pick());
   return [faction,...friendly,...east.map(f=>FACTION.includes(f)?f:pick())];
 }
-function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining) {
+function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining) {
   if(!validSeats(size,humans))throw Error('Choose valid teams and human seats.');
   if(opponentFaction!==undefined&&!FACTION.includes(opponentFaction))throw Error('Choose an opposing faction.');
   if(!EDGE_THINK[edge])throw Error('Choose a valid AI tier.');
@@ -162,8 +163,9 @@ function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDra
     if(heroDraft&&oneHero)s.muster.oneHero=true;
     if(heroDraft&&evolution)s.muster.evolution=true;
     if(battlePlans)s.muster.battlePlans=true;
-    // The first 35 seconds are a live gathering and formation phase.
+    // Before the first wave comes a live gathering and formation phase.
     s.muster.timedStart=true;
+    if(quickStart)s.muster.quickStart=true;
     s.status='playing';
     s.muster.leaders.forEach(foundKeep);
   }
@@ -292,6 +294,7 @@ function validate(s) {
   check(m.edge===undefined||Number.isInteger(m.edge)&&m.edge>0&&m.edge<EDGE_THINK.length);
   check(m.frontier===undefined||m.frontier===true);
   check(m.timedStart===undefined||m.frontier&&m.timedStart===true);
+  check(m.quickStart===undefined||m.quickStart===true&&m.timedStart);
   // Old saves waiting for a manual start enter the new opening. Matches
   // already in progress keep the original wave 1 at t=0 and its rotation.
   if(m.frontier&&s.status==='preparation'){
@@ -299,7 +302,7 @@ function validate(s) {
     m.timedStart=true;s.status='playing';s.paused=false;
   }
   check(FACTION.includes(s.faction)&&FACTION.includes(s.enemyFaction)&&!s.roster.length&&!s.enemyRoster.length);
-  check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+(m.timedStart?0:1)));
+  check(s.wave===(s.status==='preparation'?0:waveOf(m)+(m.timedStart?0:1)));
   if(opening(s))check(s.status==='playing'&&!s.paused&&!s.units.length);
   check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log));
   check(validForts(s));
@@ -332,7 +335,7 @@ function validate(s) {
   if(m.breakTicks!==undefined)check(m.heroDraft&&int(m.breakTicks,1000000)&&s.wave>=5);
   if(m.interlude!==undefined){
     const d=m.interlude;
-    check(d&&m.heroDraft&&!m.practice&&m.tick===s.wave*WAVE&&d.wave===s.wave);
+    check(d&&m.heroDraft&&!m.practice&&m.tick===waveAt(m,s.wave)&&d.wave===s.wave);
     if(d.kind==='pick')check(s.wave===5&&int(d.tick,PICK_TICKS-1)&&d.duration===PICK_TICKS);
     else check(d.kind==='duel'&&isDuelWave(s.wave)&&validateDuel(d,s));
   }
@@ -852,7 +855,7 @@ function attach({state:s,spawn,teamLimit}) {
       const level=botDifficulty(i);
       leaders[i].aiAt=m.tick+(level==='hard'&&i>=3?EDGE_THINK[m.edge||0]:{easy:64,normal:20,hard:8}[level]);
     }
-    if(m.tick%WAVE===0)deploy();
+    if(ticksToWave(m)===WAVE)deploy();
     if(m.gates)advanceGates(s);
   }
   // Frontier commanders make their first paid hire on the simulation clock.
@@ -943,7 +946,7 @@ function attach({state:s,spawn,teamLimit}) {
   return {command,tick,interlude,planMarch:march,cast,canActivate,onSummon,onDeath,record:ledger.record,modifyHits:hits,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,
     // Focused siege brings down exposed defenses sooner. Wait for the
     // first bridge duel before accelerating damage to fortifications.
-    escalationAt:m.battlePlans&&m.heroDraft&&!m.practice?20*WAVE/10:undefined,
+    escalationAt:m.battlePlans&&m.heroDraft&&!m.practice?waveAt(m,20)/10:undefined,
     objectives:m.objectives?tools=>resolveObjective(s,tools):undefined,
     bastions:m.strongholds?tools=>stepBastions(s,tools):undefined,
     capturePressure:()=>bridgeState(s).pressure,enemyControlMessage:'The enemy secured the bridge.',
@@ -966,16 +969,16 @@ function wrap(game){
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};
 }
 export function teams({faction='alliance',difficulty='normal',seed=42,allies=[],frontier=false,
-  teamSize=3,humans=[0],opponentFaction,edge=0,rivals=[],heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining}={}){
-  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge,rivals,heroDraft,gates,strongholds,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps)}));
+  teamSize=3,humans=[0],opponentFaction,edge=0,rivals=[],heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining}={}){
+  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge,rivals,heroDraft,gates,strongholds,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps,quickStart)}));
 }
 export function resume(json){return wrap(restoreGame(json,rules));}
 
 // Offline tournament runner. Use the same wallets, workers, choices and
 // combat clock as a normal match. No player orders can be injected.
-export function autobattle({faction,opponentFaction,difficulty='normal',seed=42,edge=0,teamSize=1,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining}){
+export function autobattle({faction,opponentFaction,difficulty='normal',seed=42,edge=0,teamSize=1,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining}){
   return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>{
-    setup(s,[],true,teamSize,[0],opponentFaction,edge,[],true,true,true,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps);
+    setup(s,[],true,teamSize,[0],opponentFaction,edge,[],true,true,true,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps,quickStart);
     s.muster.humans=[];
   }}));
 }

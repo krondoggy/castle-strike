@@ -5,8 +5,10 @@ import { captureFormation, parseFormation, practiceBattle, queueFormation } from
 import { createReferee } from '../skirmish/friendly-match.js';
 import { replica } from '../skirmish/online.js';
 import { recording, playback } from '../skirmish/replay.js';
+// These checks count exact waves on the original clock, which older saves and
+// replays still use. quick-start.test.mjs covers the 30-second first wave.
 
-const game=opts=>teams({frontier:true,teamSize:1,faction:'alliance',seed:33,...opts});
+const game=opts=>teams({quickStart:false,frontier:true,teamSize:1,faction:'alliance',seed:33,...opts});
 const buy=(slot,id='footman')=>({type:'recruit',slot,id});
 const plan=(slot,id,group)=>({type:'tactic',slot,id,...(group===undefined?{}:{group})});
 function issue(g,cmd){

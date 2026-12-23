@@ -1,11 +1,11 @@
-import { WAVE, teamSize, matchTick } from './lineup.js';
+import { WAVE, firstWave, teamSize, matchTick } from './lineup.js';
 import { PEASANT_COST, opening } from './frontier.js';
 import { TROOPS } from './armies.js';
 
 // Every new battle holds its clock at zero while the players read the
 // instructions. The hold never enters the simulation, so replays and saved
 // battles are the same with or without it.
-export const PREGAME_MS=20_000;
+export const PREGAME_MS=30_000;
 
 // Shared by the arena and the friend host. The battle starts when the
 // countdown ends, or as soon as every player still here has closed it.
@@ -78,10 +78,10 @@ export function initPregame({show,portrait,onStart}){
       set('pregame-crew',peasants.length?'Hire more peasants':'Hire peasants');
       set('pregame-crew-note','Open your town and hire them for '+PEASANT_COST+' gold each. Miners bring in gold and woodcutters bring in lumber.');
       set('pregame-line',slots.some(Boolean)?'Add to your formation':'Build your formation');
-      set('pregame-march-note','The first wave leaves '+WAVE/10+' seconds after the battle starts. Your troops march again every '+every+' seconds.');
+      set('pregame-march-note','The first wave leaves '+firstWave(m)+' seconds after the battle starts. Your troops march again every '+every+' seconds.');
       set('pregame-start',together?'I’m ready':'Start now');
-      set('pregame-status',together?'The battle starts for everyone when all players are ready or the countdown ends.':
-        'The battle starts when you close this or the countdown ends.');
+      set('pregame-status',together?'Buying opens for everyone when the battle starts.':
+        'Buying opens when the battle starts.');
       if(!next.online||!next.pregame.closed)show(dialog);
       draw();
     },

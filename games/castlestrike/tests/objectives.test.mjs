@@ -4,7 +4,9 @@ import { assignedFlank, shrineBoost, resolveObjective, mineIncome } from '../ski
 import { pointOf, ROW_SPACING } from '../skirmish/board.js';
 import { inspectUnit } from '../skirmish/inspection.js';
 import {teams,resume,WAVE} from '../skirmish/lineup.js';
-const game=(teamSize=1,opts={})=>teams({frontier:true,teamSize,humans:[0,1,2,3,4,5].filter(i=>i%3<teamSize),opponentFaction:'alliance',heroDraft:false,...opts});
+// These checks count exact waves on the original clock, which older saves and
+// replays still use. quick-start.test.mjs covers the 30-second first wave.
+const game=(teamSize=1,opts={})=>teams({quickStart:false,frontier:true,teamSize,humans:[0,1,2,3,4,5].filter(i=>i%3<teamSize),opponentFaction:'alliance',heroDraft:false,...opts});
 function place(g,slots,i=0){
   const s=g.state,l=s.muster.leaders[i];
   l.gold=5000;l.lumber=2000;s.gold=s.muster.leaders[0].gold;s.enemy.gold=s.muster.leaders[3].gold;

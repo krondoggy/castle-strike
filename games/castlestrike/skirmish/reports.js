@@ -10,7 +10,7 @@ import { typeIcon } from '../src/unit-types.js';
 import { FORMS, heroPath, capstone } from './heroes.js';
 import { fighterKit, laneUltimate, options } from './evolution.js';
 import { REWARDS } from './duel-rewards.js';
-import { WAVE } from './campaign.js';
+import { waveAt } from './campaign.js';
 import { TACTICS } from './battle-plans.js';
 import { BASICS, laneCooldown, laneEffect } from './lane-spells.js';
 import { abilityIcon } from './ability-art.js';
@@ -122,7 +122,7 @@ function battleHistory(s){
   }
   for(const d of s.muster.duels||[]){
     const win=d.winner==='draw'?'Duel drawn':(d.winner==='player'?'West':'East')+' won the duel';
-    milestones.push({time:d.wave*WAVE/10,wave:d.wave,label:win+(d.reward?' · '+REWARDS[d.reward].name:'')});
+    milestones.push({time:waveAt(s.muster,d.wave)/10,wave:d.wave,label:win+(d.reward?' · '+REWARDS[d.reward].name:'')});
   }
   milestones.sort((a,b)=>a.time-b.time);
   const waves=events.filter(e=>!e.kind);
