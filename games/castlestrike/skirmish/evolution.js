@@ -1,4 +1,4 @@
-import { DUEL_SKILLS } from './duel-skills.js';
+import { DUEL_SKILLS, PACE } from './duel-skills.js';
 import { HEROES, deployHero } from './heroes.js';
 import { ALTERNATES, describeUltimate } from './alternate-ultimates.js';
 import { training, points, study, studyBot, ULTIMATE_TIER, SPELL_TIER, ULTIMATE_LEVEL, heroLevel } from './lane-training.js';
@@ -23,7 +23,7 @@ const spec=[
   node('Invoker','Reduce basic spell cooldowns by 12%.'),
 ];
 const legendary=[
-  node('First strike','Use your lane ultimate after 2 attacks. Duel ultimate cooldown drops by 30%.'),
+  node('First strike','Use your lane ultimate after 2 attacks. Duel ultimate cooldown drops by 60%.'),
   node('Second wind','Casting your ultimate also heals you for 55 HP in a duel or 65 in lane.'),
   node('War cry','Casting your ultimate rallies you for 4s, speeding up your attacks.'),
 ];
@@ -108,14 +108,19 @@ const health={linnet:-115,varka:-110,ilyra:-115,aurelia:-75,sylva:-95,mira:-75,c
   razka:50,rowth:85,sera:45,mogran:65,faelan:105,drogan:65,tor:40,vargul:80,ossian:80,iselle:75,
   paladin:40,blademaster:40,fenrik:40,garron:40,nyxara:-35,vesper:-30};
 const power={linnet:-7,varka:-5,ilyra:-5,faelan:5,drogan:4,tor:5,iselle:3,fenrik:4,rowth:6,sera:5,mogran:6};
+// Slower spells favor steady basic damage and healing. Offset that in new
+// duels with health alone, leaving every spell and lane stat unchanged.
+const pacedHealth={paladin:-70,aurelia:-70,cassian:105,bryn:-25,lucan:-140,blademaster:60,varka:-50,drogan:50,
+  razka:-55,mogran:105,deathknight:-75,nyxara:40,vargul:-5,vesper:-25,ossian:-90,sylva:-130,faelan:45,linnet:-65,
+  mira:-110,rowth:10,tor:70,orrin:140,skadi:70,fenrik:-5,iselle:-135,sera:20,cael:115,ilyra:90,garron:55};
 const stride={faelan:.43,drogan:.43,tor:.445,iselle:.435,blademaster:.47,ossian:.43,mogran:.40,garron:.42,rowth:.42};
 export function fighterKit(f){
-  const id=f.unitId,b=f.build,original=DUEL_SKILLS[id];
+  const id=f.unitId,original=DUEL_SKILLS[id],b=f.build||(f.paced?emptyBuild():undefined);
   if(!b||!original)return original;
-  const key=id+'/'+b.join('');
+  const key=id+'/'+b.join('')+(f.paced?'/paced':'');
   if(kits.has(key))return kits.get(key);
   const k={...original};
-  const stats=trainHero({maxHp:k.maxHp+(health[id]||0),damage:k.attackDamage+(power[id]||0),
+  const stats=trainHero({maxHp:k.maxHp+(health[id]||0)+(f.paced&&pacedHealth[id]||0),damage:k.attackDamage+(power[id]||0),
     attackSpeed:k.interval,range:k.range,speed:stride[id]||k.speed},b);
   Object.assign(k,{maxHp:stats.maxHp,attackDamage:stats.damage,interval:Math.round(stats.attackSpeed),range:stats.range,speed:stats.speed});
   for(const [j,action] of basics.entries()){
@@ -133,10 +138,14 @@ export function fighterKit(f){
     const alt=ALTERNATES[id];
     k.r={...alt,text:describeUltimate(alt),cooldown:r.cooldown,warmup:r.warmup};
   }
-  if(b[4]===1)k.r.cooldown=Math.round(r.cooldown*.7);
+  // Paced ultimates start at twice the length. A smaller cut would rarely
+  // earn a second cast before the duel ends.
+  if(b[4]===1)k.r.cooldown=Math.round(r.cooldown*(f.paced?.4:.7));
   if(b[4]===2)k.r.selfHeal=(k.r.selfHeal||0)+55;
   if(b[4]===3)k.r.selfRally=Math.max(40,k.r.selfRally||0);
   if(b[4])k.r.text+=' '+legendary[b[4]-1].name+'.';
+  if(f.paced)for(const [action,pace] of Object.entries(PACE))
+    k[action]={...k[action],cooldown:Math.round(k[action].cooldown*pace)};
   kits.set(key,k);
   return k;
 }

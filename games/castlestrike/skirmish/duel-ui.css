@@ -75,6 +75,7 @@ body #duel-leave{font:750 11px Inter,sans-serif;min-height:29px;color:#ffe2bb;pa
   background:conic-gradient(#040718bd var(--wait,0%),transparent 0)}
 #duel-actions button[aria-pressed=true]{outline:2px solid #ffda79;outline-offset:1px;box-shadow:inset 0 0 15px var(--ink)}
 #duel-actions button[aria-pressed=true] .spell-rune{box-shadow:0 0 0 1px #fff8d0,0 0 12px var(--ink)}
+#duel-actions button.recovering{filter:brightness(.8)}
 #duel-actions button:disabled{color:#d7d1c5;filter:none}
 #duel-actions kbd{min-width:19px;padding:2px 4px;text-align:center;
   color:#fff1c9;border:1px solid #ac8959;border-radius:3px;background:linear-gradient(#352b25,#120f13);

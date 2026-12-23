@@ -301,6 +301,7 @@ To try any of the 30 heroes, choose a faction in the main menu and open **Heroes
 
 - Move with **WASD**, arrow keys, a click or a tap. Hold and drag on the bridge to steer.
 - Aim with the mouse and press **Q**, **E** or **F** to cast. A learned ultimate on **R** warms up for four seconds. **Space** dashes toward your aim. Hover a spell or the passive to see its effect.
+- Choose each cast carefully. Basic spells recharge in about 6 to 15 seconds, ultimates in about 30 and dash in 7. After any spell your hero needs one second before the next. Dash and basic attacks still work during that second. A key pressed just before a spell is ready casts it as soon as it can. Talents can shorten the recharge times.
 - Select **WASD ⇄** to use **Q W E R** for spells and move with clicks or arrow keys. The game remembers your preference.
 - On touch, drag a skill onto a target and release, or tap the skill and then its target. Self-casts take one tap.
 - Take cover behind pillars to block basic attacks and projectiles. Break them with spells or aim a ground effect behind them. Leave glowing vents before they erupt to avoid a slow and armor break.

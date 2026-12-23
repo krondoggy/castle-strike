@@ -149,6 +149,10 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
         return;
       }
       if(data.phase==='cancelled'||data.phase==='finished'){finish(data);return;}
+      // A second spell can be queued before the first one is confirmed.
+      // Drop it if the hero is still recovering, without a camp warning.
+      for(let i=pending.length-1;i>=0;i--)
+        if(pending[i].type==='duel'&&!game.preview(pending[i]).ok)pending.splice(i,1);
       if(pending.some(cmd=>!game.preview(cmd).ok)){
         pending.length=0;
         game.reset();

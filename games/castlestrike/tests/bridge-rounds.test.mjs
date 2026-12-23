@@ -5,6 +5,7 @@ import {CAPACITY} from '../skirmish/board.js';
 import {MAX_HOUSES,population,populationLimit} from '../skirmish/frontier.js';
 import {practiceBattle} from '../skirmish/formation-library.js';
 import {XP_THRESHOLDS,ULTIMATE_LEVEL,ULTIMATE_TIER} from '../skirmish/lane-training.js';
+import {RECOVERY} from '../skirmish/duel-skills.js';
 
 const pick=id=>({type:'hero',id});
 const recruit=(slot,id='footman')=>({type:'recruit',slot,id});
@@ -134,12 +135,16 @@ test('3v3 duels at waves 20 and 30 preserve active casts, lane state and both cl
     order(g,duel('move',-4,0));
     advance(g,d.start);
     order(g,duel('q',9,0));
-    order(g,duel('w',9,0));
-    order(g,duel('e',8,-1));
-    assert.equal(g.command(duel('r',8,0)).ok,false);
+    assert.equal(g.command(duel('w',9,0)).ok,false);
     order(g,duel('dash',3,-2));
-    assert.ok(d.shots.length&&d.zones.length&&d.fighters[0].cd.dash);
+    assert.ok(d.shots.length&&d.fighters[0].cd.dash);
     assert.equal(m.log.at(-1).tick,wave*WAVE+breaks+d.start);
+    advance(g,RECOVERY);
+    order(g,duel('w',9,0));
+    advance(g,RECOVERY);
+    order(g,duel('e',8,-1));
+    assert.ok(d.zones.length);
+    assert.equal(g.command(duel('r',8,0)).ok,false);
     advance(g,d.fighters[0].cd.r);
     order(g,duel('r',8,0));
     assert.ok(d.zones.some(z=>z.action==='r'));
