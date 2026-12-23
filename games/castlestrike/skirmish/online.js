@@ -72,10 +72,17 @@ export function replica(initial){
       m.duels=structuredClone(state.muster.duels);
       camp.state.structures=structuredClone(state.structures);
     }
+    // Defenses belong to the whole team. Check them against the live battle,
+    // so an ally's purchase counts and a rejected one can be tried again.
+    if(cmd.type==='fortify'){
+      m.forts=structuredClone(state.muster.forts);
+      camp.state.structures=structuredClone(state.structures);
+    }
     const result=camp.command(cmd);
     if(result.ok){
       state.muster.leaders[0]=m.leaders[0];
       if(cmd.type==='reward')state.muster.duels=m.duels;
+      if(cmd.type==='fortify')state.muster.forts=m.forts;
       state.gold=m.leaders[0].gold;
       state.muster.log.push(m.log.pop());
     }

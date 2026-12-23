@@ -27,14 +27,17 @@ jobs:
         with:
           node-version: 22
 
+      - name: Run tests
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm test
+
       - name: Build Castle Strike
         env:
           # The ranked arena deployed by fly-deploy.yml. Set the ARENA_URL
           # repository variable to point the site somewhere else.
           ARENA_URL: ${{ vars.ARENA_URL || 'https://castle-strike-arena.fly.dev' }}
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          npm run build:site
+        run: npm run build:site
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

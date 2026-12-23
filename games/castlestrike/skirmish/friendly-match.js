@@ -1,15 +1,8 @@
 import { FACTION, teams, matchTick } from './lineup.js';
+import { ONLINE_ORDERS, TEXT_FIELDS } from './online-orders.js';
 
 const DISCONNECT_MS = 60_000;
 const GAME_MS = 60 * 60_000;
-const fields = {
-  tactic:['slot','id','group'],
-  learn:['tier','choice'], reward:['id'],
-  duel:['action','x','z'],
-  hire:['job'], assign:['job'], industry:['job'], house:[], keep:[], refundPeasant:[], dismissPeasant:['count'],
-  recruit:['id','slot','point'], move:['slot','to','point'], sell:['slot'], upgrade:['slot','branch'],
-  skill:['id'], forge:['tech'], tradition:['id'], hero:['id'], talent:['id','branch','capstone'], formation:['id'],
-};
 
 function check(ok, message, status = 400) {
   if (!ok) throw Object.assign(new Error(message), {status});
@@ -18,11 +11,11 @@ function check(ok, message, status = 400) {
 // The host's local UI passes objects directly. Keep an immutable, bounded
 // copy of every accepted order so later edits cannot change a replay.
 function copyOrder(cmd) {
-  check(typeof cmd?.type === 'string' && Object.hasOwn(fields, cmd.type), 'Invalid order.');
+  check(typeof cmd?.type === 'string' && Object.hasOwn(ONLINE_ORDERS, cmd.type), 'Invalid order.');
   const copy = {type:cmd.type};
   for (const key of Object.keys(cmd)) {
     if (key === 'type') continue;
-    check(fields[cmd.type].includes(key), 'Invalid order.');
+    check(ONLINE_ORDERS[cmd.type].includes(key), 'Invalid order.');
     const value = cmd[key];
     if (value === undefined) continue;
     if (key === 'point') {
@@ -32,7 +25,7 @@ function copyOrder(cmd) {
       check(key==='action'?typeof value==='string'&&value.length<=8:Number.isFinite(value)&&Math.abs(value)<=100,'Invalid duel order.');
       copy[key]=value;
     } else {
-      const text = key === 'id' || key === 'job' || key === 'tech';
+      const text = TEXT_FIELDS.includes(key);
       check(text ? typeof value === 'string' && value.length <= 40 : Number.isInteger(value), 'Invalid order.');
       copy[key] = value;
     }

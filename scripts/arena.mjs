@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { FACTION, teams, matchTick } from '../games/castlestrike/skirmish/lineup.js';
+import { ONLINE_ORDERS, TEXT_FIELDS } from '../games/castlestrike/skirmish/online-orders.js';
 import { AI_TIERS, unlockedTier } from '../games/castlestrike/skirmish/ai-tiers.js';
 
 const FORMATS = [1, 2, 3];
@@ -53,24 +54,16 @@ async function readAction(req) {
 
 // Only game inputs can enter the replay. Identity, time and outcomes come from
 // the server. The same rules as single-player validate prices, slots and jobs.
-const fields = {
-  tactic:['slot','id','group'],
-  learn:['tier','choice'], reward:['id'],
-  duel:['action','x','z'],
-  hire:['job'], assign:['job'], industry:['job'], house:[], keep:[], refundPeasant:[], dismissPeasant:['count'],
-  recruit:['id','slot','point'], move:['slot','to','point'], sell:['slot'], upgrade:['slot','branch'],
-  skill:['id'], forge:['tech'], tradition:['id'], hero:['id'], talent:['id','branch','capstone'], formation:['id'],
-};
 function validateOrder(cmd) {
-  const valid = typeof cmd?.type === 'string' && Object.hasOwn(fields, cmd.type);
+  const valid = typeof cmd?.type === 'string' && Object.hasOwn(ONLINE_ORDERS, cmd.type);
   if(cmd?.type==='duel')check(typeof cmd.action==='string'&&cmd.action.length<=8&&
     [cmd.x,cmd.z].every(v=>v===undefined||Number.isFinite(v)&&Math.abs(v)<=100),'Invalid duel order.');
-  check(valid && Object.keys(cmd).every(k => k === 'type' || fields[cmd.type].includes(k)), 'Invalid order.');
+  check(valid && Object.keys(cmd).every(k => k === 'type' || ONLINE_ORDERS[cmd.type].includes(k)), 'Invalid order.');
   if (cmd.point !== undefined) {
     check(Number.isFinite(cmd.point?.x) && Number.isFinite(cmd.point?.z), 'Invalid position.');
     cmd.point = {x:cmd.point.x, z:cmd.point.z};
   }
-  for (const key of ['id','job','tech']) {
+  for (const key of TEXT_FIELDS) {
     if (cmd[key] !== undefined) check(typeof cmd[key] === 'string' && cmd[key].length <= 40, 'Invalid order.');
   }
   for (const key of ['slot','to','branch','capstone','count','tier','choice','group']) {
