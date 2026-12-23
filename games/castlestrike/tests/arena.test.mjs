@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createArena } from '../../../scripts/arena.mjs';
@@ -72,7 +72,9 @@ async function setup(t, options = {}) {
     await b('ready',{id});
     return id;
   }
-  return {a,b,other,client,invite,match,fight,url,file, wait:ms => {time += ms;}, restart() { arena.close(); arena = start(); }};
+  return {a,b,other,client,invite,match,fight,url,file, wait:ms => {time += ms;}, restart() { arena.close(); arena = start(); },
+    // A deploy stops the old server, which saves its battles, and starts a new one.
+    deploy(away = 0, meanwhile) { arena.suspend(); time += away; meanwhile?.(); arena = start(); }};
 }
 
 test('profiles bind to a browser and usernames are unique, even across restarts', async t => {
@@ -806,4 +808,114 @@ test('beating a rival records it, unlocks the next tier and survives a restart',
   restart();
   const {ai} = (await a('lobby')).me;
   assert.deepEqual([ai.top,ai.beaten],[0,[63,0,0,0,0,0]]);
+});
+
+const plain = state => {
+  const {accumulator, telemetry, ...rest} = JSON.parse(JSON.stringify(state));
+  return rest;
+};
+
+test('a ranked AI battle continues after an update, for open pages and reloaded ones', async t => {
+  const {a,wait,deploy,file} = await setup(t, {build:'one'});
+  const {match:{id}} = await a('solo');
+  let live = await a('ready',{id});
+  const open = replica(live);
+  await a('order',{id,cmd:{type:'hire',job:'gold'}});
+  // Three waves in, like a battle that an update ended.
+  for (let i=0; i<128; i++) { wait(1000); live = await a('sync',{id,after:open.offset}); open.sync(live); }
+  assert.equal(live.build,'one');
+  assert.ok(open.state.wave >= 3);
+  const tick = live.tick;
+  deploy(40000);
+  assert.ok(!existsSync(file + '.battles'));
+  live = await a('sync',{id,after:open.offset});
+  assert.equal(live.phase,'playing');
+  // The battle stood still while the server was away.
+  assert.equal(live.tick,tick);
+  assert.equal(live.base,undefined);
+  open.sync(live);
+  const {match} = await a('lobby');
+  assert.equal(match.id,id);
+  const fresh = await a('sync',{id,fresh:true});
+  assert.ok(fresh.base);
+  assert.equal(fresh.after,1);
+  const loaded = replica(fresh);
+  await a('order',{id,cmd:{type:'hire',job:'gold'}});
+  for (let i=0; i<60; i++) {
+    wait(1000);
+    live = await a('sync',{id,after:open.offset});
+    open.sync(live);
+    loaded.sync(live);
+  }
+  assert.equal(live.tick,tick + 600);
+  assert.deepEqual(plain(open.state),plain(loaded.state));
+  // A second update works the same way.
+  deploy(5000);
+  const again = replica(await a('sync',{id,fresh:true}));
+  assert.deepEqual(plain(again.state),plain(open.state));
+  assert.equal((await a('resign',{id})).phase,'finished');
+  assert.equal((await a('lobby')).me.ai.losses,1);
+});
+
+test('a player kept away by an update does not lose points', async t => {
+  const {a,b,fight,wait,deploy} = await setup(t);
+  const id = await fight(1);
+  deploy(5000);
+  for (let i=0; i<2; i++) { wait(30000); await a('sync',{id}); }
+  const end = await a('sync',{id});
+  assert.equal(end.phase,'cancelled');
+  assert.match(end.reason,/restarted/);
+  assert.equal((await b('lobby')).me.stats[1].losses,0);
+  // After coming back, leaving counts as usual.
+  const next = await fight(1);
+  deploy(5000);
+  await b('sync',{id:next});
+  for (let i=0; i<2; i++) { wait(30000); await a('sync',{id:next}); }
+  assert.equal((await a('sync',{id:next})).winner,0);
+});
+
+test('briefings, countdowns, results, lobbies and searches survive an update', async t => {
+  const {a,b,other,match,wait,deploy} = await setup(t,{pregame:20000});
+  await other('signup',{name:'Cee',avatar:'oath'});
+  await other('queue',{teamSize:1});
+  const id = await match(1);
+  await a('ready',{id});
+  deploy(100000);
+  assert.equal((await other('lobby')).queue.waited,0);
+  assert.equal((await a('sync',{id})).ready,true);
+  await b('ready',{id});
+  wait(5000);
+  await a('begin',{id});
+  deploy(100000);
+  const held = await a('sync',{id,fresh:true});
+  assert.deepEqual(held.pregame,{left:15000,closed:true,waiting:['Bea']});
+  assert.equal((await b('begin',{id})).pregame,undefined);
+  wait(1000);
+  assert.equal((await b('sync',{id})).tick,10);
+  await b('resign',{id});
+  deploy(100000);
+  assert.equal((await a('sync',{id,fresh:true})).winner,0);
+  const {party} = await a('host',{teamSize:1,faction:'alliance'});
+  await b('join',{id:party.id,faction:'horde'});
+  deploy();
+  assert.equal((await a('party',{id:party.id})).party.members.length,2);
+});
+
+test('an update that cannot continue a battle ends it without points, and a bad save never blocks the arena', async t => {
+  const {a,b,fight,deploy,file} = await setup(t);
+  t.mock.method(console,'error',() => {});
+  let id = await fight(1);
+  deploy(0,() => {
+    const store = JSON.parse(readFileSync(file + '.battles','utf8'));
+    store.matches[0].game = '{}';
+    writeFileSync(file + '.battles',JSON.stringify(store));
+  });
+  const end = await a('sync',{id,fresh:true});
+  assert.equal(end.phase,'cancelled');
+  assert.match(end.reason,/could not continue/);
+  assert.deepEqual([(await a('lobby')).match,(await b('lobby')).me.stats[1].losses],[null,0]);
+  id = await fight(1);
+  deploy(0,() => writeFileSync(file + '.battles','{'));
+  assert.equal((await b('lobby')).match,null);
+  await a('sync',{id},404);
 });

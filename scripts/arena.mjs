@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { FACTION, teams, matchTick } from '../games/castlestrike/skirmish/lineup.js';
+import { FACTION, teams, resume, matchTick } from '../games/castlestrike/skirmish/lineup.js';
 import { ONLINE_ORDERS, TEXT_FIELDS } from '../games/castlestrike/skirmish/online-orders.js';
 import { AI_TIERS, unlockedTier } from '../games/castlestrike/skirmish/ai-tiers.js';
 import { createHold } from '../games/castlestrike/skirmish/pregame.js';
@@ -24,6 +24,7 @@ const COOKIE = 'frontier_session';
 // its own rating, so beating a stronger tier is worth more.
 const START_RATING = 1000, MAX_SOLO = 24;
 const VISITOR_MS = 45_000, MAX_VISITORS = 5000, BOARD_SIZE = 10;
+const RESTARTED = 'The arena restarted and this battle could not continue.';
 const randomId = () => randomBytes(16).toString('hex');
 const digest = token => createHash('sha256').update(token).digest('hex');
 const formats = fn => Object.fromEntries(FORMATS.map(n => [n, fn(n)]));
@@ -79,9 +80,23 @@ function validateOrder(cmd) {
   }
 }
 
-// One process owns the lobby and simulations. Only profiles, hashed session
-// keys and completed results survive a restart. Replace the whole file in a
-// single rename so a win can never be saved without its corresponding loss.
+// Replace the whole file in a single rename, so a reader never sees half of it.
+function writeWhole(file, data) {
+  mkdirSync(path.dirname(file), {recursive:true, mode:0o700});
+  const tmp = file + '.' + randomId() + '.tmp';
+  try {
+    writeFileSync(tmp, JSON.stringify(data), {mode:0o600, flag:'wx', flush:true});
+    renameSync(tmp, file);
+  } catch (error) {
+    rmSync(tmp, {force:true});
+    throw error;
+  }
+}
+
+// One process owns the lobby and simulations. Profiles, hashed session keys
+// and completed results are saved as they change, a win always together with
+// its corresponding loss. Battles, friend lobbies and searches are saved by
+// suspend() when the server is told to stop, and the next one picks them up.
 export function createArena({
   file = process.env.ARENA_FILE || path.join(homedir(), '.castle-strike', 'arena.json'),
   now = Date.now,
@@ -95,6 +110,9 @@ export function createArena({
   // one header that proxy always overwrites (Fly-Client-IP on Fly.io), never
   // a client-supplied list such as X-Forwarded-For.
   clientIpHeader = process.env.ARENA_CLIENT_IP_HEADER,
+  // Identifies the game code this server runs. A page with other code reloads
+  // before it plays on, because both sides must simulate the same battle.
+  build,
   // The admin page (/admin) is off until this password is set, as a Fly
   // secret in production. Use a long random value.
   adminToken = process.env.ARENA_ADMIN_TOKEN,
@@ -127,16 +145,8 @@ export function createArena({
     store.profiles.forEach(p => register({...p, ai:p.ai ? {top:p.ai.wins ? 0 : -1, beaten:AI_TIERS.map(() => 0), ...p.ai} : freshAi()}));
   }
   function persist() {
-    mkdirSync(path.dirname(file), {recursive:true, mode:0o700});
-    const tmp = file + '.' + randomId() + '.tmp';
-    try {
-      writeFileSync(tmp, JSON.stringify({version:1, profiles:[...profiles.values()]}), {mode:0o600, flag:'wx', flush:true});
-      renameSync(tmp, file);
-      boardCache = null;
-    } catch (error) {
-      rmSync(tmp, {force:true});
-      throw error;
-    }
+    writeWhole(file, {version:1, profiles:[...profiles.values()]});
+    boardCache = null;
   }
 
   function signup({name, avatar}, req, res, time) {
@@ -468,6 +478,10 @@ export function createArena({
       if (status !== 'playing') return finish(m, status === 'victory' ? 0 : 3, 'Castle destroyed.', time);
     }
     if (time >= end) return finish(m, null, 'One-hour time limit reached.', time);
+    // Nobody loses points because a restart kept them from coming back.
+    if (time >= drop && here.some(i => m.seen[i] + DISCONNECT_MS <= time && m.back?.[i] === false && !hasTeammate(m, i, time))) {
+      return finish(m, null, RESTARTED, time);
+    }
     if (time >= drop && m.solo) return finish(m, 3, 'Commander disconnected.', time);
     if (time >= drop) {
       // A server/network outage shared by every player must not award a win.
@@ -500,12 +514,83 @@ export function createArena({
     pair(time);
   }
 
-  function battle(m, p, {action, cmd, after = 0}, time) {
+  // Save everything a restart would otherwise end, and stop answering, so no
+  // order is accepted after the save. Players see a short reconnect.
+  const suspended = file + '.battles';
+  let stopped = false;
+  function suspend() {
+    if (stopped) return;
+    stopped = true;
+    clearInterval(timer);
+    writeWhole(suspended, {
+      version:1, time:now(),
+      matches:[...matches.values()].map(({game, hold, base, back, players, ...m}) => ({
+        ...m, players:players.map(p => p.hash),
+        ...(m.phase === 'playing' && {game:game.serialize(), hold:{start:hold.start, closed:hold.closed}}),
+      })),
+      parties:[...parties.values()].map(g => ({...g, members:g.members.map(({p, ...v}) => ({...v, p:p.hash}))})),
+      queue:[...queue].map(([p, q]) => ({...q, p:p.hash})),
+    });
+  }
+  // The clocks stood still while the server was away.
+  function revive() {
+    if (!existsSync(suspended)) return;
+    try {
+      const store = JSON.parse(readFileSync(suspended, 'utf8')), time = now(), gap = time - store.time;
+      if (store.version !== 1) throw Error('Unsupported saved battles');
+      for (const {game, hold, ...saved} of store.matches) {
+        const m = {...saved, players:saved.players.map(hash => sessions.get(hash)), game:null};
+        if (!m.players.every(Boolean)) continue;
+        for (const key of ['created','started','finished']) if (m[key] !== undefined) m[key] += gap;
+        for (const key of ['seen','queued']) m[key] = m[key]?.map(t => t + gap);
+        matches.set(m.id, m);
+        if (!active(m)) continue;
+        m.players.forEach((p, i) => { if (m.gone[i] !== 'left') playing.set(p, m); });
+        if (m.phase !== 'playing') continue;
+        m.hold = createHold(hold.start + gap - time, m.players, time, hold.closed);
+        m.back = m.players.map(() => false);
+        // An update can change the rules too much for an old battle.
+        try {
+          m.game = resume(game);
+          // Pages that load the battle from here on start at this point.
+          m.base = {game, count:m.orders.length};
+        } catch (error) {
+          console.error('Could not resume a Castle Strike battle', error);
+          finish(m, null, RESTARTED, time);
+        }
+      }
+      for (const g of store.parties) {
+        g.members = g.members.map(v => ({...v, p:sessions.get(v.p), seen:v.seen + gap})).filter(v => v.p);
+        if (g.members.length) parties.set(g.id, g);
+      }
+      for (const {p:hash, teamSize, since} of store.queue) {
+        const p = sessions.get(hash);
+        if (!p) continue;
+        queue.set(p, {teamSize, since:since + gap});
+        presence.set(p, time);
+      }
+    } catch (error) {
+      // The arena must still open without its old battles.
+      console.error('Could not restore Castle Strike battles', error);
+    } finally {
+      // Use a save once. After a crash it would be out of date.
+      rmSync(suspended, {force:true});
+    }
+  }
+
+  function battle(m, p, {action, cmd, after = 0, fresh}, time) {
     const index = m?.players.indexOf(p);
     check(index >= 0, 'Battle unavailable.', 404);
+    // A page that just loaded the battle can't replay orders given before an
+    // update changed the rules. Send it the saved battle instead.
+    const base = fresh === true && m.phase === 'playing' ? m.base : undefined;
+    if (base) after = base.count;
     check(Number.isInteger(after) && after >= 0 && after <= m.orders.length, 'Invalid order offset.');
     const seat = m.humans[index], left = () => m.gone[index] === 'left';
-    if (!left()) m.seen[index] = time;
+    if (!left()) {
+      m.seen[index] = time;
+      if (m.back) m.back[index] = true;
+    }
     if (m.gone[index] === 'away' && m.phase === 'playing') {
       m.gone[index] = '';
       deputize(m, index, false);
@@ -557,6 +642,7 @@ export function createArena({
       players:m.players.map((v, i) => ({name:v.name, seat:humans[i], ready:m.ready[i]})),
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,
       delta:m.delta[index], unlocked:m.unlocked ?? null, first:!!m.first, sweep:!!m.sweep, rating:m.party ? null : m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
+      build, ...(base && phase === 'playing' && {base:base.game}),
       ...(phase === 'playing' && m.hold.report(index, time, m.players.map((v, i) => m.gone[i] ? null : v.name))),
       // Deliver the committed rating and standings together, even for a
       // commander outside the top ten. Keep regular simulation ticks small.
@@ -736,22 +822,28 @@ export function createArena({
     };
   }
 
+  revive();
   const timer = setInterval(() => sweep(now()), 1000).unref();
   async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
+    const unavailable = () => {
+      res.statusCode = 503;
+      res.end(JSON.stringify({error:'Arena temporarily unavailable.'}));
+    };
+    if (stopped) return unavailable();
     if (req.method === 'GET') {
       res.setHeader('Access-Control-Allow-Origin', '*');
       try { res.end(JSON.stringify(summary(new URL(req.url, 'http://arena')))); }
       catch (error) {
         console.error('Castle Strike arena unavailable', error);
-        res.statusCode = 503;
-        res.end(JSON.stringify({error:'Arena temporarily unavailable.'}));
+        unavailable();
       }
       return;
     }
     try {
       const data = await readAction(req);
+      if (stopped) return unavailable();
       const result = new URL(req.url, 'http://arena').pathname.endsWith('/admin') ? admin(data, req) : dispatch(data, req, res);
       res.end(JSON.stringify(result));
     } catch (error) {
@@ -762,5 +854,6 @@ export function createArena({
     }
   }
   handler.close = () => clearInterval(timer);
+  handler.suspend = suspend;
   return handler;
 }

@@ -9,11 +9,12 @@ export const PREGAME_MS=20_000;
 
 // Shared by the arena and the friend host. The battle starts when the
 // countdown ends, or as soon as every player still here has closed it.
-export function createHold(length,seats,time){
-  const closed=seats.map(()=>false);
+// A battle that continues after a restart passes who had closed it.
+export function createHold(length,seats,time,closed=seats.map(()=>false)){
   let start=time+length;
   return {
     get start(){return start;},
+    get closed(){return closed;},
     active:now=>now<start,
     close(i,now,here=seats.map((_,j)=>j)){
       if(i!==undefined)closed[i]=true;
