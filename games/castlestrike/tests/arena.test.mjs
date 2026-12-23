@@ -20,6 +20,8 @@ async function setup(t, options = {}) {
   const start = () => createArena({file, now:() => time, pick:list => list[0], ...options});
   let arena = start();
   const server = createServer((req,res) => arena(req,res));
+  // A long replay blocks this process. Don't drop the idle connection meanwhile.
+  server.keepAliveTimeout = 0;
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => {
     arena.close();
