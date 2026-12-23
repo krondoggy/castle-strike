@@ -11,7 +11,7 @@ const src=await build({stdin:{contents:`
   }));
   const d=createDuel({muster:{teamSize:3,leaders,evolution:true,laneTraining:true},wave:20});
   const starts=d.fighters.map(({x,z})=>[x,z]);
-  const field=createDuelField(document.querySelector('main'),d);
+  const field=createDuelField(document.querySelector('main'),d,{follow:false});
   window.sample=t=>{
     while(d.tick<t)stepDuel(d);
     for(const action of ['q','w','e','r','dash','move'])field.draw(d,.1,{x:-25,z:14,action});
@@ -52,7 +52,7 @@ const src=await build({stdin:{contents:`
   window.release=()=>field.dispose();
   window.replay=()=>{
     const old=createDuel({muster:{teamSize:1,leaders,evolution:true},wave:20});
-    const deck=createDuelField(document.querySelector('main'),old);
+    const deck=createDuelField(document.querySelector('main'),old,{follow:false});
     deck.draw(old,0);
     const corner=deck.project(innerWidth,innerHeight);
     deck.dispose();

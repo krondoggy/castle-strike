@@ -8,8 +8,17 @@ export const R_WARMUP=40;
 // a full rotation cannot land at once. Dash stays free as an escape.
 export const PACE={q:2,w:2,e:2,r:2,dash:1.6};
 export const RECOVERY=10;
+// Duels with a stance (setup flag swordplay) are fought blow by blow. Every
+// basic attack has a visible windup, which the target can parry, dash
+// through or step away from. A parry also turns away projectile spells, but
+// ground spells and ultimates have to be dodged.
+export const WINDUP=5,RIPOSTE_WINDUP=2,GUARD_TICKS=6,EVADE_TICKS=4,STAGGER=7,RIPOSTE=20,RIPOSTE_POWER=1.6;
+const STANCE_RECOVERY=6;
+export const recoveryOf=f=>f.stance?STANCE_RECOVERY:RECOVERY;
 export const DASH={name:'Dash',icon:'dash',kind:'dash',color:'#faf0c1',cooldown:45,range:3.9,radius:DUEL_RADIUS,
   text:'Dash up to 3.9m toward your aim and escape slows.'};
+export const GUARD={name:'Parry',icon:'guard',kind:'guard',color:'#ffe9a8',cooldown:60,range:0,radius:DUEL_RADIUS,
+  text:'Raise your guard for half a second. Turn away a basic attack or a projectile spell to stagger a close attacker and strike back at once for 60% more damage. Ground spells and ultimates break through.'};
 const bolt=(name,text,color,cooldown,range,radius,speed,damage,extra={})=>
   ({name,text,color,cooldown,range,radius,speed,damage,kind:extra.pierce?'wave':'bolt',...extra});
 const ring=(name,text,color,cooldown,range,radius,damage,extra={})=>

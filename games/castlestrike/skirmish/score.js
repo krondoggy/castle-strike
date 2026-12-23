@@ -86,6 +86,65 @@ export class SkirmishAudio extends BattleAudio {
     this.duelScore??=new DuelScore(this.score,this.effectBuffers);
     this.duelScore.update(d,phase,phase!==previous);
   }
+  // Sounds for the blows in a duel. The lane is paused, so these skip its
+  // crowd limits. The local hero's exchanges are the loudest.
+  duelCues(list,d){
+    if(!list.length||!this.enabled||this.activity.hidden||this.context?.state!=='running'||
+      !this.settings.effectsVolume||!this.settings.masterVolume)return;
+    const faction=seat=>CARDS[d.fighters.find(f=>f.seat===seat)?.unitId]?.faction;
+    const magic={alliance:'frost',horde:'cinders',undead:'haunt',grove:'cinders',storm:'crack',oath:'frost'};
+    let blows=0;
+    for(const e of list){
+      const ranged=Math.hypot(e.tx-e.x,e.tz-e.z)>3.8,near=e.seat===0||d.fighters.some(f=>f.seat===0&&Math.hypot(f.x-(e.tx??e.x),f.z-(e.tz??e.z))<1.3);
+      const v=near?1:.5,pitch=.94+Math.random()*.12;
+      if(e.kind==='swing'){
+        this._sample(RECORDINGS.swing,.075*v,{rate:.8*pitch,maxDuration:.3});
+      }else if(e.kind==='strike'){
+        if(ranged)this._sample(RECORDINGS.bow,.19*v,{rate:pitch,maxDuration:.4});
+        else this._metal(.17*v,0,false);
+      }else if(e.kind==='hit'){
+        // A spell can strike several heroes on one step. Two sounds are enough.
+        if(blows++>1)continue;
+        const heavy=Math.min(1,(e.value||0)/190);
+        if(e.blocked)this._metal(.26*v,0,true);
+        else{
+          this._sample(RECORDINGS.flesh,(.15+.12*heavy)*v,{rate:pitch*(1-.15*heavy),maxDuration:.35});
+          this.layer('thud',(.17+.24*heavy)*v,pitch*(1-.22*heavy));
+        }
+        if(heavy>.6||e.riposte||e.combo){
+          this.tone(96,.32,'sine',.2*v,0,34,true);
+          this.layer('cut',.2*v,.9);
+        }
+      }else if(e.kind==='parry'){
+        this._metal(.42*v,0,true);
+        this.tone(1568,.5,'sine',.075*v,.005,1560,true);
+        this.tone(2349,.34,'sine',.045*v,.02,2340,true);
+        this.tone(118,.24,'triangle',.2*v,0,48,true);
+      }else if(e.kind==='guard'){
+        this._noise(.07,.07*v,2600,0,true,900);
+        this._metal(.055*v,.02,false);
+      }else if(e.kind==='miss'){
+        this._sample(RECORDINGS.swing,.15*v,{rate:1.22*pitch,maxDuration:.25});
+      }else if(e.kind==='dash'){
+        this._noise(.2,.12*v,700,0,true,3400);
+      }else if(e.kind==='cast'){
+        this.layer(magic[faction(e.seat)]||'frost',.17*v,e.ground?.86:1.12);
+        this._noise(.16,.07*v,e.ground?900:2400,0,true,e.ground?260:700);
+      }else if(e.kind==='ring'){
+        this.layer('thud',.3*v,.72);
+        this.layer(magic[faction(e.seat)]||'frost',.2*v,.78);
+        this.tone(82,.42,'sine',.2*v,0,28,true);
+      }else if(e.kind==='ward'||e.kind==='heal'){
+        this.tone(e.kind==='ward'?523:659,.3,'sine',.05*v,0,e.kind==='ward'?784:880,true);
+      }else if(e.kind==='chip'||e.kind==='shatter'){
+        this.layer(e.kind==='chip'?'crack':'rubble',.22*v,.9);
+      }else if(e.kind==='death'){
+        this._sample(RECORDINGS.fall,.26,{delay:.3,maxDuration:.6});
+        this.layer('thud',.4,.6);
+        this.tone(70,.8,'sine',.28,0,24,true);
+      }
+    }
+  }
   // Follow the sky on screen. Pass null when leaving the battlefield.
   weather(time,paused=false){
     if(time===null){this.ambience?.stop();return;}

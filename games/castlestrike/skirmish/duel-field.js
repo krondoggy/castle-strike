@@ -4,6 +4,8 @@ import {bridgeArt,webglBridge,standards,terrainMesh,stoneStage} from './duel-bri
 import { PILLAR_HP,intercept,VENTS,untilFlare,WARNING } from './duel-terrain.js';
 import {fighterKit} from './evolution.js';
 import {duelPose,duelShot} from './duel-motion.js';
+import {createCamera} from './duel-camera.js';
+import {createCues,parryBurst,stances,windups} from './duel-fx.js';
 import {meleeStyle} from '../src/unit-animation.js';
 
 const TAU=Math.PI*2;
@@ -115,10 +117,10 @@ function scenery(c,v,d,partial){
     }else glow(c,x,y,r,'#ff77244c');
   }
 }
-function missiles(c,v,d,actors,partial,reduced){
+function missiles(c,v,d,actors,partial,reduced,next){
   const k=v.scale;
   for(const s of d.shots){
-    const point=duelShot(s,actors.get(s.seat).f,partial);
+    const point=duelShot(s,actors.get(s.seat).f,partial,next);
     if(!point)continue;
     const r=Math.max(3,k*s.radius),x=v.x(point.x,point.z),y=v.y(point.x,point.z,1.12);
     const a=v.portrait?Math.atan2(-s.vx*v.sin,s.vz):Math.atan2(s.vz*v.sin,s.vx);
@@ -138,7 +140,9 @@ function missiles(c,v,d,actors,partial,reduced){
     if(t>=1)continue;
     const x=v.x(e.x,e.z),y=v.y(e.x,e.z),color=e.color||gold;
     c.globalAlpha=Math.max(0,1-t*t);
-    if(e.kind==='finish'){
+    if(e.kind==='parry')parryBurst(c,v,e,t,reduced);
+    else if(e.kind==='guard'||e.kind==='miss'){/* Shown by the guard itself and by the text. */}
+    else if(e.kind==='finish'){
       const xx=v.x(e.tx,e.tz),yy=v.y(e.tx,e.tz)-k*.8;
       glow(c,xx,yy,k*(1.9-t),color);
       if(!reduced){
@@ -207,15 +211,19 @@ function missiles(c,v,d,actors,partial,reduced){
 function numbers(c,v,d,partial,bars){
   c.save();
   c.textAlign='center';c.lineWidth=3;
-  const height=Math.max(10,Math.min(15,Math.round(v.scale*.58)));
-  c.font='800 '+height+'px system-ui';
-  for(const e of d.effects)if(e.kind==='hit'&&e.value!==undefined){
+  const base=Math.max(10,Math.min(22,Math.round(v.scale*.58)));
+  for(const e of d.effects)if(e.kind==='hit'&&e.value!==undefined||e.kind==='parry'||e.kind==='miss'){
     const t=1-Math.max(0,e.life-partial)/e.maxLife;
-    const label=e.blocked?'Guard':e.combo?'Combo '+e.value:'−'+e.value;
+    // Big blows and good defense read at a glance. Numbers pop, then settle.
+    const loud=e.kind==='parry'||e.riposte||e.combo,pop=1+.45*Math.max(0,1-t*5);
+    const height=Math.round(base*(loud?1.35:e.kind==='miss'?.9:Math.min(1.3,.85+(e.value||0)/300))*pop);
+    c.font='800 '+height+'px system-ui';
+    const label=e.kind==='parry'?'Parry!':e.kind==='miss'?e.x===e.tx&&e.z===e.tz?'Dodged':'Missed':
+      e.blocked?'Guard':e.riposte?'Riposte '+e.value:e.combo?'Combo '+e.value:'−'+e.value;
     const width=c.measureText(label).width+5;
-    const ideal=v.x(e.x,e.z)+(e.team==='player'?1:-1)*(width*.5+v.scale*.85);
+    const ideal=v.x(e.tx,e.tz)+(e.team==='player'?1:-1)*(width*.5+v.scale*.85);
     const x=Math.min(v.width-width*.5,Math.max(width*.5,ideal));
-    let y=v.y(e.x,e.z,1.65)-t*17;
+    let y=v.y(e.tx,e.tz,1.65)-t*17;
     for(;;){
       const b=bars.find(b=>Math.abs(x-b.x)<(width+b.width)*.5+2&&y-height<b.bottom&&y+3>b.top);
       if(!b)break;
@@ -223,7 +231,7 @@ function numbers(c,v,d,partial,bars){
     }
     bars.push({x,width,top:y-height,bottom:y+3});
     c.globalAlpha=Math.min(1,(1-t)*2);
-    c.strokeStyle='#17101b';c.fillStyle=e.blocked?'#99edff':e.combo?'#ffdf68':e.team==='player'?'#ffffec':'#ff8a6f';
+    c.strokeStyle='#17101b';c.fillStyle=e.kind==='parry'||e.riposte?'#ffe27a':e.blocked||e.kind==='miss'?'#99edff':e.combo?'#ffdf68':e.team==='player'?'#ffffec':'#ff8a6f';
     c.strokeText(label,x,y);c.fillText(label,x,y);
   }
   c.restore();
@@ -234,7 +242,7 @@ function status(c,v,p,bars){
   const {f}=p;
   if(!f.hp)return;
   const local=f.seat===0,blue=teamColor(f);
-  const width=Math.max(local?28:21,Math.min(59,v.scale*(local?1.42:1.08)));
+  const width=Math.max(local?28:21,Math.min(84,v.scale*(local?1.42:1.08)));
   const x=v.x(p.x,p.z),y=v.y(p.x,p.z),h=local?5:4;
   const natural=y-v.scale*p.size*heroHeight(f.heroStage||1)*v.cos-7;
   let bar=natural;
@@ -338,7 +346,8 @@ function illustrated(c,art){
     c.save();c.translate(v.cx,v.cy);
     c.scale(k,k*v.sin);
     const span=16,offset=time%span;
-    const nx=Math.ceil(v.width/(2*k*span))+1,nz=Math.ceil(v.height/(2*k*span*v.sin))+1;
+    // Cover the screen wherever the camera is centered.
+    const nx=Math.ceil((v.width/2+Math.abs(v.cx-v.width/2))/(k*span))+1,nz=Math.ceil((v.height/2+Math.abs(v.cy-v.height/2))/(k*span*v.sin))+1;
     for(let i=-nx;i<nx;i++)for(let j=-nz;j<nz;j++)c.drawImage(art.river,i*span,j*span+offset,span+.05,span+.05);
     if(v.portrait)c.rotate(-Math.PI/2);
     c.fillStyle='#292430';c.fillRect(-deckX-.4,-deckZ-.3,2*deckX+.8,2*deckZ+1.688);
@@ -386,7 +395,7 @@ function illustrated(c,art){
   };
 }
 
-export function createDuelField(container,duel){
+export function createDuelField(container,duel,{follow=true}={}){
   const compact=container.clientWidth<760;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const art=bridgeArt(duel?.version),actors=new Map(),{X,Z}=art.layout;
@@ -399,9 +408,10 @@ export function createDuelField(container,duel){
   const v={layout:art.layout,width:0,height:0,cx:0,cy:0,scale:1,sin:.71,cos:.704,portrait:false,
     x(x,z){return this.cx+(this.portrait?z:x)*this.scale;},
     y(x,z,h=0){return this.cy+this.scale*((this.portrait?-x:z)*this.sin-h*this.cos);}};
-  let scene,flat,time=0,stamp=-1,partial=0,closed=false;
+  const camera=createCamera(),cues=createCues();
+  let scene,flat,time=0,stamp=-1,partial=0,closed=false,hurt=0;
   try{
-    const gl=base.getContext('webgl2',{alpha:false,antialias:!compact,powerPreference:'low-power'});
+    const gl=base.getContext('webgl2',{alpha:false,antialias:!compact,powerPreference:'high-performance'});
     if(gl)scene=webglBridge(base,gl,art,compact);
   }catch{ /* Low-memory browsers can refuse the second WebGL context. */ }
   function fallback(){
@@ -450,7 +460,9 @@ export function createDuelField(container,duel){
     v.size=base*(duel?.version===2?1:1.21)*(widthFit<18?1.11:1);
     const rise=v.size*heroHeight(3)*Math.sqrt(1-v.pitch*v.pitch);
     v.fit=Math.min(widthFit,available/(2*v.halfDepth*v.pitch+rise+1));
-    v.cy=(top+20+rise*v.fit+h-bottom-4-v.fit)/2;
+    v.cy0=(top+20+rise*v.fit+h-bottom-4-v.fit)/2;
+    // The close camera centers the fighters' bodies, not their feet.
+    v.room=available;v.rise=rise+.6;v.middle=0;v.top=top;v.bottom=bottom;
     const ratio=Math.min(window.devicePixelRatio||1,1.75,Math.sqrt(1700000/(w*h)));
     overlay.width=Math.round(w*ratio);overlay.height=Math.round(h*ratio);
     c.setTransform(ratio,0,0,ratio,0,0);c.lineCap='round';
@@ -458,11 +470,28 @@ export function createDuelField(container,duel){
     shade.addColorStop(0,'#060719c4');shade.addColorStop(.243,'#09071800');
     shade.addColorStop(.717,'#09071800');shade.addColorStop(1,'#090515e8');
     v.shade=shade;
+    v.pain=c.createRadialGradient(w/2,h/2,Math.min(w,h)*.38,w/2,h/2,Math.hypot(w,h)*.55);
+    v.pain.addColorStop(0,'#c0181800');v.pain.addColorStop(1,'#c01818');
     slowFrames=0;
     if(!flat)sizeScene();
   }
-  function draw(d,dt,aim,fraction,interval=0){
-    if(closed)return;
+  // Shake and flash for what just happened to the local hero, and return the
+  // new events so the page can play their sounds.
+  function react(d){
+    const fresh=cues(d),me=d.fighters.find(f=>f.seat===0);
+    for(const e of fresh){
+      const hitMe=me&&(e.kind==='hit'||e.kind==='parry')&&Math.hypot(e.tx-me.x,e.tz-me.z)<1.2&&(e.team!==me.team||e.kind==='parry');
+      if(e.kind==='parry')camera.kick(.8);
+      else if(e.kind==='death')camera.kick(1);
+      else if(e.kind==='hit'&&(hitMe||e.seat===0))camera.kick(Math.min(.9,.25+(e.value||0)/260));
+      if(hitMe&&e.kind==='hit'&&e.value)hurt=Math.min(.75,Math.max(hurt,.22+e.value/350));
+    }
+    return fresh;
+  }
+  // `next` is the following step of the duel. Without it, movement waits for
+  // the next step to be known.
+  function draw(d,dt,aim,fraction,next=null){
+    if(closed)return [];
     resize(d.fighters.length);
     if(d.cover&&!d.winner)adapt(dt);
     dt=Math.min(.1,Math.max(0,dt||0));time+=dt;
@@ -472,21 +501,32 @@ export function createDuelField(container,duel){
     const entrance=reduced||d.tick>=d.start?1:1-(1-(d.tick+partial)/d.start)**3;
     const portrait=v.portrait;
     v.sin=lerp(.591,v.pitch,entrance);v.cos=Math.sqrt(1-v.sin*v.sin);
-    v.scale=v.fit*lerp(.715,1,entrance);
     c.clearRect(0,0,v.width,v.height);
-    const poses=d.fighters.map(f=>duelPose(actors,d,f,partial,dt,v.size,reduced,interval)).sort((a,b)=>portrait?b.x-a.x:a.z-b.z);
+    const poses=d.fighters.map(f=>duelPose(actors,d,f,next,partial,dt,v.size,reduced)).sort((a,b)=>portrait?b.x-a.x:a.z-b.z);
+    const fresh=react(d);
+    v.middle=v.top+(v.height-v.top-v.bottom)/2+v.rise*v.cos*v.scale*.3;
+    camera.frame(v,poses,dt,{entrance,winner:d.winner,still:reduced||!follow});
     if(flat)flat(v,poses,time,reduced,d.cover);else scene.draw(v,poses,time,reduced,d.cover);
     c.fillStyle=v.shade;c.fillRect(0,0,v.width,v.height);
     fire(c,v,reduced?0:time);
     if(d.cover)scenery(c,v,d,partial);
+    windups(c,v,actors,partial);
     for(const zone of d.zones||[])warning(c,v,zone,partial);
     const mine=actors.get(0);
     if(mine?.hp)target(c,v,mine,aim,d.cover);
-    missiles(c,v,d,actors,partial,reduced);
+    missiles(c,v,d,actors,partial,reduced,next);
+    stances(c,v,actors,reduced?0:time);
     const bars=[];
     if(mine)status(c,v,mine,bars);
     for(let n=poses.length-1;n>=0;n--)if(poses[n]!==mine)status(c,v,poses[n],bars);
     if(d.cover)numbers(c,v,d,partial,bars);
+    hurt=Math.max(0,hurt-dt*1.7);
+    // The edges stay red while the local hero is close to falling.
+    const low=mine?.f.hp&&!d.winner?Math.max(0,.3-mine.f.hp/mine.f.maxHp)*(reduced?1:1+.3*Math.sin(time*6)):0;
+    if(hurt+low>.01){
+      c.globalAlpha=Math.min(.8,hurt+low);c.fillStyle=v.pain;c.fillRect(0,0,v.width,v.height);c.globalAlpha=1;
+    }
+    return fresh;
   }
   return {
     draw,

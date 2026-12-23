@@ -23,7 +23,12 @@
 .duel-hero span{flex:1;min-width:0}
 .duel-hero b{display:block;font-size:clamp(11px,1.25vw,17px);text-overflow:ellipsis;overflow:hidden}
 .duel-hero span i{display:block;height:7px;background:#090d19;border:1px solid #0c0503;margin:3px 0}
-.duel-hero em{display:block;height:100%;background:currentColor}
+.duel-hero span i{position:relative}
+.duel-hero em,.duel-hero u{display:block;height:100%;background:currentColor}
+/* The lost health lingers for a moment, so a big hit can be read. */
+.duel-hero u{position:absolute;inset:0 auto 0 0;background:#ffe9c4;transition:width .5s .22s ease-out}
+.duel-hero em{position:relative}
+#duel-east .duel-hero em,#duel-east .duel-hero u{margin-left:auto;left:auto;right:0}
 .duel-hero small{display:block;font:700 11px Inter,sans-serif;color:#ffedcd}
 .duel-hero.fallen{opacity:.56;filter:grayscale(1)}
 #duel-east .duel-hero{flex-direction:row-reverse;text-align:right}
@@ -32,7 +37,7 @@
   background:linear-gradient(90deg,transparent,#100f18e6 15%,#100f18e6 85%,transparent)}
 #duel-bar{bottom:0;width:100%;padding:32px 6px calc(12px + env(safe-area-inset-bottom));text-align:center;
   background:linear-gradient(transparent,#080812ca 37%,#080911f5)}
-.duel-help,.duel-tools{display:flex;align-items:center;justify-content:center;gap:9px;margin:auto;max-width:1010px}
+.duel-help,.duel-tools{display:flex;align-items:center;justify-content:center;gap:9px;margin:auto;max-width:1240px}
 .duel-help{margin-bottom:6px}
 #duel-hint{font:650 13px/1.35 Inter,sans-serif;color:#ffedcd;text-shadow:0 1px 2px #000}
 #duel-bind,#duel-leave{
@@ -60,7 +65,7 @@ body dialog#duel-practice[open]{
 @keyframes spell-charged{from{box-shadow:inset 0 0 18px var(--ink),0 0 7px var(--ink)}}
 @keyframes duel-verdict{from{opacity:0;letter-spacing:.16em;filter:brightness(1.9)}}
 body #duel-leave{font:750 11px Inter,sans-serif;min-height:29px;color:#ffe2bb;padding:5px 9px;background:#431b18}
-#duel-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(158px,.85fr);gap:6px;flex:1;min-width:0}
+#duel-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) repeat(calc(1 + var(--extra,0)),minmax(124px,.8fr));gap:6px;flex:1;min-width:0}
 #duel-actions button,#duel-trait{pointer-events:auto;touch-action:none;position:relative;isolation:isolate;
   display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:1fr 19px;
   align-items:center;gap:2px 7px;text-align:left;
@@ -84,6 +89,10 @@ body #duel-leave{font:750 11px Inter,sans-serif;min-height:29px;color:#ffe2bb;pa
   color:#fff1c9;border:1px solid #ac8959;border-radius:3px;background:linear-gradient(#352b25,#120f13);
   box-shadow:0 1px #050405;font:800 11px/1 Inter,sans-serif}
 #duel-actions small{font:750 11px Inter,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000}
+@media(max-width:1180px){
+  #duel-actions b{font-size:11px;letter-spacing:-.01em}
+  #duel-actions .spell-rune{width:42px}
+}
 @media(pointer:coarse){
   #duel-actions kbd{display:none}
   #duel-actions small{grid-column:2/-1}
@@ -105,7 +114,7 @@ body.dueling{overflow:hidden}
   #duel-overlay:not([data-size="1"]) .duel-hero>div{margin:auto}
   #duel-overlay:not([data-size="1"]) .duel-hero b{display:none}
   #duel-overlay:not([data-size="1"]) .duel-hero span i{margin:2px 0;height:5px}
-  #duel-actions{grid-template-columns:repeat(5,minmax(0,1fr))}
+  #duel-actions{grid-template-columns:repeat(calc(5 + var(--extra,0)),minmax(0,1fr))}
   #duel-actions button{font:750 12px/1.12 Inter,sans-serif;padding:4px;gap:1px 4px}
   #duel-actions .spell-rune{width:clamp(34px,4.8vw,44px)}
   #duel-trait{width:50px}
@@ -126,11 +135,11 @@ body.dueling{overflow:hidden}
   #duel-hint{font-size:11px}
 }
 @media(max-width:430px){
-  #duel-actions b{font-weight:700;letter-spacing:-.03em}
+  #duel-actions b{font-size:9px;font-weight:700;letter-spacing:-.04em}
   #duel-actions,.duel-tools{gap:3px}
 }
 @media(max-width:350px){
-  #duel-actions{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.15fr) 44px}
+  #duel-actions{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.15fr) repeat(calc(1 + var(--extra,0)),40px)}
 }
 @media(orientation:portrait){
   /* In portrait the other team spawns directly below the scoreboard. */

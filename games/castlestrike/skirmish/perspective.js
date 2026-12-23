@@ -72,6 +72,17 @@ const turnOrder=(c,at)=>{
   if(!copy)turned.set(c,copy={...c,commander:at(c.commander??0)});
   return copy;
 };
+function turnDuel(d,at){
+  const seated=e=>({...e,seat:at(e.seat),...(e.burn?{burn:{...e.burn,seat:at(e.burn.seat)}}:{}),
+    ...(e.hits?{hits:e.hits.map(at)}:{}),...(e.swing?{swing:{...e.swing,seat:at(e.swing.seat)}}:{})});
+  return {...d,fighters:d.fighters.map(seated).sort((a,b)=>a.seat-b.seat),shots:d.shots.map(seated),
+    effects:d.effects.map(seated),zones:d.zones.map(seated)};
+}
+// A duel as one of its players sees it, matching perspective() below.
+export function duelView(d,seat,size){
+  const view=seat>=3?mirrorDuel(d):d,n=seat%3;
+  return n?turnDuel(view,i=>i<3?seatInView(i,n,size):3+seatInView(i-3,n,size)):view;
+}
 // Turn a view that already faces the right way toward another teammate. The
 // view's own top level is free to change. Everything below it is still shared.
 function turn(view,n){
@@ -89,12 +100,7 @@ function turn(view,n){
   }
   m.ledger={...m.ledger,sources,rows:arrange(m.ledger.rows,at)};
   if(m.thickets)m.thickets=m.thickets.map(p=>({...p,commander:at(p.commander)}));
-  if(m.interlude?.kind==='duel'){
-    const d=m.interlude,seated=e=>({...e,seat:at(e.seat),...(e.burn?{burn:{...e.burn,seat:at(e.burn.seat)}}:{}),
-      ...(e.hits?{hits:e.hits.map(at)}:{})});
-    m.interlude={...d,fighters:d.fighters.map(seated).sort((a,b)=>a.seat-b.seat),shots:d.shots.map(seated),
-      effects:d.effects.map(seated),zones:d.zones.map(seated)};
-  }
+  if(m.interlude?.kind==='duel')m.interlude=turnDuel(m.interlude,at);
   view.units=view.units.map(u=>({...u,commander:at(u.commander)}));
   const [me,,,foe]=m.leaders;
   view.faction=me.faction;view.enemyFaction=foe.faction;

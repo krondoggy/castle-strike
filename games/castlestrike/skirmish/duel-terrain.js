@@ -4,13 +4,16 @@ import { DUEL_X, DUEL_Z, DUEL_SPAWN } from './duel-skills.js';
 // marks, cursor projection and damage checks share the same bounds in metres.
 const classic={X:18,Z:11,spawn:13,spacing:6};
 const wide={X:DUEL_X,Z:DUEL_Z,spawn:DUEL_SPAWN,spacing:7};
-export const arenaBounds=version=>version===2?classic:wide;
+// One-on-one duels with a stance use a tighter ring, so the fight starts in
+// seconds. Team duels (version 5) keep the wide bridge.
+const close={X:14,Z:10,spawn:8,spacing:0};
+export const arenaBounds=version=>version===4?close:version===2?classic:wide;
 export const PILLAR_HP=260;
 // A pair of posts behind each outside flank creates a sheltered route back
 // to the fight. Order by x, then z, to match the mirrored network snapshot.
 export function pillars(version){
   const columns=[[-5.75,4.8],[5.75,4.8]];
-  if(version!==2){
+  if(version===3||version===5){
     columns.unshift([-18,10.75]);
     columns.push([18,10.75]);
   }

@@ -1,5 +1,6 @@
 import { teams, resume, matchTick } from './lineup.js';
-import { duelOrder } from './duel-combat.js';
+import { createForecast } from './duel-forecast.js';
+import { MAX_BATCH } from './duel-inputs.js';
 import { perspective, perspectiveAudio } from './perspective.js';
 
 // Public headline numbers. The static site reads them from the arena's origin.
@@ -64,7 +65,6 @@ export function replica(initial){
   const camp=teams({frontier:true,faction:state.faction,teamSize});
   function preview(cmd){
     const d=state.muster.interlude;
-    if(cmd.type==='duel')return d?.kind==='duel'?duelOrder(structuredClone(d),0,cmd):{ok:false,message:'Duel ended.'};
     if(d&&cmd.type!=='hero')return {ok:false,message:'The battlefield is paused.'};
     const m=camp.state.muster;
     m.tick=state.muster.tick;
@@ -92,7 +92,7 @@ export function replica(initial){
     return result;
   }
   sync(initial);
-  return {state,preview,sync,reset:()=>perspective(source,seat,true),get offset(){return offset;},
+  return {state,source,preview,sync,reset:()=>perspective(source,seat,true),get offset(){return offset;},
     drainAudioEvents:()=>perspectiveAudio(simulation.drainAudioEvents(),seat)};
 }
 
@@ -105,6 +105,11 @@ export function liveMatch(initial,{fault,connection,done,send=request,outdated=(
   // The simulation still advances by whole ticks confirmed by the referee.
   const interval=send.interval||100;
   game.state.syncInterval=interval/1000;
+  // Duels are played ahead of the referee, so a key press shows at once.
+  const forecast=createForecast(game.source,seat);
+  const showDuel=()=>{if(forecast.active)game.state.muster.interlude=forecast.duel;};
+  const confirm=(data,ms)=>{forecast.confirm(data.inputs,ms);showDuel();};
+  confirm(initial);
   const pending=[];
   let running=false,timer,offline=false,leaving=false,closing=false;
   // The referee holds the clock while the players read the instructions.
@@ -117,13 +122,19 @@ export function liveMatch(initial,{fault,connection,done,send=request,outdated=(
   }
   holdUntil(initial);
   const match={
-    online:true,friendly:!!initial.friendly,players:initial.players,solo:!!initial.solo,tier:initial.tier,seat,opponent,state:game.state,update(){},
+    online:true,friendly:!!initial.friendly,players:initial.players,solo:!!initial.solo,tier:initial.tier,seat,opponent,state:game.state,forecast,
+    update(dt){forecast.update(dt);showDuel();},
     drainAudioEvents:game.drainAudioEvents,
     get pregame(){return {left:Math.max(0,startsAt-performance.now()),closed,waiting};},
     closePregame(){closing=closed=true;void pump();},
     command(cmd){
       if(startsAt>performance.now())return {ok:false,message:'The battle has not started yet.'};
       if(offline||leaving||match.result||pending.length>=12)return {ok:false,message:'Waiting for the battle to sync.'};
+      if(cmd.type==='duel'){
+        const result=forecast.command(cmd);
+        if(result.ok){showDuel();void pump();}
+        return result;
+      }
       const result=game.preview(cmd);
       if(result.ok){pending.push(cmd);void pump();}
       return result;
@@ -141,12 +152,11 @@ export function liveMatch(initial,{fault,connection,done,send=request,outdated=(
     running=true;
     clearTimeout(timer);
     const start=performance.now();
-    const action=leaving?'resign':closing?'begin':pending.length?'order':'sync';
+    const action=leaving?'resign':closing?'begin':pending.length?'order':forecast.unsent().length?'duel':'sync';
     let data;
     try{
-      const cmd=action==='order'?pending[0]:undefined;
-      const mirrored=seat>=3&&cmd?.type==='duel'&&Number.isFinite(cmd.x);
-      data=await send(action,{id,after:game.offset,cmd:mirrored?{...cmd,x:-cmd.x}:cmd});
+      data=await send(action,{id,after:game.offset,
+        ...(action==='order'&&{cmd:pending[0]}),...(action==='duel'&&{inputs:forecast.unsent().slice(0,MAX_BATCH)})});
     }catch(error){
       if(error.status===401||error.status===404){
         finish({winner:null,reason:match.friendly?'Friend disconnected.':'The arena no longer has this battle. If it already ended, your result is on the leaderboard.'});
@@ -157,9 +167,10 @@ export function liveMatch(initial,{fault,connection,done,send=request,outdated=(
       connection(offline);
       // An interrupted POST may already have succeeded. Reconcile from
       // the last known offset instead of paying for the same hire twice.
+      if(!offline&&action==='duel')forecast.drop();
       if(pending.length){
         pending.length=0;
-        game.reset();
+        game.reset();showDuel();
         fault(offline?'Connection lost. Checking orders…':error.message);
       }
     }finally{
@@ -171,23 +182,19 @@ export function liveMatch(initial,{fault,connection,done,send=request,outdated=(
       if(action==='order')pending.shift();
       if(action==='begin')closing=false;
       holdUntil(data);
-      try{game.sync(data);}
+      try{game.sync(data);confirm(data,performance.now()-start);}
       catch{
         finish({winner:null,reason:match.friendly?'Battle out of sync. Create a new invite.':'Battle out of sync. Reopen Online play to reconnect.'});
         return;
       }
       if(data.phase==='cancelled'||data.phase==='finished'){finish(data);return;}
-      // A second spell can be queued before the first one is confirmed.
-      // Drop it if the hero is still recovering, without a camp warning.
-      for(let i=pending.length-1;i>=0;i--)
-        if(pending[i].type==='duel'&&!game.preview(pending[i]).ok)pending.splice(i,1);
       if(pending.some(cmd=>!game.preview(cmd).ok)){
         pending.length=0;
-        game.reset();
+        game.reset();showDuel();
         fault('Your camp changed. Check the formation and try again.');
       }
     }
-    const delay=offline?1200:pending.length||leaving||closing?0:Math.max(0,interval-(performance.now()-start));
+    const delay=offline?1200:pending.length||forecast.unsent().length||leaving||closing?0:Math.max(0,interval-(performance.now()-start));
     timer=setTimeout(pump,delay);
   }
   // Let the initial WebGL scene finish building before starting the
