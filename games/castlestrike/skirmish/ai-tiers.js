@@ -21,13 +21,15 @@ export const EDGE_INCOME = [0, .1, .2, .3, .4];
 // keeps hiring early fields several times the army later. This, not free
 // gold, is what separates the tiers. The first row is the Knight.
 // hire: workers wanted per wave. cap: most workers. guard: the army it keeps
-// while growing, as a share of the last march it scouted.
+// while growing, as a share of the last march it scouted. A higher guard
+// slows growth more than it helps, because early walls hold.
+// Once live, changing a row breaks replays recorded with it. Add a new flag.
 export const GROWTH = [
   {hire:.9, cap:15, guard:.45},
-  {hire:1.7, cap:24, guard:.55},
-  {hire:2.3, cap:30, guard:.6},
-  {hire:3.2, cap:36, guard:.65},
-  {hire:4.5, cap:42, guard:.7},
+  {hire:1.45, cap:21, guard:.5},
+  {hire:2.3, cap:30, guard:.5},
+  {hire:3.2, cap:36, guard:.4},
+  {hire:4.5, cap:42, guard:.4},
 ];
 // top is the strongest tier a commander has beaten, or -1 for none.
 export const unlockedTier = top => Math.min(Math.max(top, -1) + 1, AI_TIERS.length - 1);
