@@ -283,10 +283,12 @@ export class WarField extends Battlefield {
     if(editing){
       const single=baseOnly||this.split;
       // Reserve a rail above and below the yard for the title and tools.
-      const rails=this.viewWidth<560?Math.min(140,Math.max(112,this.viewHeight*.4)):this.viewHeight<270?86:106;
+      const rails=this.viewWidth<560?Math.min(140,Math.max(132,this.viewHeight*.4)):this.viewHeight<270?86:106;
       const height=baseOnly?27:Math.max(22.6,YARD_DEPTH*.77*this.viewHeight/Math.max(96,this.viewHeight-rails));
       const width=Math.max(single?baseOnly?29:26:58,ratio*height);
-      this.cameraTarget={x:baseOnly?this.sites.hall.x:this.split?CAMPS[0].x:-128.6,z:0,width};
+      // The view tabs above a phone's yard are taller than the tools below it.
+      const drop=!baseOnly&&this.viewWidth<560?-15*width/(.77*this.viewWidth):0;
+      this.cameraTarget={x:baseOnly?this.sites.hall.x:this.split?CAMPS[0].x:-128.6,z:drop,width};
       if(this.frontier&&baseOnly)this.cameraTarget={x:ESTATE_X,z:-.65,width:this.townWidth};
     }else{
       // Fit both wings plus headroom for health bars even on wide screens.

@@ -736,7 +736,9 @@ $('follow').onclick=()=>{
 };
 all('[data-jump]').forEach(b=>b.onclick=()=>setView(false,false,Number(b.dataset.jump)*(KEEP_X-5)));
 for(const side of SIDES)$(side).onclick=()=>setView(false,false,Number($(side).dataset.target));
-$('base-view').onclick=()=>setView(true,false,0,!field.baseOnly);
+$('go-town').onclick=()=>setView(true,false,0,true);
+$('go-formation').onclick=()=>setView(true);
+$('go-battle').onclick=watch;
 $('my-camp').onclick=()=>setView(true);
 $('map-view').onclick=()=>{
   if(field.editing||!field.overview)setView(false,true);
@@ -938,7 +940,9 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'&&!e.target.closest?.('.hint-seal,.tip-toggle,#inspection button,#rank,#rank-quick')){e.preventDefault();$('pause').click();}
   if(e.code==='KeyU'&&selected!==null&&field.editing&&!field.baseOnly)$('rank').click();
   if(e.code==='KeyK')$('keep').click();
-  if(e.code==='KeyB'&&frontier)setView(true,false,0,true);
+  if(e.code==='KeyB')$('go-town').click();
+  if(e.code==='KeyV')$('go-battle').click();
+  if(e.code==='KeyM')$('map-view').click();
   if(e.code==='KeyG')$('forge').click();
   if(e.code==='KeyF'){
     if(field.baseOnly)setView(true);
@@ -1057,8 +1061,8 @@ function layout(){
   hide($('formation-trim'),!board);
   $('field').classList.toggle('editing',edit);
   hide($('preview-label'),!field.baseOnly||field.viewHeight<310);
-  hide($('base-view'),!edit);
-  changeText('base-view',field.baseOnly?'Formation':'My base');
+  const place=field.baseOnly?'go-town':edit?'go-formation':field.overview?'map-view':'go-battle';
+  for(const b of $('views').children)attr(b,'aria-pressed',String(b.id===place));
   hide($('crossing'),edit);
   const scale=field.viewWidth/field.width;
   const atHome=frontier&&field.baseOnly&&!field.cameraTarget&&Math.abs(field.width-field.townWidth)<.01&&
@@ -1083,7 +1087,7 @@ function layout(){
     for(const node of [$('board'),$('formation-trim')]){
       at(node,p.x,p.y);node.style.width=YARD_WIDTH*scale+'px';node.style.height=depth+'px';
     }
-    const headroom=p.y-depth/2-(field.viewWidth<560?74:44);
+    const headroom=p.y-depth/2-(field.viewWidth<560?84:44);
     $('field').style.setProperty('--yard-top',Math.round(p.y-depth/2)+'px');
     $('formation-trim').style.setProperty('--lift',Math.max(0,Math.min(17,headroom))+'px');
     $('formation-trim').classList.toggle('compact',YARD_WIDTH*scale<390);
@@ -1250,8 +1254,6 @@ function formation(s){
   hide($('follow'),prep||edit);
   attr($('follow'),'aria-pressed',String(!!field.following));
   changeText('follow',field.following?'Following':'Follow');
-  changeText('map-view',edit||!field.overview?'Full map':prep?'My camp':'Bridge view');
-  attr($('map-view'),'data-hint',edit||!field.overview?'See the entire battlefield.':prep?'Return to your camp.':'Zoom in on the bridge.');
   if(field.baseOnly&&!frontier)changeText('preview-label','Your base  ·  Select a building');
   $('board').classList.toggle('placing',!!recruit||!!p);
   const hoverHint=placement.hint||miniature.hint;

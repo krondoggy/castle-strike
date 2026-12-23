@@ -1,0 +1,59 @@
+/* Town, formation, battlefield and map. The plaques keep the same place in
+   every view, so a player can switch without looking for the next button. */
+#arena #field #views{
+  position:absolute;top:5px;left:10px;z-index:4;display:flex;gap:3px;padding:2px;
+  background:var(--strapping);border:1px solid #8b683b;box-shadow:0 0 0 1px #120c09,0 3px 7px #000b
+}
+#arena #views button{
+  position:relative;display:flex;align-items:center;gap:7px;height:38px;padding:0 24px 0 5px;
+  border:2px solid;border-color:#af854a #65462c #422d22 #987447;border-radius:2px;
+  background:linear-gradient(#3a4145a8,#111218d6),var(--slate);
+  box-shadow:inset 0 0 0 1px #08090f,inset 0 2px #69625288;
+  color:#e9cf95;font:750 14px/1 var(--serif);text-shadow:var(--chisel);white-space:nowrap;cursor:pointer
+}
+#arena #views button>*{pointer-events:none}
+#arena #views svg{width:30px;height:30px;flex:none;fill:none;filter:drop-shadow(0 2px 1px #000b) saturate(.85) brightness(.94)}
+#arena #views kbd{
+  position:absolute;top:2px;right:2px;display:grid;place-items:center;min-width:15px;height:15px;padding:0 2px;
+  border:1px solid #6f5432;border-radius:2px;background:#0b0a0de6;color:#ffd774;font:800 10px/1 Inter,system-ui;text-shadow:none
+}
+#arena #views button:is(:hover,:focus-visible){border-color:#ffe9a8 #c99852 #9c6f38 #f0c878;color:#fff3cd;filter:none}
+#arena #views button:is(:hover,:focus-visible,[aria-pressed=true]) svg{filter:drop-shadow(0 2px 1px #000b)}
+#arena #views button:focus-visible{outline:2px solid #ffdb8c;outline-offset:1px}
+#arena #views button:active{transform:translateY(1px)}
+#arena #views button[aria-pressed=true]{
+  border-color:#ffe59b #d39a45 #a86d29 #f5c768;color:#fff2c4;
+  background:radial-gradient(ellipse at 50% 120%,#5fa4ff8c,transparent 70%),linear-gradient(#2c5594cc,#0b1a3fe8),var(--slate);
+  box-shadow:inset 0 0 0 1px #071025,inset 0 2px #a9d0ff66,0 0 9px #ffbd4a8c
+}
+/* A brass pointer ties the lit plaque to the view below it. */
+#arena #views button[aria-pressed=true]::after{
+  content:"";position:absolute;left:50%;top:100%;width:12px;height:7px;transform:translateX(-50%);
+  background:linear-gradient(#ffe49a,#b0752d);clip-path:polygon(0 0,100% 0,50% 100%)
+}
+/* Not enough room for a line of names beside the bridge status or the yard. */
+@media(max-width:1500px){
+  #arena #views button{flex-direction:column;justify-content:center;gap:0;min-width:48px;height:43px;padding:0 4px;font-size:10.5px}
+  #arena #views svg{width:27px;height:27px}
+  #arena #views kbd{top:1px;right:1px}
+}
+@media(max-width:1200px){
+  #arena #field #views{left:5px}
+  #arena #views button{min-width:44px;padding:0 3px;font-size:10px}
+}
+@media(max-width:960px),(max-height:590px){
+  #arena #field #views{top:4px;left:5px;gap:2px}
+  #arena #views button{min-width:44px;height:38px;padding:0 3px;font-size:9.5px}
+  #arena #views svg{width:24px;height:24px}
+}
+@media(pointer:coarse){#arena #views kbd{display:none}}
+/* Phones held upright: one full row of tabs, with the bridge below. */
+@media(max-width:700px) and (orientation:portrait){
+  #arena #field #views{left:4px;right:4px}
+  #arena #views button{flex:1;min-width:0;height:39px;font-size:11px}
+  #arena #field :is(#crossing,#follow){top:50px}
+  #arena #field #wave-flash{top:84px}
+  /* The duel countdown takes the slot of the formation heading. */
+  #arena #field.editing #duel-call{top:50px}
+  #arena #field:not(.editing) #objective-banner{top:88px}
+}
