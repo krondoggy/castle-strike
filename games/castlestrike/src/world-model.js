@@ -53,7 +53,7 @@ function instanced(scene, shape, transforms, shadows = true, material = armyMate
   return mesh;
 }
 
-export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, { paintTerrain = true } = {}) {
+export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, { paintTerrain = true, bridgeX } = {}) {
   // 3v3 paints the entire road and estates on this same canvas before the first frame.
   const canvas = document.createElement('canvas');
   if (paintTerrain) paintMeadow(canvas);
@@ -73,28 +73,51 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, {
   for (let i = 0; i < 65; i++) {
     const z = r() * 99 - 49.5;
     if (Math.abs(z) < bridgeZ + .7) continue;
-    part(foamParts, 'torus', '#7db5a5', r() * 4.5 - 2.25, -.018, z, .5 + r() * .8, .16 + r() * .24, .12, -Math.PI / 2, 0, r() * .15);
+    part(foamParts, 'torus', '#7db5a5', (r() * 2 - 1) * (bridgeX ? bridgeX - 2 : 2.25), -.018, z, .5 + r() * .8, .16 + r() * .24, .12, -Math.PI / 2, 0, r() * .15);
   }
   const foam = bakedMesh(foamParts); foam.castShadow = false; scene.add(foam);
   const stone = [], bridge = [];
-  // A broad battleground bridge leaves room for formations and flanking.
-  part(bridge, 'box', '#676e60', 0, .02, 0, 11.7, .3, bridgeZ * 2 + 1);
-  for (let x = -6; x <= 6; x += .83) for (let z = -bridgeZ + .3; z <= bridgeZ - .3; z += .8) {
-    part(bridge, 'box', ['#a7a48b', '#939983', '#abb098', '#898f7b'][Math.floor(r() * 4)], x + (Math.floor(z * 1.25) % 2 ? .23 : 0), .11 + Math.cos(x * .24) * .06, z, .75, .22, .71, 0, r() * .04);
-  }
-  for (const z of [-bridgeZ - .35, bridgeZ + .35]) {
-    part(bridge, 'box', '#7d8772', 0, .44, z, 12.5, .7, .64);
-    part(bridge, 'box', '#bbc0a0', 0, .87, z, 12.7, .18, .76);
-    for (const x of [-6, -3, 0, 3, 6]) {
-      part(bridge, 'box', '#8e987e', x, .81, z, .84, 1.5, .84);
-      part(bridge, 'pyramid', '#c4c5a3', x, 1.72, z, 1.19, .33, 1.19, 0, Math.PI / 4);
+  if (bridgeX) {
+    // The campaign's paved deck is a single textured mesh with sloping ends.
+    // Keep the masonry below its walking surface and outside the formation.
+    for (const side of [-1,1]) {
+      const z = (bridgeZ + .37) * side;
+      part(bridge, 'box', '#393948', 0, .19, z, bridgeX * 2, .7, .8);
+      part(bridge, 'box', '#af9671', 0, .75, z, bridgeX * 2, .17, .87);
+      for (let i = -8; i <= 8; i++) {
+        const x = bridgeX * i / 8;
+        if (i % 2) {
+          part(bridge, 'box', '#6f6b65', x, .51, z, bridgeX / 4 - .82, .4, .78);
+          continue;
+        }
+        part(bridge, 'box', '#534b4a', x, .56, z, .96, 1.36, 1.05);
+        part(bridge, 'box', '#afa284', x, 1.23, z, 1.11, .23, 1.21);
+        part(bridge, 'pyramid', '#7c6a5e', x, 1.47, z, 1.55, .4, 1.65, 0, Math.PI / 4);
+        const color = i < 0 ? '#2d6798' : i > 0 ? '#a73832' : '#9c7235';
+        part(bridge, 'box', color, x, .62, z + .545, .68, 1.11, .075);
+        part(bridge, 'box', '#efbd68', x, .66, z + .6, .32, .32, .06, 0, 0, Math.PI / 4);
+      }
+    }
+  } else {
+    // A broad battleground bridge leaves room for formations and flanking.
+    part(bridge, 'box', '#676e60', 0, .02, 0, 11.7, .3, bridgeZ * 2 + 1);
+    for (let x = -6; x <= 6; x += .83) for (let z = -bridgeZ + .3; z <= bridgeZ - .3; z += .8) {
+      part(bridge, 'box', ['#a7a48b', '#939983', '#abb098', '#898f7b'][Math.floor(r() * 4)], x + (Math.floor(z * 1.25) % 2 ? .23 : 0), .11 + Math.cos(x * .24) * .06, z, .75, .22, .71, 0, r() * .04);
+    }
+    for (const z of [-bridgeZ - .35, bridgeZ + .35]) {
+      part(bridge, 'box', '#7d8772', 0, .44, z, 12.5, .7, .64);
+      part(bridge, 'box', '#bbc0a0', 0, .87, z, 12.7, .18, .76);
+      for (const x of [-6, -3, 0, 3, 6]) {
+        part(bridge, 'box', '#8e987e', x, .81, z, .84, 1.5, .84);
+        part(bridge, 'pyramid', '#c4c5a3', x, 1.72, z, 1.19, .33, 1.19, 0, Math.PI / 4);
+      }
     }
   }
   scene.add(bakedMesh(bridge));
   const treeTransforms = [[], [], []], rockTransforms = [], flowerTransforms = [[], [], []], grassTransforms = [];
   for (let i = 0; i < 1550; i++) {
     const x = r() * 198 - 99, z = r() * 174 - 87;
-    if (Math.abs(x) < 5 || Math.abs(z) < 14.5 || (Math.abs(x) > 36 && Math.abs(z) < 18) || reserveGround(x,z,3)) continue;
+    if (Math.abs(x) < (bridgeX ?? 5) || Math.abs(z) < 14.5 || (Math.abs(x) > 36 && Math.abs(z) < 18) || reserveGround(x,z,3)) continue;
     treeTransforms[i % 3].push([x, -.05, z, r() * TAU, .7 + r() * .72]);
   }
   // A few grouped trees and ruins soften the edge of the playable lane.
@@ -139,7 +162,7 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, {
   }
   for (let i = 0; i < 150; i++) {
     const x = r() * 110 - 55, z = r() * 52 - 26;
-    if (Math.abs(z) < 10.5 || Math.abs(x) < 3.5 || reserveGround(x,z,2)) continue;
+    if (Math.abs(z) < 10.5 || Math.abs(x) < (bridgeX ?? 3.5) || reserveGround(x,z,2)) continue;
     rockTransforms.push([x, 0, z, r() * TAU, .45 + r() * 1.5]);
   }
   const rocks = [];
@@ -149,7 +172,7 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, {
   scenery.push(instanced(scene, bake(rocks), rockTransforms));
   for (let i = 0; i < 650; i++) {
     const x = r() * 111 - 55.5, z = r() * 51 - 25.5;
-    if (Math.abs(x) < 6.8 || Math.abs(z) < 9.4 || reserveGround(x,z,0)) continue;
+    if (Math.abs(x) < (bridgeX ?? 6.8) || Math.abs(z) < 9.4 || reserveGround(x,z,0)) continue;
     grassTransforms.push([x, -.015, z, r() * TAU, .6 + r() * .8]);
     if (i % 3 === 0) flowerTransforms[i % 9 < 3 ? 0 : i % 9 < 6 ? 1 : 2].push([x + .3, 0, z, r() * TAU, .6 + r()]);
   }
@@ -186,7 +209,8 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, {
   }
   scene.add(bakedMesh(stone));
   const flames = [], torches = [];
-  for (const x of [-8.2, 8.2, -35, 35]) for (const z of [-bridgeZ - 1.4, bridgeZ + 1.4]) {
+  const torchX = (bridgeX ?? 6.4) + 1.8;
+  for (const x of [-torchX, torchX, -35, 35]) for (const z of [-bridgeZ - 1.4, bridgeZ + 1.4]) {
     const p = [];
     part(p, 'cylinder', '#747b62', 0, .13, 0, 1, .26, 1);
     part(p, 'cylinder', '#645c40', 0, 1.15, 0, .22, 2.25, .22);

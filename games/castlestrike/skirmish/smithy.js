@@ -1,6 +1,6 @@
 import { SPECIALS, LESSONS, LESSON_DELAY, MAX_SKILL, costOf, skillText } from './specials.js';
 import { COSTS, TECH, forgeLevel } from './forge.js';
-import { CARDS, ARMIES, TROOPS, profile, pack } from './armies.js';
+import { CARDS, ARMIES, TROOPS, profile, pack, armyDeck } from './armies.js';
 import { portrait } from './cards.js';
 import { typeIcon } from '../src/unit-types.js';
 import { spendableGold } from './frontier.js';
@@ -74,13 +74,14 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     content.scrollTop=0;
   };
   function training(leader){
-    const roster=TROOPS[leader.faction];
+    const roster=armyDeck(leader);
     const counts=new Map();
-    for(const p of leader.slots)if(p)counts.set(p.id,(counts.get(p.id)||0)+1);
+    for(const p of [...leader.slots,leader.heroReserve])if(p)counts.set(p.id,(counts.get(p.id)||0)+1);
     const tier=id=>leader.skills[id]||0;
     const grid=$('skill-grid');
-    if(grid.dataset.army!==leader.faction){
-      grid.dataset.army=leader.faction;
+    const key=leader.faction+'/'+(leader.heroChoice||'');
+    if(grid.dataset.army!==key){
+      grid.dataset.army=key;
       const pips='<small aria-hidden="true">'+numerals.map(()=>'<i></i>').join('')+'</small>';
       grid.innerHTML=roster.map(d=>'<button data-student="'+d.id+'"><div>'+portrait(d.id)+typeIcon(d.role)+'</div><span>'+d.name+pips+'</span></button>').join('');
     }
@@ -214,7 +215,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
   $('army-tab').onclick=()=>switchTab(false);
   $('skill-tab').onclick=()=>switchTab(true);
   function cycle(step){
-    const roster=TROOPS[match().muster.leaders[0].faction],i=roster.findIndex(p=>p.id===active);
+    const roster=armyDeck(match().muster.leaders[0]),i=roster.findIndex(p=>p.id===active);
     active=roster[(i+step+roster.length)%roster.length].id;
     switchTab(false);
   }

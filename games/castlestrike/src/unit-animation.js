@@ -1,8 +1,37 @@
 import { attackPose, ease, lerp } from './render-motion.js';
 import { legendMotion, leviathanRate } from './legend-motion.js';
+import { engineMotion } from './field-engines.js';
 
 const {sin,cos,PI,max,min}=Math;
 const sides=[-1,1], side=d=>d>0?'R':'L';
+
+// A step covers this distance in model space. Both renderers use the same
+// ground distance so a boost, a slow or a change of camera never spins feet.
+export function strideLength(data){
+  if(data.legendary)return data.stride||.948;
+  if(data.type==='mounted'||data.type==='beast')return .89;
+  if(data.type==='spider')return .616;
+  if(data.rig==='ghoul')return .654;
+  return data.heavy?.742:.706;
+}
+
+// Both renderers pick the same starting foot for a soldier, even after
+// leaving the viewport, rebuilding a model or replaying a saved battle.
+export function gaitOffset(id){
+  let n=0;
+  for(let i=0;i<id?.length;i++)n=(31*n+id.charCodeAt(i))|0;
+  return (Math.imul(n,0x9e3779b1)>>>0)/4294967296;
+}
+
+// Keep weapon trails and the hand carrying the weapon on the same plane.
+// 0 jabs forward, 2 comes down from above, +/-1 cuts from right/left.
+const jabs=new Set(['spearman','bryn','ram','mammoth','nightcat','briarhide','spore','monk']);
+const overhead=new Set(['tauren','paladin','tor','orrin','mogran','garron','titan','golem','oak']);
+export function meleeStyle(id,attackIndex=1){
+  if(jabs.has(id))return 0;
+  if(overhead.has(id))return 2;
+  return attackIndex%2===0?-1:1;
+}
 
 // Local X tips a limb toward the front when it is raised, and toward the
 // back when it hangs down. Keep the grip independent of the elbow angle.
@@ -16,10 +45,13 @@ function grip(l,s,arm,bend,tilt,sweep=0,roll=0) {
 // the forward bend built into the meshes, to solve both bones to the sole.
 function stepLeg(hip,knee,foot,phase,walk,length,lift,stance=0,spread=0,step=0) {
   const cycle=(phase/PI)%2, swing=max(0,cycle-1);
-  // The return arc enters and leaves stance at the same ground velocity.
-  const z=walk*length*(.5-cycle+2*ease(swing))+(1-walk)*stance;
+  // Offset the hip's weight shift so the supporting foot stays put. Lift
+  // the returning knee early and extend the heel before it takes the load.
+  const rest=hip.userData.restPosition;
+  const z=walk*length*(.5-cycle+2*ease(swing))+(1-walk)*stance+rest.z-hip.position.z;
+  spread+=rest.x-hip.position.x;
   const arc=sin(PI*swing)**2*walk;
-  const y=hip.position.y-.145-lift*arc-.32*step*(1-step)*(1-walk);
+  const y=hip.position.y-.145-lift*arc*(1+.22*cos(PI*swing))-.32*step*(1-step)*(1-walk);
   const reach=Math.hypot(y,spread),distance=Math.hypot(reach,z);
   const upper=knee.userData.restPosition,lower=foot.userData.restPosition;
   const a=upper.length(),b=lower.length();
@@ -28,23 +60,29 @@ function stepLeg(hip,knee,foot,phase,walk,length,lift,stance=0,spread=0,step=0) 
   const roll=Math.atan2(spread,y);
   hip.rotation.set(Math.atan2(upper.z,-upper.y)-pitch,0,roll,'ZXY');
   knee.rotation.x=Math.atan2(lower.z,-lower.y)-pitch+bend-hip.rotation.x;
-  const toe=arc*(.22+.52*cos(PI*swing));
+  const toe=arc*(.19+.78*cos(PI*swing));
   foot.rotation.set(toe-hip.rotation.x-knee.rotation.x,0,-roll);
 }
 
-function mount(l,t,gait,walk,idle,w,k,down,wolf,length) {
-  const bounce=-(.084+.054*cos(2*gait-.31))*walk;
-  l.horse.position.y+=bounce-down*.52;
-  l.horse.rotation.x=sin(gait*(wolf?1:2))*walk*.055-w*.143+k*.084+down*.34;
-  l.beast.rotation.x=idle*.054+sin(gait*2-.68)*walk*.128+k*(wolf?.402:.172);
-  l.beast.position.z+=k*(wolf?.423:.165);
-  l.tail.rotation.set(.13+walk*(.26+.13*sin(gait*2-1.2))+idle*.093,sin(t*3.8+idle)*.206+walk*.18*sin(gait-.8),0);
+function mount(l,t,gait,walk,idle,pose,down,wolf,length) {
+  const {windup:w,strike:k,follow}=pose;
+  const bound=cos(2*gait-.31),load=sin(gait)*walk;
+  const bounce=-(.091+.058*bound)*walk-.045*w-.056*follow;
+  l.horse.position.y+=bounce-down*.52+.024*idle*(1-walk);
+  l.horse.position.x-=.051*load;
+  l.horse.rotation.z=.069*load;
+  l.horse.rotation.x=sin(gait*(wolf?1:2))*walk*(wolf?.092:.058)-w*.143+k*.084+down*.34;
+  l.beast.rotation.x=idle*.074+sin(gait*2-.68)*walk*.146+k*(wolf?.402:.172)-.086*follow;
+  l.beast.rotation.y=.079*load+.091*idle*(1-walk);
+  l.beast.position.z+=k*(wolf?.423:.165)+.077*sin(2*gait-.95)*walk;
+  l.tail.rotation.set(.13+walk*(.26+.17*sin(gait*2-1.2))+idle*.093+.24*follow,
+    sin(t*3.8+idle)*.206+walk*.28*sin(gait-.8),.106*load);
   for(const d of sides){
     for(const f of sides){
       const key=side(d)+(f>0?'F':'B');
       const p=gait+(d===f?0:PI)+(wolf?(f>0?.63:0):0);
       const hip=l['hoof'+key];
-      hip.position.y+=bounce-down*.47+(f>0?w*.09-(wolf?.02*walk:0):0);
+      hip.position.y+=bounce-down*.47+(f>0?w*.056-(wolf?.02*walk:0):0);
       stepLeg(hip,l['hock'+key],l['foot'+key],p,walk,length,f>0?.32:.22,d*f*.09);
     }
     if(!l['leg'+side(d)])continue;
@@ -55,7 +93,8 @@ function mount(l,t,gait,walk,idle,w,k,down,wolf,length) {
 
 // Radians per second. The canvas sprite cache samples the same full beat.
 export const wingRate={gryphon:5.28,owl:4.27,roc:5.97,seraph:3.57,wyvern:6.73,frostwyrm:4.55,leviathan:leviathanRate};
-function flyer(l,id,t,walk,w,k,down,phase){
+function flyer(l,id,t,walk,pose,down,phase){
+  const {windup:w,strike:k,follow}=pose;
   const eagle=id==='gryphon',ice=id==='frostwyrm',angel=id==='seraph',owl=id==='owl';
   // A quicker power stroke, a folding recovery and a trailing wing tip.
   const cycle=t*wingRate[id]+phase;
@@ -63,16 +102,17 @@ function flyer(l,id,t,walk,w,k,down,phase){
   const flap=sin(beat);
   const stroke=angel?.36:owl?.428:id==='roc'?.603:.535;
   const dive=angel?.146:eagle?.503:.316;
-  l.body.rotation.set(.121*walk-w*.291+k*dive+.055*sin(cycle-.7),.044*sin(cycle*.5),.034*flap);
+  l.body.rotation.set(.121*walk-w*.291+k*dive+.055*sin(cycle-.7)-.13*follow,
+    .061*sin(cycle*.5),.052*flap);
   l.body.position.z+=k*.371-w*.155;
   l.head.rotation.x=-.114*walk-w*.321+k*.293-.074*sin(cycle-1.1);
   if(owl)l.head.rotation.y=.273*sin(cycle)*(1-w-k);
   l.head.position.z+=k*(ice?.463:.29);
-  l.tail.rotation.set(-.093+.238*sin(beat-.871),.285*sin(t*2.67+phase),0);
+  l.tail.rotation.set(-.093+.238*sin(beat-.871)+.193*follow,.285*sin(t*2.67+phase),0);
   for(const d of sides){
     const s=side(d);
-    l['wing'+s].rotation.set(.085*cos(beat),d*(.104+walk*.118+.09*cos(beat)),d*((angel?.33:.159)+stroke*flap+w*.439-k*.279+down*.661));
-    l['fan'+s].rotation.set(.151*sin(beat-.67),.217+.182*cos(beat-.49),.492*sin(beat-1.238)-.234+down*.77);
+    l['wing'+s].rotation.set(.085*cos(beat),d*(.104+walk*.118+.09*cos(beat)+.117*follow),d*((angel?.33:.159)+stroke*flap+w*.439-k*.279+down*.661+.18*follow));
+    l['fan'+s].rotation.set(.151*sin(beat-.67),.217+.182*cos(beat-.49),.492*sin(beat-1.238)-.234+down*.77-.193*follow);
   }
   return 3.786-.197*cos(cycle-.49)+.22*w-.471*k;
 }
@@ -140,7 +180,7 @@ function gesture(l,id,at) {
 function readyPose(data,amount,breath){
   const {limbs:l,rig,model,caster,type}=data;
   if(rig==='archer'){
-    const bow=model==='archer';
+    const bow=model==='archer'||data.championBow;
     l.body.rotation.y+=(bow?.24:.12)*amount;
     l.armL.rotation.x-=(bow?.26:.54)*amount;
     l.handL.rotation.x+=(bow?.38:.54)*amount;
@@ -218,53 +258,80 @@ function defend(data,m,hit){
   if(!hit)return;
   const b=l.body||l.horse;
   const resistance=heavy||l.horse||l.weapon ? .65 : 1;
-  const kick=hit*force*(blocked?.36:1)*resistance;
+  // Recoil travels through the shoulder and then the helmet. Let the
+  // torso spring back a little ahead of loose equipment at the end.
+  const age=1-m.hit;
+  const delayed=ease((age-.11)/.26)*ease((1-age)/.51);
+  const spring=ease((age-.36)/.29)*ease((1-age)/.35);
+  const weight=force*(blocked?.36:1)*resistance;
+  const kick=(hit-.29*spring)*weight;
   b.position.z-=.16*kick*front;
   b.position.x-=.16*kick*side;
   b.rotation.x-=.29*kick*front;
   b.rotation.z+=.32*kick*side;
   b.rotation.y-=.14*kick*side;
   if(l.head){
-    l.head.rotation.x+=.11*kick*front;
-    l.head.rotation.z+=.1*kick*side;
+    l.head.rotation.x+=(.16*kick-.21*delayed*weight)*front;
+    l.head.rotation.z+=(.24*delayed*weight-.165*kick)*side;
   }
-  if(l.cape&&data.model!=='engineer')l.cape.rotation.z-=.32*kick*side;
+  if(l.elbowR){
+    const jolt=weight*delayed;
+    l.elbowR.rotation.x-=.183*jolt;
+    l.armR.rotation.z+=.124*jolt*front;
+    l.handR.rotation.x+=.207*jolt;
+    if(!hasShield)l.elbowL.rotation.x-=.121*jolt;
+  }
+  if(l.cape&&data.model!=='engineer')l.cape.rotation.z-=.32*delayed*weight*side;
+  if(l.plume)l.plume.rotation.x+=.29*delayed*weight*front;
 }
 
-function fighter(data,u,t,gait,walk,idle,pose,down,length,turn) {
+function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex) {
   const {limbs:l,type,rig:id,heavy,caster}=data;
   const {windup:w,strike:k,strength:a,drive,follow}=pose;
   const ghoul=id==='ghoul',mounted=type==='mounted',ghost=type==='ghost';
-  const stride=-cos(gait-.17)*walk;
-  const weight=sin(gait)*walk;
+  const stride=-cos(gait-.22)*walk;
+  const weight=sin(gait)*walk,roll=sin(gait-.18)*walk;
   const stun=u.stunTime>0?.246:0;
   const melee=!caster&&id!=='archer'&&id!=='headhunter'&&data.model!=='drummer';
-  // Compress on landing, rise over the planted foot. Keep this motion
-  // below the model root so health bars don't bounce with each step.
-  const rise=sin(gait-.14)**2;
-  const hips=ghoul?walk*(.075*rise-.042):-.026+walk*((heavy?.07:.091)*rise-.104);
-  const sink=(heavy?.097:.058)*w+.059*drive+.054*follow+down*.33;
+  const style=meleeStyle(data.model,attackIndex);
+  const alternate=attackIndex%2===0;
+  const p=u.motion.attack;
+  const accent=sin(data.phase*1.38+(alternate?1.43:0));
+  const close=melee&&!mounted?(u.motion.tight||0):0;
+  // The hips lead the shoulders on a step. Start planting the front boot
+  // before the weapon arrives and hold it there through the follow-through.
+  const step=melee?ease((p-.175)/.25)*(1-ease((p-.575)/.315)):0;
+  const rise=sin(gait-.18)**2;
+  const hips=ghoul?walk*(.104*rise-.062):-.026+walk*((heavy?.085:.107)*rise-.123);
+  const brace=alert*(1-a)*(1-.72*walk), shift=brace*(.5+.5*sin(t*4.1+data.phase));
+  const sink=(heavy?.115:.076)*w+.069*drive+.056*follow+down*.33+.039*brace+.022*shift;
+  const lean=(heavy?.087:.064)*weight+.098*step-.067*w;
   if(mounted){
-    mount(l,t,gait,walk,idle,w,k,down,id==='raider',length);
-    l.body.position.y+=walk*(.051+.053*sin(2*gait+.32));
+    mount(l,t,gait,walk,idle,pose,down,id==='raider',length);
+    // Absorb the mount's rise in the saddle, a fraction of a beat later.
+    l.body.position.y+=walk*(.05+.044*cos(2*gait-.78));
   }
   else if(!ghost)for(const d of sides){
     const s=side(d),hip=l['leg'+s];
-    // Step into the swing with the lead foot. The rear boot stays planted.
-    const step=melee&&d<0?drive:0;
+    const lead=d<0?step:0;
+    hip.position.x-=.51*lean;
     hip.position.y+=hips-sink;
+    hip.position.z+=(.131-.058*close)*step-.058*w+.024*brace;
     stepLeg(hip,l['shin'+s],l['boot'+s],gait+(d>0?PI:0),walk,length,
-      ghoul?.199:heavy?.213:.248,-d*.124+.226*step,d*(heavy?.115:.054),step);
+      ghoul?.224:heavy?.228:.256,-d*.124+.226*lead,d*(heavy?.115:.054),lead);
   }
-  const sway=idle*.021+weight*(heavy?.071:.047);
+  const sway=idle*.021+roll*(heavy?.081:.063);
   const breath=idle*(1-.73*walk)*(1-a);
-  l.body.position.x-=(heavy?.093:.067)*weight+.035*breath;
+  l.body.position.x-=lean+.035*breath+.034*shift;
   l.body.position.y+=(mounted||ghost?0:hips)+breath*.033-sink-(ghoul?.072:0);
-  l.body.position.z+=-.135*w+(melee&&!mounted?.29:.192)*drive+.054*follow;
-  l.body.rotation.set((ghoul?.629:heavy?.227:.071)+walk*.102-w*.217+drive*.217+follow*.073+stun+down*.422
+  // Keep the helmets apart at close range. Extend from the shoulder
+  // and hips instead of moving the whole model through an opponent.
+  l.body.position.z+=-.139*w+(.192-.172*close)*drive+.041*follow+.042*brace;
+  l.body.rotation.set((ghoul?.629:heavy?.227:.071)+walk*.113-w*.217+drive*(.176-.19*close)+follow*.055+stun+down*.422+.058*brace
       -.024*breath+(mounted?-.83*l.horse.rotation.x:.033*sin(2*gait-.58)*walk),
-    stride*.137+(w*.314-drive*.269),sway-.136*turn);
-  if(l.plume)l.plume.rotation.x=idle*.095+sin(gait*2-.98)*.161*walk-w*.217+k*.346+follow*.187;
+    stride*.161+(w*.314-drive*.269),sway-.165*turn+.082*accent*drive);
+  if(l.plume)l.plume.rotation.set(idle*.095+sin(gait*2-.98)*.19*walk-w*.217+k*.346+follow*.187,0,
+    .105*stride+.17*turn);
   if(data.model==='engineer'){
     // The boiler is strapped to the back, not a trailing cloak.
     l.cape.rotation.x=.05;
@@ -275,13 +342,13 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn) {
   l.armL.rotation.z=-.126;
   l.armR.rotation.z=.127;
   const ready=mounted?-.231:.073;
-  const swing=((mounted?.06:heavy?.29:.385)*stride+.056*breath)*(1-a);
+  const swing=((mounted?.06:heavy?.343:.435)*stride+.056*breath)*(1-a);
   grip(l,'L',ready-swing*.74-.463*a,-.442-.21*w,-.177*k);
   if(id==='archer'){
     // Settle the shoulders before release. The bow arm holds the line as
     // the draw hand follows the string back, then recoils past the cheek.
-    const aim=ease(u.motion.attack/.2)*(1-ease((u.motion.attack-.54)/.46));
-    const draw=.575*aim*(1-ease((u.motion.attack-.395)/.045));
+    const aim=ease(p/.2)*(1-ease((p-.54)/.46));
+    const draw=.575*aim*(1-ease((p-.395)/.045));
     l.body.rotation.x=lerp(l.body.rotation.x,.035+.053*follow,aim);
     l.body.rotation.y=.11*stride+.48*aim;
     grip(l,'L',-.337-swing*.52-1.216*aim,-.078+.771*aim,.055-.104*aim);
@@ -290,7 +357,9 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn) {
     l.armL.rotation.order=l.armR.rotation.order='YXZ';
     l.armL.rotation.y=-.074*aim;
     l.handL.rotation.y=-.403*aim;
-    l.armR.position.z-=.19*follow;
+    l.armR.position.z-=.21*follow;
+    l.armL.rotation.z+=.102*follow;
+    l.armR.rotation.z+=.267*follow;
     l.arrow.position.z-=draw;
     const bend=Math.atan2(draw,.851);
     l.upperString.rotation.x=bend;
@@ -307,6 +376,12 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn) {
     const longGrip=!ghost||data.model==='reaper';
     grip(l,'R',swing*.447-lift*w-.681*k,-.29-.45*w+.16*k,.14-.372*w+(ghost?.322:.832)*k,0,longGrip?-.44*(1-k):0);
     grip(l,'L',-swing*.41-.413-w*.281-1.027*k,-.211-w*.917+.221*k,.15);
+    // Draw a spell up and across the body, then let the free hand turn out.
+    const arc=alternate?-1:1;
+    l.armR.rotation.y+=arc*(.264*w-.141*k-.225*follow);
+    l.handL.rotation.z-=arc*(.282*w-.329*k);
+    l.armL.rotation.x+=.23*follow;
+    l.elbowR.rotation.x-=.274*follow;
     l.spark.visible=a>.001;
     l.spark.rotation.y=t*5;
     l.spark.scale.setScalar(1.17*a);
@@ -317,6 +392,9 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn) {
       .295+(thrower?-1.461:.211)*w+(thrower?1.284:.99)*k);
     l.armR.position.z+=.294*k-.2*w;
     l.armR.rotation.z+=.329*w;
+    l.armR.rotation.y+=(alternate?-.18:.18)*(w-follow);
+    l.elbowR.rotation.x-=.31*follow;
+    l.handR.rotation.x+=.196*follow;
     if(thrower){
       l.dart.visible=u.motion.attack<.44||u.motion.attack>.684;
       l.dart.scale.setScalar(u.motion.attack<.44?1:ease((u.motion.attack-.684)/.16));
@@ -324,79 +402,140 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn) {
   }else if(ghoul){
     l.armL.rotation.z=-.266-.576*w;
     l.armR.rotation.z=.266+.522*w;
-    grip(l,'R',-1.029+swing-w*.976-k*.583,-.139,.544);
-    grip(l,'L',-1.067-swing-w*.317-k*.958,-.1,.544);
-    l.head.position.z+=.21*k;
+    const claw=.976*w+.583*k,rake=.317*w+.958*k;
+    grip(l,'R',-1.029+swing-(alternate?rake:claw),-.139,.544);
+    grip(l,'L',-1.067-swing-(alternate?claw:rake),-.1,.544);
+    l.armR.position.z+=alternate?-.21*k:.19*k;
+    l.armL.position.z+=alternate?.19*k:-.21*k;
+    l.body.rotation.y=(alternate?-1:1)*(.208*w-.31*drive-.217*follow)+.095*stride;
+    if(data.model==='monk')l.body.rotation.y+=.237*w;
+    l.head.position.z+=.21*k-.29*close*drive;
   }else{
     const cleave=['grunt','ironmaw','abomination','blademaster','raider'].includes(id);
-    const smash=id==='tauren'||id==='paladin';
-    const slash=id==='blademaster',reach=mounted?.209:0;
-    l.body.rotation.y+=(cleave?.215:.064)*(w-drive)-(cleave?.24:.078)*follow;
+    const smash=style===2,reverse=style<0,reach=mounted?.209:0;
+    const arc=cleave?1:.74;
+    // A return cut starts across the chest. The previous motion ends in
+    // the same guard as the next one, even if a target changes in between.
+    if(reverse){
+      l.body.rotation.y=stride*.161-.798*w-.243*drive+.34*follow;
+      l.armL.rotation.z-=.29*w;
+      l.armL.rotation.x+=.29*w;
+    }else if(smash){
+      l.body.rotation.y+=.124*w-.092*drive;
+      l.body.rotation.z+=(alternate?-.113:.113)*(w-k);
+      if(data.model==='mogran')l.body.rotation.y+=.329*w-.44*k;
+    }else l.body.rotation.y+=arc*(.204*w-.185*drive-.269*follow);
     l.armR.rotation.order='YXZ';
-    l.armR.rotation.z+=w*(cleave?1.161:.874)+k*(cleave?.287:.088);
-    // Draw the edge through the center line, then across the far shoulder.
-    l.armR.rotation.y+=w*.175-k*(cleave?.06:.012)-follow*(cleave?.27:.12);
-    grip(l,'R',ready+swing+.566*w-1.741*k,-.371-1.674*w+.697*k,
-      .18-(smash?1.12:.946)*w+(smash?1.447:1.127)*k+reach+.29*follow,0,
-      -.155-(cleave?.611:.384)*w+(cleave?.344:.111)*k);
+    l.armR.rotation.z+=w*(reverse?-.18:smash?.541:arc)+k*(cleave?.287:.088);
+    l.armR.rotation.y+=reverse?-.195*w-.22*k+.285*follow:.24*w-.06*k-arc*.264*follow;
+    l.armR.position.z+=.076*drive-.146*close*k+(reverse?.089*w:0);
+    // Bend the wrist late. The edge carries on past contact as the elbow
+    // recoils, tracing a loop instead of rewinding the windup pose.
+    const rollGrip=reverse?.77*w-.24*follow:-(smash?.301:1.143)*w+.254*k+.121*follow;
+    grip(l,'R',ready+swing+(reverse?-1.137:.566)*w-1.741*k+.107*accent*k+.28*follow,
+      -.371-(reverse?.217:1.674)*w+.697*k-.524*follow,
+      .18+(reverse?.67:smash?-1.12:-.773)*w+(smash?1.447:1.127)*k+reach+.387*follow+.108*accent*k,
+      (reverse?.282:-.151)*follow,-.155+rollGrip);
     if(id==='ironmaw')grip(l,'L',-swing-.862*w-1.139*k,-.273,.216-.679*w+1.328*k,0,.277);
-    if(slash&&u.attacks%3===2&&w>0)l.body.rotation.z-=.251*w;
-    if(smash)l.body.position.y+=.178*w-.087*k;
+    if(smash)l.body.position.y+=.178*w-.087*k-.062*follow;
   }
   readyPose(data,(1-a)*(1-down)*(1-walk*.48),breath);
+  if(brace){
+    // Keep weapons presented while a target is nearby, between attacks.
+    const armed=brace+.19*shift;
+    l.armR.rotation.x-=(ghoul?.192:caster?.229:.311)*armed;
+    l.elbowR.rotation.x-=(caster?.099:.174)*armed;
+    l.handR.rotation.x+=(melee?.672:.418)*armed;
+    l.armL.rotation.x-=(data.hasShield?.328:.213)*armed;
+    l.handL.rotation.x+=.245*armed;
+    l.body.rotation.y+=.09*shift;
+  }
+  // Secondary motion follows the same release clock as each weapon.
+  if(l.pennant){
+    l.pennant.rotation.set(-.385+.119*idle-.362*k,.106+.194*sin(4*t)+.548*drive,.173*walk-.364*w+.177*follow);
+  }else if(l.flail){
+    // The ball hangs clear of the shield, winds up above the gauntlet and
+    // extends ahead of the handle through the hammer's impact.
+    l.flail.rotation.set(-.36+.211*stride+.139*idle-1.981*w+2.45*k+1.38*follow,0,.462-.492*k);
+  }else if(data.model==='razka'){
+    l.handL.rotation.x+=.723*k-.675*w;
+    l.armL.rotation.z-=.288*w;
+  }else if(data.model==='skadi'){
+    l.handR.rotation.z+=.17*w-.118*k;
+  }else if(data.model==='vesper'||data.model==='ilyra'){
+    l.armL.rotation.y+=.813*w;
+    l.armL.rotation.x-=.384*a;
+  }
   // Counter the shoulders after each attack style has set its final yaw.
   l.head.rotation.set(-.063-breath*.052-(ghoul?.481:heavy?.164:0)+.52*down+stun-.037*walk*sin(gait*2-.45),
-    -.65*l.body.rotation.y+.092*sin(t*1.62+data.phase)*(1-a)+.31*turn,-.56*sway);
+    -.74*l.body.rotation.y+.108*sin(t*1.62+data.phase)*(1-a)*(1-alert)+.31*turn,-.56*sway-.067*k*accent);
   // The wrists trail the arms, then settle as the grip firms up for a hit.
-  const lag=(1-a)*(.082*walk*sin(gait-.49)+.04*breath);
+  const lag=(1-a)*(.104*walk*sin(gait-.49)+.04*breath);
   l.handR.rotation.x+=lag;
   l.handL.rotation.x-=lag;
+  if(walk){
+    const curl=walk*(1-a);
+    l.elbowR.rotation.x-=curl*(.087+.131*cos(gait-.72));
+    l.elbowL.rotation.x-=curl*(.087-.131*cos(gait-.72));
+  }
 }
 
 // The simulation owns the attack clock. Both the guide and the battlefield
 // evaluate this pose at contact (.44), even at accelerated playback speeds.
 export function animateUnit(root,unit,time,reduced=false) {
-  const data=root.userData,{limbs:l,type,rig:id,phase,baseScale}=data;
+  const data=root.userData,{limbs:l,type,rig:id,baseScale}=data;
   const m=unit.motion||{delta:0,walk:unit.action==='walk'?1:0,speed:unit.speed||2,attack:Infinity,hit:0,death:unit.action==='dead'?1:0,spawn:1};
-  const t=reduced?0:time,dt=reduced?0:m.delta;
+  if(unit.id&&Number.isFinite(m.travel)&&data.gaitId!==unit.id){
+    data.gaitId=unit.id;
+    data.phase=2*PI*gaitOffset(unit.id);
+    data.stridePhase=undefined;
+    data.walkBlend=undefined;
+  }
+  const phase=data.phase;
+  const t=reduced?0:time,dt=reduced?0:m.delta||0;
   const desired=unit.stunTime>0||m.death?0:m.walk;
-  data.walkBlend=lerp(data.walkBlend??desired,desired,1-Math.exp(-dt*15));
+  data.walkBlend=lerp(data.walkBlend??desired,desired,1-Math.exp(-dt*(desired>data.walkBlend?24:18)));
   const walk=reduced?0:data.walkBlend;
-  const length=data.legendary?data.stride||.948:type==='mounted'||type==='beast'?.89:type==='spider'?.616:id==='ghoul'?.654:data.heavy?.742:.706;
+  const length=strideLength(data);
   // Battlefield travel is measured between displayed samples. The guide
   // marches in place, so there we derive travel from the preview speed.
-  const travel=reduced?0:(m.distance??(dt*m.speed*walk))/baseScale;
+  const travel=reduced?0:(m.distance??(dt*(m.speed||0)*walk))/baseScale;
   const previous=data.stridePhase??phase;
-  data.stridePhase=previous+travel*PI/length;
+  const absolute=!reduced&&Number.isFinite(m.travel);
+  data.stridePhase=absolute?phase+m.travel/baseScale*PI/length:previous+travel*PI/length;
   const step=Math.floor(data.stridePhase/PI);
-  data.pushOff=walk>.65&&step!==Math.floor(previous/PI)
+  const consecutive=!absolute||Math.abs((data.stridePhase-previous)*length/PI-travel)<.001;
+  data.pushOff=walk>.65&&consecutive&&step!==Math.floor(previous/PI)
     ? (step%2?l.bootL||l.footLB:l.bootR||l.footRB) : null;
-  data.wheelAngle=(data.wheelAngle||0)+travel/.578;
+  data.wheelAngle=absolute?m.travel/baseScale/.578:(data.wheelAngle||0)+travel/.578;
   const gait=data.stridePhase,pose=attackPose(m.attack),{windup:w,strike:k}=pose;
   const breath=t*(2.39+.19*cos(phase))+phase;
   const idle=.82*sin(breath)+.18*sin(breath*2-.69);
   const hit=reduced?0:ease((1-m.hit)/.22)*ease(m.hit/.78),down=ease(m.death);
   const turn=reduced?0:(m.turn||0)*(1-down);
+  const alert=reduced||unit.stunTime>0?0:(m.ready||0)*(1-down);
+  const attackIndex=m.attackIndex||unit.attacks||1;
   for(const joint of data.joints){
     joint.position.copy(joint.userData.restPosition);
     joint.rotation.set(0,0,0);
   }
   let y=0;
-  if(data.legendary)y=legendMotion(data,t,gait,walk,idle,pose,down,turn,length,stepLeg);
+  if(data.siegeKit)engineMotion(data,walk,idle,m.attack,pose,down);
+  else if(data.legendary)y=legendMotion(data,t,gait,walk,idle,pose,down,turn,length,stepLeg);
   else if(type==='flying'){
-    y=flyer(l,data.model,t,walk,w,k,down,phase);
+    y=flyer(l,data.model,t,walk,pose,down,phase);
     l.body.rotation.z-=.38*turn;
     l.head.rotation.y+=.27*turn;
   }
   else if(type==='beast'){
-    mount(l,t,gait,walk,idle,w,k,down,true,length);
+    mount(l,t,gait,walk,idle,pose,down,true,length);
     l.horse.position.z+=k*(data.model==='nightcat'?.57:.32);
     l.horse.rotation.x-=w*(data.model==='nightcat'?.25:.45);
   }
   else if(type==='spider')crawler(l,gait,walk,idle,w,k,down);
   else if(type==='siege')siege(l,id,t,walk,data.wheelAngle,m.attack,w,k,down);
   else{
-    fighter(data,unit.motion?unit:{...unit,motion:m},t,gait,walk,idle,pose,down,length,turn);
+    fighter(data,unit.motion?unit:{...unit,motion:m},t,gait,walk,idle,pose,down,length,turn,alert,attackIndex);
     if(type==='ghost')y=.495+idle*.17+.285*w;
   }
   if(l.horse){l.horse.rotation.z-=.098*turn;l.beast.rotation.y+=.23*turn;}
@@ -408,6 +547,19 @@ export function animateUnit(root,unit,time,reduced=false) {
   root.rotation.order='YXZ';
   root.rotation.x=0;
   root.rotation.z=down*(type==='siege'?-.355:type==='spider'?-.171:-1.249);
+  if(down&&!reduced&&m.fall&&type!=='siege'&&type!=='spider'){
+    // Carry the last blow through the shoulders, then let the knees give.
+    // The body settles before the model sinks into the ground.
+    const {front,side}=m.fall;
+    const t=m.death,fall=ease(t/.73);
+    const recoil=sin(PI*min(1,t/.36));
+    const angle=1.29*fall+.13*recoil-.09*sin(PI*ease((t-.73)/.22));
+    root.rotation.x=-angle*front;
+    root.rotation.z=angle*(side+.15*sin(phase));
+    if(l.head)l.head.rotation.x+=.24*recoil;
+    if(l.armL)l.armL.rotation.z-=.38*recoil;
+    if(l.armR)l.armR.rotation.z+=.28*recoil;
+  }
   root.position.y=lerp(y,.119-.595*ease((m.death-.695)/.305),down);
   root.scale.setScalar(baseScale*(.846+.154*m.spawn)*(1-ease((m.death-.703)/.297)*.783));
 }

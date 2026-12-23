@@ -10,7 +10,8 @@ export function battleCue(s,id,u,targets=[]){
     if(expendable===-1&&id!=='ultimate')return;
     list.splice(Math.max(0,expendable),1);
   }
-  list.push({id,at:s.time,source:point(u),targets:targets.slice(0,12).map(point)});
+  list.push({id,at:s.time,source:point(u),targets:targets.slice(0,12).map(point),
+    ...(id==='ultimate'&&u.build?.[2]===2?{alternate:true}:{})});
 }
 export function drainBattleCues(s){
   const list=pending.get(s);

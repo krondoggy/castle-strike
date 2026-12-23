@@ -1,13 +1,13 @@
 import * as THREE from '../vendor/three.module.js';
 import { animateUnit, createUnitModel, setHeroStage } from './unit-models.js';
-import { wingRate } from './unit-animation.js';
+import { wingRate, strideLength, gaitOffset } from './unit-animation.js';
 
 // Small orthographic views of the same articulated meshes. The guide doesn't
 // allocate another WebGL context, and Canvas-only devices use the same poses.
 // Geometry is non-indexed. Cache all three vertex colors for painted gradients.
 const view=new THREE.Matrix4(), transform=new THREE.Matrix4();
-// One cached recoil per direction, regardless of the number or strength of
-// incoming hits. Never interrupt the launch frame of an active attack.
+// Incoming direction is sampled at contact, independent of where the
+// attacker moves next. Never interrupt the launch frame of an active attack.
 const reactions={
   front:{front:1,side:0},back:{front:-1,side:0},
   left:{front:0,side:-1},right:{front:0,side:1},
@@ -113,6 +113,17 @@ export function miniature(canvas,detailed=false){
   };
 }
 
+// Give each soldier a stable starting foot and breath without caching a
+// separate sprite for every recruit. Neighboring unit IDs start out of step.
+const tau=2*Math.PI;
+
+// The release is its own frame. Rounding across it would make missiles
+// disappear from hands before the simulation launches them.
+function strikeStep(t){
+  return t<.44?Math.min(6,Math.round(t*7/.44)):7+Math.round((t-.44)*9/.56);
+}
+const strikeTime=step=>step<7?step*.44/7:.44+(step-7)*.56/9;
+
 // Cache small, quantized frames for the non-WebGL battlefield only. Project
 // the left and right teams with their own cloth, then mirror the screen pose.
 export function canvasFigures(compact=false,livery){
@@ -120,53 +131,101 @@ export function canvasFigures(compact=false,livery){
   const temp=document.createElement('canvas');
   temp.width=144;temp.height=120;
   const paint=miniature(temp);
-  let hero,paintHero;
+  let hero,paintHero,lastTime,renders=0;
   return (ctx,spec,unit,p,scale,time,reduced)=>{
     const id=spec.model,team=unit.team,m=unit.motion;
-    const moving=m.walk>.35&&!reduced,attacking=Number.isFinite(m.attack);
+    const attacking=Number.isFinite(m.attack)&&m.attack>=0&&m.attack<1;
+    const moving=!attacking&&m.walk>.35&&!reduced&&!unit.stunTime;
     const flyer=spec.role==='flying',camp=unit.rosterId==='plan';
     // Bias the origin toward the back for long swings. Wings need extra
     // vertical room during a dive. Undo both offsets when stamping the pose.
     const density=spec.legendary?14:flyer?14.5:17,origin=flyer?78:60,baseline=flyer?78:88;
-    const rate=flyer?wingRate[id]:2.58;
-    const frames=flyer?rate*5/Math.PI:moving?14:6;
-    const actor=id+team;
-    if(!models.has(actor))models.set(actor,createUnitModel(id,team,compact));
+    const rate=wingRate[id]||2.58;
+    const actor=(spec.appearance||id)+team+(unit.siegeKit||'');
+    if(!models.has(actor)){
+      const model=createUnitModel(id,team,compact,unit.siegeKit);
+      spec.prepareFigure?.(model);
+      models.set(actor,model);
+    }
     const model=models.get(actor);
-    const stage=unit.heroStage||1,advanced=stage>1||spec.legendary;
+    const stage=unit.heroStage||1,advanced=stage>1||spec.legendary||unit.siegeKit==='tower'||unit.siegeKit==='trebuchet';
     const guard=!reduced&&model.userData.hasShield&&(m.guard>.4||m.hit>.37&&m.impact?.front>.45);
-    const charge=!reduced&&m.charge>.65&&(moving||attacking);
+    const charge=!reduced&&model.userData.type==='mounted'&&m.charge>.65&&(moving||attacking);
     let reaction='';
-    if(!reduced&&!guard&&!attacking&&!moving&&m.hit>.36&&m.impact&&!m.impact.blocked){
+    if(!reduced&&!guard&&!attacking&&!moving&&m.hit>.18&&m.impact&&!m.impact.blocked){
       const {front,side}=m.impact;
       reaction=Math.abs(side)>.7?(side>0?'right':'left'):(front>0?'front':'back');
     }
-    const step=attacking?Math.round(m.attack*12):reduced||reaction||guard&&!moving?0:Math.floor(time*frames)%10;
+    const data=model.userData;
+    const flying=data.type==='flying';
+    const walking=moving&&!flying&&data.type!=='ghost';
+    const frames=walking?12:flying?16:8;
+    // Ground contact and wheel rotation follow the same travel and scale
+    // as the WebGL rig. Wings keep beating when a flyer stops to hover.
+    let step=0;
+    if(attacking)step=strikeStep(m.attack);
+    else if(reaction)step=m.hit*(m.impact.force??1)>.58?1:0;
+    else if(!reduced&&(!guard||moving)){
+      const cycle=walking&&Number.isFinite(m.travel)?m.travel/(data.baseScale*(data.type==='siege'&&!data.legendary
+        ?tau*.578:2*strideLength(data))):time*(walking?1.4:rate/tau);
+      step=Math.round((cycle+gaitOffset(unit.id))*frames)%frames;
+    }
+    const fighter=data.type==='mounted'||data.type==='humanoid'||data.type==='ghost';
+    const ready=fighter&&!reduced&&m.ready>.5&&!attacking&&!moving&&!reaction&&!guard;
+    const alternate=attacking&&fighter&&!reduced&&data.rig!=='archer'&&m.attackIndex%2===0;
     const dye=livery?.uniform(unit);
-    const key=actor+stage+(attacking?'a':moving?'w':'i')+step+(guard?'g':'')+(charge?'c':'')+reaction+(dye?.id??'');
+    const action=attacking?(alternate?'b':'a'):moving?'w':ready?'r':'i';
+    const strip=actor+stage+action+(guard?'g':'')+(charge?'c':'')+reaction+':'+(dye?.id??'')+':';
     const left=advanced?84:origin,bottom=spec.legendary?102:advanced?118:baseline;
+    if(lastTime!==time){lastTime=time;renders=0;}
+    let key=strip+step;
     let sprite=poses.get(key);
-    if(!sprite){
+    // On a crowded frame, borrow a neighboring pose of this exact action
+    // while the cache fills. Never cross the weapon release boundary.
+    if(!sprite&&renders>=4&&!reaction&&!reduced&&(!attacking||step!==7)){
+      if(!attacking||step>0&&step!==8){
+        key=strip+(attacking?step-1:(step+frames-1)%frames);
+        sprite=poses.get(key);
+      }
+      if(!sprite&&(!attacking||step<16&&step!==6)){
+        key=strip+(attacking?step+1:(step+1)%frames);
+        sprite=poses.get(key);
+      }
+    }
+    if(sprite){
+      // Keep the poses the current army uses hot during long fights.
+      poses.delete(key);
+      poses.set(key,sprite);
+    }else{
+      renders++;
       setHeroStage(model,stage);
-        livery?.dressFighter(model,dye);
+      livery?.dressFighter(model,dye);
       if(advanced&&!hero){
         hero=document.createElement('canvas');
         hero.width=176;hero.height=156;
         paintHero=miniature(hero);
       }
-      const phase=step*Math.PI/5;
-      Object.assign(model.userData,{stridePhase:phase,wheelAngle:phase,phase:0,walkBlend:moving?1:0});
+      const phase=attacking?strikeTime(step)*tau:reaction?0:step*tau/frames;
+      Object.assign(data,{stridePhase:phase,wheelAngle:phase,phase:0,walkBlend:moving?1:0});
       model.rotation.y=1.045;
-      animateUnit(model,{motion:{walk:moving?1:0,speed:0,delta:0,spawn:1,death:0,attack:attacking?step/12:Infinity,
-        hit:reaction?.77:0,impact:reactions[reaction],guard:guard?1:0,charge:charge?1:0}},phase/rate);
+      animateUnit(model,{motion:{walk:moving?1:0,speed:0,delta:0,spawn:1,death:0,
+        attack:attacking?strikeTime(step):Infinity,attackIndex:alternate?2:1,ready:ready||attacking?1:0,
+        hit:reaction?(step?.77:.36):0,impact:reactions[reaction],guard:guard?1:0,charge:charge?1:0}},phase/rate);
       if(flyer)model.position.y-=3;
       const surface=advanced?hero:temp;
       (advanced?paintHero:paint)(model,.473,density,bottom,left);
-      sprite=document.createElement('canvas');
-      sprite.width=surface.width;sprite.height=surface.height;
-      sprite.getContext('2d').drawImage(surface,0,0);
-      if(poses.size>=limit)poses.delete(poses.keys().next().value);
-      poses.set(key,sprite);
+      // Reuse the evicted backing store. A run through many different
+      // armies and siege kits must not continually allocate new canvases.
+      if(poses.size>=limit){
+        const oldest=poses.keys().next().value;
+        sprite=poses.get(oldest);poses.delete(oldest);
+      }else sprite=document.createElement('canvas');
+      if(sprite.width!==surface.width)sprite.width=surface.width;
+      if(sprite.height!==surface.height)sprite.height=surface.height;
+      const copy=sprite.getContext('2d');
+      copy.globalCompositeOperation='copy';
+      copy.drawImage(surface,0,0);
+      poses.set(strip+step,sprite);
     }
     const k=scale/density*(camp?(spec.legendary?.51:flyer?.52:.72):1);
     ctx.save();

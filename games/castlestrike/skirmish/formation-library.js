@@ -3,6 +3,9 @@ import { CAPACITY, deploymentOrder, fits, isSlot, pointOf, canSwap } from './boa
 import { MAX_HOUSES, PEASANT_COST, lumberPrice, population, populationLimit } from './frontier.js';
 import { valueOf } from './ledger.js';
 import { validPath } from './veterans.js';
+import { validKit } from './siege-workshop.js';
+import { validTactic } from './battle-plans.js';
+import { improveCastle } from './fortifications.js';
 
 const KEY='frontier-formations-v1-';
 export const MAX_PLANS=12, MAX_CODE=16000;
@@ -29,6 +32,10 @@ function normalize(raw){
     requirePlan(!d.legendary||!engine,'One siege legend per formation.');
     hero||=!!d.hero;engine||=!!d.legendary;
     const troop={id:p.id,slot:p.slot,rank:p.rank};
+    requirePlan(validTactic(p.tactic),'Choose a valid battle order.');
+    if(p.tactic)troop.tactic=p.tactic;
+    requirePlan(validKit(p.id,p.siegeKit),'Choose a valid siege loadout.');
+    if(p.siegeKit)troop.siegeKit=p.siegeKit;
     if(p.branch!==undefined)troop.branch=p.branch;
     requirePlan([1,2,3].includes(troop.rank)&&(!d.legendary||troop.rank===1)&&validPath(troop)&&
       (troop.rank!==3||troop.branch),'Choose a valid path for each Rank III troop.');
@@ -79,7 +86,8 @@ export function deleteFormation(plan,storage=localStorage){
 }
 export function formationCost(plan){
   return plan.troops.reduce((c,p)=>({
-    gold:c.gold+valueOf(p),lumber:c.lumber+lumberPrice(p.id),keep:Math.max(c.keep,unlock(CARDS[p.id])),
+    gold:c.gold+valueOf(p)-(CARDS[p.id].hero?CARDS[p.id].cost:0),
+    lumber:c.lumber+(CARDS[p.id].hero?0:lumberPrice(p.id)),keep:Math.max(c.keep,CARDS[p.id].hero?1:unlock(CARDS[p.id])),
   }),{gold:0,lumber:0,keep:1});
 }
 
@@ -92,6 +100,7 @@ export function validLibrary(m){
     if(m.blueprint!==undefined){
       requirePlan(m.frontier&&(m.humans.length===1||m.practice)&&typeof m.blueprint?.paused==='boolean');
       const plan=normalize(m.blueprint.plan);
+      requirePlan(m.battlePlans||!plan.troops.some(p=>p.tactic));
       requirePlan(plan.faction===m.leaders[0].faction);
       m.blueprint={plan,paused:m.blueprint.paused};
     }
@@ -102,13 +111,15 @@ export function queueFormation(s,raw){
   const m=s.muster,plan=normalize(raw);
   requirePlan(m.frontier&&s.status==='playing'&&(m.humans.length===1||m.practice),'Use a local battle to rebuild.');
   requirePlan(m.leaders[0].faction===plan.faction,'This army belongs to another faction.');
+  requirePlan(m.battlePlans||!plan.troops.some(p=>p.tactic),'Start a new Frontier game to use battle orders.');
+    requirePlan(m.strongholds||!plan.troops.some(p=>p.siegeKit),'Start a new Frontier game to use siege equipment.');
   m.blueprint={plan,paused:false};
 }
 
 // Reuse existing recruits and service records. A free placement can be
 // stored in any slot, so match on actual position before planning moves.
 const same=(a,b)=>Math.abs(a.x-b.x)<1e-7&&Math.abs(a.z-b.z)<1e-7;
-function nextOrder(l,plan){
+function nextOrder(l,plan,draft){
   const slots=l.slots,remaining=new Set(slots.flatMap((p,j)=>p?[j]:[]));
   const targets=plan.troops.map(p=>({p,point:pointOf(p.slot,p)}));
   for(const exact of [true,false])for(const t of targets){
@@ -127,9 +138,13 @@ function nextOrder(l,plan){
     if(swap&&canSwap(slots,slot,swap.slot))return {type:'move',slot,to:swap.slot};
   }
   const missing=targets.filter(t=>t.slot===undefined);
+  // A formation code must never lock in a permanent choice on the player's behalf.
+  const hero=draft&&missing.find(t=>CARDS[t.p.id].hero);
+  if(hero&&l.heroChoice)return {blocked:l.heroChoice===hero.p.id?'Clear a space for your hero.':'This army uses a different hero.'};
+  if(hero&&missing.length===1)return {blocked:'Choose '+CARDS[hero.p.id].name+' from the hero card, then resume.'};
   if(moves.length||missing.some(t=>!fits(slots,t.point,-1,t.p.id)))return {blocked:'Move the blocking troop, then resume.'};
   if(missing.length){
-    const {p,point}=missing[0];
+    const {p,point}=missing.find(t=>t!==hero);
     if(population(l)>=populationLimit(l)){
       if(l.houses>=MAX_HOUSES)return {blocked:'Population full. Free a place, then resume.'};
       return {type:'house'};
@@ -137,11 +152,14 @@ function nextOrder(l,plan){
     if(unlock(CARDS[p.id])>l.keep)return {type:'keep'};
     const slot=slots[p.slot]?slots.indexOf(null):p.slot;
     const cmd={type:'recruit',id:p.id,slot};
+    if(p.siegeKit)cmd.siegeKit=p.siegeKit;
     if(p.point||slot!==p.slot)cmd.point=point;
     return cmd;
   }
   for(const {p,slot} of targets){
     const u=slots[slot];
+    if(u.tactic!==p.tactic)return {type:'tactic',slot,id:p.tactic||'standard'};
+    if(u.siegeKit!==p.siegeKit)return {type:'refit',slot,id:p.siegeKit||'standard'};
     if(u.rank<p.rank||p.branch&&!u.branch){
       return {type:'upgrade',slot,...(u.rank>=2?{branch:p.branch}:{})};
     }
@@ -156,7 +174,7 @@ export function buildStatus(m){
   const cmd=waiting.get(q)?.command;
   if(!cmd)return 'Building';
   if(cmd.type==='recruit')return CARDS[cmd.id].name;
-  return {upgrade:'Promotion',house:'House',keep:'Keep upgrade',move:'Repositioning'}[cmd.type];
+  return {upgrade:'Promotion',house:'House',keep:'Keep upgrade',move:'Repositioning',refit:'Siege refit',tactic:'Battle order'}[cmd.type];
 }
 
 // The tick boundary is shared with manual orders. Only the successful
@@ -167,7 +185,7 @@ export function advanceFormation(m,issue){
   for(let i=0;i<8;i++){
     const prior=waiting.get(q),last=m.log.at(-1);
     if(prior&&prior.last===last&&prior.gold===m.leaders[0].gold&&prior.lumber===m.leaders[0].lumber)return;
-    const command=prior?.command&&prior.last===last?prior.command:nextOrder(m.leaders[0],q.plan);
+    const command=prior?.command&&prior.last===last?prior.command:nextOrder(m.leaders[0],q.plan,m.heroDraft);
     if(!command){delete m.blueprint;return;}
     if(command.blocked){
       q.paused=true;
@@ -187,12 +205,13 @@ export const buildMessage=m=>waiting.get(m.blueprint)?.message||'';
 
 export function practiceBattle(teams,faction,raw){
   const plan=normalize(raw);
-  const g=teams({faction,frontier:true,teamSize:1,opponentFaction:plan.faction,humans:[0,3]});
+  const g=teams({faction,frontier:true,teamSize:1,opponentFaction:plan.faction,humans:[0,3],evolution:false,battlePlans:true});
   const s=g.state,m=s.muster,{gold,lumber}=formationCost(plan);
   m.practice=plan.name;
   for(const seat of [0,3]){
     const l=m.leaders[seat];
     l.houses=MAX_HOUSES;l.keep=3;
+    improveCastle(s,seat?'enemy':'player',3);
     l.gold=Math.max(gold+PEASANT_COST,300);
     l.lumber=Math.max(lumber,100);
   }
@@ -202,7 +221,8 @@ export function practiceBattle(teams,faction,raw){
     requirePlan(result.ok,result.message);
   };
   for(const p of plan.troops){
-    buy({type:'recruit',slot:p.slot,id:p.id,point:p.point});
+    buy({type:CARDS[p.id].hero?'hero':'recruit',slot:p.slot,id:p.id,point:p.point,...(p.siegeKit?{siegeKit:p.siegeKit}:{})});
+    if(p.tactic)buy({type:'tactic',slot:p.slot,id:p.tactic});
     if(p.rank>1)buy({type:'upgrade',slot:p.slot});
     if(p.rank>2)buy({type:'upgrade',slot:p.slot,branch:p.branch});
   }

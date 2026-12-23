@@ -1,4 +1,4 @@
-import { ARMIES, TROOPS } from './armies.js';
+import { ARMIES, HERO_OPTIONS } from './armies.js';
 import { TRADITIONS, tradition, loadBonus } from './traditions.js';
 import { paintKeep } from './settlement.js';
 
@@ -10,13 +10,14 @@ export function kingdomGuide(current){
   let nav,details;
   function select(faction){
     const a=ARMIES[faction];
-    const hero=TROOPS[faction].find(d=>d.hero);
+    const heroes=HERO_OPTIONS[faction];
     for(const b of nav.children)b.setAttribute('aria-pressed',b.dataset.kingdom===faction);
     details.dataset.house=faction;
     details.innerHTML='<p><b>'+a.trait+'</b> · '+a.effect+'</p>'+
       '<p>Choose one tradition at <b>Keep II</b> for this match.</p>'+
       TRADITIONS[faction].map(t=>'<p><b>'+t.name+'</b> · '+t.text+'</p>').join('')+
-      '<button type="button" data-hero-info="'+hero.id+'" aria-haspopup="dialog">'+hero.name+' · Hero talents &amp; evolution ›</button>';
+      '<p>Wave 5 · Choose one free hero. Preview their talents below.</p>'+
+      heroes.map(hero=>'<button type="button" data-hero-info="'+hero.id+'" aria-haspopup="dialog">'+hero.name+' ›</button>').join(' ');
   }
   chapter.addEventListener('toggle',()=>{
     if(!chapter.open)return;

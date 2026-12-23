@@ -61,7 +61,9 @@ const motifs={
   },
 };
 
+import { CHAMPIONS } from '../src/champions.js';
 export function signatureBuffer(context,id,style,lesson=1){
+  id=CHAMPIONS[id]?.baseHero||id;
   const rate=24000,buffer=context.createBuffer(1,style?16800:rate,rate),out=buffer.getChannelData(0);
   let seed=7193;
   const rand=()=> (seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296;

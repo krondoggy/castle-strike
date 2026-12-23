@@ -1,0 +1,69 @@
+/* Keep, fourth tab. Use the same metal edging and enamel as the worker ledger. */
+#keep-panel #siege-page[hidden],#war-room[hidden],#war-room [hidden]{display:none!important}
+#arena #line header #refit-engine{border-image:var(--oak);color:#ffdf8b;padding-inline:12px}
+#arena #field #board .kit-tag{
+  position:absolute;z-index:2;bottom:-4px;left:50%;transform:translateX(-50%);pointer-events:none;
+  padding:1px 3px;font:750 10px/1.2 var(--serif);color:#ffe5a7;border:1px solid #cc9751;background:#19141a
+}
+#war-room{min-width:0;font:14px/1.35 Inter,sans-serif;color:#ecd7af}
+#works-tabs,#engine-line{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#war-room button,#war-room select{
+  font:750 15px/1.2 var(--serif);padding:7px;color:#e8d1a8;background:var(--oak-button);
+  border:1px solid #8e683d;border-radius:3px;box-shadow:var(--bevel);min-width:0;min-height:39px;text-shadow:var(--chisel)
+}
+#war-room button[aria-pressed=true]{color:#fff2c1;border-color:#eabe72;background:var(--blue)}
+#war-room button:enabled:hover,#war-room button:focus-visible{filter:brightness(1.2);border-color:#ffe4a1}
+#war-room button:disabled{opacity:.78;filter:saturate(.5)}
+#war-room #works-summary{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:12px 3px;font-size:13px}
+#works-summary b,#war-room strong{font:800 18px/1.1 var(--serif);color:#ffdc8f}
+#works-list{display:grid;gap:5px}
+#works-list article,#kit-info{
+  background:linear-gradient(105deg,#291d15da,#100c0bd4),var(--slate);border:1px solid #74502e;
+  box-shadow:inset 0 0 10px #05040499;padding:12px;border-radius:3px
+}
+#works-list article{display:grid;grid-template-columns:40px 1fr 122px;align-items:center;gap:13px}
+#works-list article>i{
+  display:grid;place-items:center;aspect-ratio:1;color:#e7bf71;border:2px ridge #b1874f;
+  background:var(--blue);border-radius:50%;box-shadow:var(--bevel)
+}
+#works-list svg{width:55%;height:auto;filter:drop-shadow(0 2px 1px #050608)}
+#war-room p{font:13px/1.36 Inter,sans-serif;color:#e4d6c1;margin:4px 0 0}
+#war-room .built{border-color:#59603e}
+#war-room .built button{background:none;box-shadow:none;filter:none;color:#a9dda1;border-color:transparent;opacity:1}
+#war-room .built button:before{content:'✓ ';color:#9edd92}
+#war-room .price,#war-room .price>span{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:14px}
+#war-room .price>span{gap:4px}
+#engine-shop label,#kit-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:13px 0;font:700 16px var(--serif)}
+#engine-shop select{flex:1;background:#15161a;color:#ffe9ba;padding-inline:11px}
+#engine-line{grid-template-columns:repeat(5,minmax(0,1fr))}
+#war-room #engine-line button{font-size:15px;padding:0 0 7px;overflow:hidden}
+#engine-line canvas{width:100%;height:auto;display:block;filter:drop-shadow(0 5px 3px #05030587)}
+#war-room #engine-line button[aria-pressed=true]{box-shadow:var(--bevel),inset 0 0 0 2px #ae814a}
+#kit-info{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px}
+#kit-info span{font-size:13px;color:#c4dced}
+#kit-info p{width:100%}
+#war-room #kit-footer{margin:10px 0 1px}
+#war-room #fit-kit{min-width:38%;background:linear-gradient(#c18841,#844317);border-color:#eeb45e;color:#fff1bf}
+#war-room #fit-kit:disabled{background:var(--oak-button);color:#efd9b3;border-color:#866134}
+#war-room #works-message{color:#b8deb3;min-height:1.35em;text-align:center;margin-top:6px}
+@media(max-width:570px){
+  body.frontier #keep-panel #keep-pages button{padding-inline:2px;font-size:13px}
+  #keep-pages svg{display:none}
+  #war-room #works-summary{font-size:11px;margin:10px 0;gap:2px}
+  #works-summary b,#war-room strong{font-size:15px}
+  #war-room p,#kit-info span{font-size:12px}
+  #war-room button,#war-room select{padding:6px 3px;font-size:13px}
+  #works-list article{grid-template-columns:1fr 88px;padding:9px;gap:6px}
+  #works-list article>i{display:none}
+  #war-room .price{flex-wrap:wrap;gap:4px}
+  #war-room .price>span{font-size:12px;gap:2px}
+  #engine-line{gap:3px}
+  #war-room #engine-line button{font-size:clamp(11px,3vw,14px)}
+  #engine-shop label,#kit-footer{gap:6px;font-size:14px}
+  #engine-shop select{padding-inline:6px}
+}
+@media(max-height:620px){
+  #engine-line canvas{width:auto;max-width:100%;max-height:62px;margin:auto}
+  #works-list article,#kit-info{padding-block:6px}
+  #engine-shop label,#kit-footer,#war-room #works-summary{margin-block:6px}
+}

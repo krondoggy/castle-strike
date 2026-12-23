@@ -88,11 +88,16 @@ test('Troops placed during the countdown join wave one without starting it early
   assert.equal(g.state.units.find(u=>u.commander===0).unitId,'footman');
 });
 
-test('All 60 recruits cost both resources and return the full price before the first wave',()=>{
+test('Paid troops refund both resources before wave one and the shop cannot sell heroes',()=>{
   for(const faction of FACTION){
     const g=teams({faction,frontier:true}),l=captain(g);
     g.state.gold=l.gold=l.lumber=2000;l.keep=3;
-    for(const {id,cost} of TROOPS[faction]){
+    for(const {id,cost,hero} of TROOPS[faction]){
+      if(hero){
+        assert.equal(g.command({type:'recruit',id,slot:3}).ok,false);
+        assert.deepEqual(purse(g),[2000,2000]);
+        continue;
+      }
       const wood=lumberPrice(id);
       assert.ok(Number.isInteger(wood)&&wood>0);
       order(g,'recruit',{id,slot:3});
@@ -362,7 +367,8 @@ test('All five AI commanders expand independently and continue to deploy on the 
   for(let i=0;i<6;i++)g.update(45);
   assert.equal(s.wave,8);
   for(const l of s.muster.leaders.slice(1)){
-    assert.equal(l.peasants.length,6);
+    assert.ok(l.peasants.length>=5);
+    assert.ok(l.heroChoice&&l.slots.some(p=>p?.id===l.heroChoice));
     assert.ok(l.slots.filter(Boolean).length>=4);
     assert.ok(l.sent>1&&l.gold>=0&&l.lumber>=0);
     assert.deepEqual(l.mines,[0,0]);

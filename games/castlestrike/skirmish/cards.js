@@ -5,13 +5,16 @@ import { SPECIALS, LESSONS, skillText, costOf } from './specials.js';
 import { createDisplay } from './display.js';
 import { ARMIES, FACTION, TROOPS, ROSTERS, CARDS, unlock, profile } from './armies.js';
 import { legendPortrait } from './regalia.js';
+import { championPortrait } from './champion-art.js';
 import { typeIcon } from '../src/unit-types.js';
+import { KITS } from './siege-workshop.js';
+import { OBJECTIVES } from './objectives.js';
 
 const art = Object.fromEntries(FACTION.flatMap((f,j)=>TROOPS[f].map(({id},i)=>{
   const tile=i===9?j:i, sheet=i===9?'extras':f;
   return [id,'<i aria-hidden="true" class="art '+sheet+'" style="background-position:'+tile%3*50+'% '+Math.floor(tile/3)*50+'%"></i>'];
 })));
-export const portrait = id=>CARDS[id]?.legendary?legendPortrait(id):art[id];
+export const portrait = id=>CARDS[id]?.legendary?legendPortrait(id):art[id]||championPortrait(id);
 const motifs={
   grove:'M3 35Q1 1 34 3Q12 8 8 22L7 31Z M12 21Q10 10 25 10Q22 20 12 21Z',
   storm:'M2 35V3H30L9 8Z M10 26L16 11L26 10L19 17H26L12 33L16 23Z',
@@ -43,7 +46,8 @@ const life=p=>Math.ceil(p.health)+' / '+p.maxHp+' HP'+(p.shield?'  +'+Math.ceil(
 const skillRank=tier=>tier?tier+' / 3':'Base';
 const stat=(label,value,detail)=>'<span><small>'+label+'</small><b>'+value+'</b><small>'+detail+'</small></span>';
 
-export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,record,nextLesson}){
+export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,record,nextLesson,siegeKit,prize}){
+  const kit=KITS[siegeKit],specialist=kit&&siegeKit!=='trebuchet';
   const path=veteran(id,branch);
   const d=CARDS[id],skill=SPECIALS[id],summon=tier===null;
   const role=typeIcon(d.role)+d.job+(d.hero?' Lv '+p.level:'')+(summon?' · Summoned':d.legendary?'':' · Rank '+rank);
@@ -59,9 +63,11 @@ export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,recor
         stat('Interval',decimal(p.attackInterval)+'s',decimal(p.damage/p.attackInterval)+' DPS')+
       '</span></span>'+
     '<span class="techniques">'+
-      '<span><b>'+d.ability+'</b><small>'+d.text+'</small></span>'+
-      '<span><b>'+(summon?(d.faction==='oath'?'Recalled':'Raised guard'):nextLesson?LESSONS[id][nextLesson-1].name:skill.name)+'</b> <em>'+subtitle+'</em>'+
-      (summon?'':'<small>'+(nextLesson||!tier?skillText(id,nextLesson):LESSONS[id].slice(0,tier).map(m=>m.name).join(' → '))+'</small>')+'</span>'+
+        '<span><b>'+(prize?OBJECTIVES[prize].name:kit?.name||d.ability)+'</b><small>'+(prize?OBJECTIVES[prize].reward:kit?.text||d.text)+'</small></span>'+
+        (specialist?'<span><b>Academy</b> <em>'+skillRank(tier)+'</em><small>'+
+          (siegeKit==='crew'?'+15 HP per repair':'+8% attack damage')+' per artillery lesson.</small></span>':
+          '<span><b>'+(prize?'Reinforcement':summon?(d.faction==='oath'?'Recalled':'Summoned guard'):nextLesson?LESSONS[id][nextLesson-1].name:skill.name)+'</b> <em>'+subtitle+'</em>'+
+          (summon?'':'<small>'+(nextLesson||!tier?skillText(id,nextLesson):LESSONS[id].slice(0,tier).map(m=>m.name).join(' → '))+'</small>')+'</span>')+
       (record?'<span class="quick-tally">'+record.kills+(record.kills===1?' kill · ':' kills · ')+Math.round(record.damage)+' damage · '+Math.round(record.healing)+' healed</span>':'')+
     '</span>';
 }
@@ -104,7 +110,7 @@ export function initBook(show,listen,frontier=false){
       '<div class="unit-info"><small>'+typeIcon(d.role)+d.job+' · '+ARMIES[d.faction].name+'</small><strong>'+d.name+'</strong>'+
       '<div class="skill-copy" style="--spell:'+SPECIALS[id].color+'"></div></div>':
       description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,tier,focus,true)+
-      '<div class="book-cost"><i class="coin"></i>'+d.cost+(frontier?' gold · '+lumberPrice(id)+' lumber':'')+' · '+keepName(unlock(d))+'</div>'+
+      '<div class="book-cost">'+(frontier&&d.hero?'Free choice · Wave 5':'<i class="coin"></i>'+d.cost+(frontier?' gold · '+lumberPrice(id)+' lumber':'')+' · '+keepName(unlock(d)))+'</div>'+
       (frontier&&d.hero?'<button type="button" data-hero-info="'+id+'" aria-haspopup="dialog">Hero talents &amp; evolution ›</button>':'');
     if(!lessonPreview)$('counter-link').onclick=()=>browse(counter.faction,counter.id);
     if(tier===null)return;

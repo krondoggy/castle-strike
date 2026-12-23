@@ -1,5 +1,6 @@
 import { FACTIONS, UNITS, UNIT_MAP, RESEARCH, SPELLS, WAVE_INTERVAL, DAMAGE_MULTIPLIERS, INCOME_INTERVAL, BASE_INCOME, MINE_INCOME, SHRINE_INCOME, MINE_COOLDOWN, ABILITY_RULES, counterScore } from './data.js';
-import { buildTacticalContext, chooseTacticalTarget, moveTactically, resolveBodies, getAttackReach, hasEngagementSlot } from './tactics.js';
+import { buildTacticalContext, chooseTacticalTarget, moveTactically, resolveBodies, getAttackReach, hasEngagementSlot, bodyRadius } from './tactics.js';
+import { gateFronts, gatePoint, gateDamage, behindWall, stopAtGate } from './gates.js';
 
 const CLASSIC_UNITS = Object.assign(Object.create(null), Object.fromEntries(UNITS.map(u=>[u.id,u])));
 const validFaction = (rules, id) => rules?.factions ? rules.factions.includes(id) : FACTIONS.some(f=>f.id===id);
@@ -13,7 +14,8 @@ const telemetryRecordBytes = indexed => indexed ? 9 : 15;
 const TELEMETRY_KINDS = ['damage', 'healing', 'shielding'];
 const valid = n => typeof n === 'number' && Number.isFinite(n);
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const distance = (a, b) => b.kind === 'gate' ? Math.abs(a.x - b.x) : Math.hypot(a.x - b.x, a.z - b.z);
+const facing = (u, target) => Math.atan2(target.x - u.x, target.kind === 'gate' ? 0 : target.z - u.z);
 const other = team => team === 'player' ? 'enemy' : 'player';
 const ok = message => ({ ok: true, message });
 const fail = message => ({ ok: false, message });
@@ -144,6 +146,8 @@ export function createGame({ faction = 'alliance', difficulty = 'normal', seed =
 function makeEngine(state, rules) {
   const UNIT_MAP = rules?.units || CLASSIC_UNITS;
   const teamLimit = teamLimitFor(rules);
+  // Old recordings use the original riverbanks for formation waypoints.
+  const field = rules?.field && !state.muster?.gates ? {...rules.field, bridgeX: undefined} : rules?.field;
   // Audio is a one-shot presentation stream, never part of a saved campaign.
   // Retain casualties between display frames even when accelerated play runs
   // several simulation ticks and removes their units before the next render.
@@ -170,6 +174,7 @@ function makeEngine(state, rules) {
     state.events.length = Math.min(state.events.length, 12);
   };
   const effect = (type, source, target = source, life = 0.55, sound, details = {}) => {
+    if (target.kind === 'gate' && source !== target) target = gatePoint(target, source.z);
     if (state.effects.length >= 160) state.effects.shift();
     state.effects.push({ id: id('fx'), type, x: source.x, z: source.z, tx: target.x, tz: target.z, team: source.team || 'player', life, maxLife: life, sourceId: source.id || null, targetId: target.id || null, unitId: source.unitId || null, startedAt: state.time, releaseAt: state.time, impactAt: state.time, phase: 'ability', semanticKind: type, sourceUnitId: source.unitId || null, targetUnitId: target.unitId || null, sourceKind: source.kind || null, ...(sound === undefined ? {} : { sound }), ...details });
   };
@@ -248,7 +253,8 @@ function makeEngine(state, rules) {
       resurrected: false, summonedBy, lifespan: summonedBy ? ABILITY_RULES.raise.lifespan : null,
     };
     Object.assign(u, combatDefaults(u, state.time));
-    if (summonedBy) mode?.onSummon?.(u, state.units.find(caster => caster.id === summonedBy));
+    if (summonedBy) u.x = stopAtGate(u.x, gateFronts(state.structures)[team], bodyRadius(u));
+    if (summonedBy) mode?.onSummon?.(u, state.units.find(caster => caster.id === summonedBy) || state.structures.find(b => b.id === summonedBy));
     state.units.push(u);
     state.stats.peakUnits = Math.max(state.stats.peakUnits, state.units.length);
     return u;
@@ -272,6 +278,8 @@ function makeEngine(state, rules) {
     if (!(amount > EPSILON)) return;
     const team = source?.team || target.team;
     mode?.record?.(kind, source, target, amount);
+    // A neutral guardian's retaliation belongs to neither commander's score.
+    if (source?.neutral) return;
     const telemetry = state.telemetry;
     const event = { time, kind, sourceId: source?.id || null, targetId: target.id, unitId: source?.unitId || null, team, amount };
     telemetry.events.push(event);
@@ -347,6 +355,13 @@ function makeEngine(state, rules) {
     u.stunTime = Math.max(0, u.stunUntil - state.time);
   };
   const mitigatedDamage = (target, amount, attackType = 'normal', source = null) => {
+    if (target.kind && state.muster?.gates) {
+      // An explosion at the foot of a gate cannot splash the tower behind
+      // it. This check also applies to damage from upgrades and specials.
+      const gate = gateFronts(state.structures)[other(target.team)];
+      if (behindWall(target, gate)) return 0;
+      if (target.kind === 'gate') return gateDamage(amount, attackType === 'siege' || UNIT_MAP[source?.unitId]?.role === 'siege', state.time, target, source?.siegeKit, mode?.escalationAt);
+    }
     const def = target.kind ? null : UNIT_MAP[target.unitId];
     const armorClass = target.kind ? 'fortified' : def.armorType;
     let armor = target.kind ? (target.kind === 'castle' ? 5 : 4) : target.armor - (target.armorBreak || 0);
@@ -355,7 +370,7 @@ function makeEngine(state, rules) {
     damage *= armor >= 0 ? 1 / (1 + armor * .055) : 2 - Math.pow(.945, -armor);
     if (target.kind) {
       damage *= mode?.structureDamage ?? 1;
-      damage *= 1 + Math.max(0, state.time - 475) / 100;
+      damage *= 1 + Math.max(0, state.time - (mode?.escalationAt ?? 475)) / 100;
     }
     if (source && !source.kind && source.range > 3 && def?.abilityId === 'shieldwall') damage *= 1 - ABILITY_RULES.shieldwall.rangedReduction;
     const guard = def && ABILITY_RULES[def.abilityId]?.guard;
@@ -390,9 +405,11 @@ function makeEngine(state, rules) {
         if (!target.summonedBy) { if (target.team === 'enemy') state.stats.kills++; else state.stats.losses++; }
       }
     } else if (target.hp <= 0 && target.kind) {
+      if (target.kind === 'gate') target.open = 1;
       effect('explosion', target, target, 1.4, null, { semanticKind: 'collapse' });
       sound('collapse', target, { finale: target.kind === 'castle' });
-      note(`${target.team === 'enemy' ? 'Enemy' : 'Your'} ${target.kind} destroyed!`, target.team === 'enemy' ? 'success' : 'warning');
+      const event = target.kind === 'gate' ? (target.id.endsWith('inner') ? 'inner gate breached!' : 'outer gate breached!') : target.kind + ' destroyed!';
+      note(`${target.team === 'enemy' ? 'Enemy' : 'Your'} ${event}`, target.team === 'enemy' ? 'success' : 'warning');
     }
     return dealt;
   };
@@ -422,8 +439,9 @@ function makeEngine(state, rules) {
   };
   // Base traits use the same mitigation, control recovery and healing as
   // specials. Share the helpers across units instead of building them per hit.
-  const spellTools = { nearby, abilityHits, heal, applyStatus, healGroup, healingAmount, ward, cleanse,
-    effect, applyControl, distance, enemy: other, def: u => UNIT_MAP[u.unitId] };
+  const period = u => u.attackSpeed / (1 + (u.hasteTime > 0 ? ABILITY_RULES.bloodlust.amount : 0) + (u.rallyTime > 0 ? .35 : 0));
+  const spellTools = { id, spawn, hurt, nearby, abilityHits, heal, applyStatus, healGroup, healingAmount, ward, cleanse,
+    effect, applyControl, distance, enemy: other, def: u => UNIT_MAP[u.unitId], period };
   const useAbility = (u, target, dt) => {
     mode?.cast?.(u, target, spellTools);
     const def = UNIT_MAP[u.unitId], rule = ABILITY_RULES[def.abilityId] || {};
@@ -455,21 +473,22 @@ function makeEngine(state, rules) {
       effect('magic', u, u, 1, undefined, { semanticKind: 'bolt', radius: rule.radius }); u.abilityCooldown = rule.cooldown;
     }
   };
-  const period = u => u.attackSpeed / (1 + (u.hasteTime > 0 ? ABILITY_RULES.bloodlust.amount : 0) + (u.rallyTime > 0 ? .35 : 0));
   const tickTime = time => Math.ceil((time - EPSILON) / STEP) * STEP;
-  const attack = (u, target, startedAt = state.time) => {
+  const attack = (u, target, startedAt = state.time, counter = false) => {
     const def = u.kind ? null : UNIT_MAP[u.unitId];
     const chargeDistance = def && ABILITY_RULES[def.abilityId]?.minDistance;
     const attackPeriod = u.kind ? (u.kind === 'castle' ? 1 : 1.2) : period(u);
-    const kind = u.kind ? 'bolt' : u.range <= 3 ? 'melee' : def.role === 'siege' && (!def.legendary || def.attackType === 'siege') ? 'siege' : def.attackType === 'magic' ? 'bolt' : 'arrow';
+    const crew = u.siegeKit === 'crew';
+    const kind = u.kind ? 'bolt' : crew ? 'arrow' : u.range <= 3 ? 'melee' : def.role === 'siege' && (!def.legendary || def.attackType === 'siege') ? 'siege' : def.attackType === 'magic' ? 'bolt' : 'arrow';
     const windup = Math.min(attackPeriod * .35, kind === 'siege' ? .6 : kind === 'melee' ? .24 : .28);
     const releaseAt = tickTime(startedAt + windup);
     const payload = {
       id: id('attack'), sourceId: u.id, targetId: target.id, unitId: u.unitId || null, team: u.team,
-      startedAt, releaseAt, impactAt: releaseAt, kind, abilityId: def?.abilityId || null,
-      x: u.x, z: u.z, tx: target.x, tz: target.z, range: u.range || (u.kind === 'castle' ? 15 : 13), sourceKind: u.kind || null,
-      damage: u.kind ? (u.kind === 'castle' ? 74 : 58 * (mode?.towerPower(u) ?? 1)) : u.damage * (u.curseTime > 0 ? 1 - ABILITY_RULES.curse.damageReduction : 1),
-      attackType: def?.attackType || 'magic', attackNumber: (u.attacks || 0) + 1,
+      startedAt, releaseAt, impactAt: releaseAt, kind, abilityId: crew ? null : def?.abilityId || null,
+      ...(u.siegeKit ? {siegeKit:u.siegeKit} : {}),
+      x: u.x, z: u.z, tx: target.x, tz: target.kind === 'gate' ? u.z : target.z, range: u.range || (u.kind === 'castle' ? 15 : counter ? 19 : 13), sourceKind: u.kind || null,
+      damage: u.kind ? (u.kind === 'castle' ? 74 + 8*((u.tier||1)-1) : 58 * (mode?.towerPower(u) ?? 1) * (counter ? 1.6 : 1)) : u.damage * (u.curseTime > 0 ? 1 - ABILITY_RULES.curse.damageReduction : 1),
+      attackType: crew ? 'piercing' : def?.attackType || 'magic', attackNumber: (u.attacks || 0) + 1,
       charge: !!chargeDistance && !u.chargeUsed && u.chargeDistance >= chargeDistance,
     };
     u.nextAttackAt = startedAt + attackPeriod;
@@ -497,7 +516,7 @@ function makeEngine(state, rules) {
       return victims.map(target => ({ target, damage: attack.damage * (target === direct ? 1 : rule.damageRatio), source, type: attack.attackType, main: target === direct, splash: target !== direct, attack }));
     }
     const target = [...state.units, ...state.structures].find(u => u.id === attack.targetId);
-    const source = state.units.find(u => u.id === attack.sourceId) || state.structures.find(u => u.id === attack.sourceId) || { id: attack.sourceId, unitId: attack.unitId, team: attack.team, x: attack.x, z: attack.z, range: attack.range, kind: attack.sourceKind };
+    const source = state.units.find(u => u.id === attack.sourceId) || state.structures.find(u => u.id === attack.sourceId) || { id: attack.sourceId, unitId: attack.unitId, team: attack.team, x: attack.x, z: attack.z, range: attack.range, kind: attack.sourceKind, siegeKit:attack.siegeKit };
     if (!target || target.hp <= 0 || !legalAir(target, attack.sourceKind || UNIT_MAP[attack.unitId].canHitAir)) return [];
     const def = attack.unitId ? UNIT_MAP[attack.unitId] : null, rule = ABILITY_RULES[attack.abilityId] || {};
     let damage = attack.damage;
@@ -517,20 +536,21 @@ function makeEngine(state, rules) {
     const storm = attack.abilityId === 'bladestorm' && attack.attackNumber % rule.every === 0;
     if (storm) damage *= rule.damageMultiplier;
     const packets = [{ target, damage, source, type: attack.attackType, main: true, attack, braced }];
+    const point = target.kind === 'gate' ? gatePoint(target, attack.tz) : target;
     // Strike effects only extend the original hit. Secondary damage never
     // triggers another strike or repeats a veteran's primary attack perks.
     rule.strike?.(packets[0], packets, spellTools);
     const splash = ['splash', 'pitch', 'thunder', 'cleave', 'frost'].includes(attack.abilityId) || storm;
-    if (splash) for (const v of nearby(target, other(attack.team), rule.radius, rule.canHitAir ?? def.canHitAir)) {
+    if (splash) for (const v of nearby(point, other(attack.team), rule.radius, rule.canHitAir ?? def.canHitAir)) {
       if (v !== target) packets.push({ target: v, damage: damage * rule.damageRatio, source, type: attack.attackType, attack, splash: true });
     }
     if (attack.abilityId === 'chain' && attack.attackNumber % rule.every === 0) {
-      for (const v of nearby(target, other(attack.team), rule.radius, rule.canHitAir).filter(v => v !== target).sort((a, b) => distance(a, target) - distance(b, target) || a.id.localeCompare(b.id)).slice(0, rule.targets)) {
+      for (const v of nearby(point, other(attack.team), rule.radius, rule.canHitAir).filter(v => v !== target).sort((a, b) => distance(point, a) - distance(point, b) || a.id.localeCompare(b.id)).slice(0, rule.targets)) {
         packets.push({ target: v, damage: damage * rule.damageRatio, source, type: 'magic', attack });
-        effect('lightning', target, v, .4, undefined, { semanticKind: 'chain', phase: 'impact', sourceId: source.id, unitId: source.unitId });
+        effect('lightning', point, v, .4, undefined, { semanticKind: 'chain', phase: 'impact', sourceId: source.id, unitId: source.unitId });
       }
     }
-    effect(attack.kind === 'melee' ? 'slash' : attack.kind === 'siege' ? 'explosion' : attack.kind === 'bolt' ? 'magic' : 'slash', target, target, attack.kind === 'siege' ? .65 : .22, undefined, {
+    effect(attack.kind === 'melee' ? 'slash' : attack.kind === 'siege' ? 'explosion' : attack.kind === 'bolt' ? 'magic' : 'slash', point, point, attack.kind === 'siege' ? .65 : .22, undefined, {
       phase: 'impact', semanticKind: attack.kind, sourceId: attack.sourceId, targetId: target.id, unitId: attack.unitId,
       sourceUnitId: attack.unitId, sourceKind: attack.sourceKind, team: attack.team, releaseAt: attack.releaseAt, impactAt: state.time, attackId: attack.id, ...(splash ? { radius: rule.radius } : {}),
     });
@@ -589,7 +609,7 @@ function makeEngine(state, rules) {
           a.fury = source.hp < source.maxHp / 2;
           if (ABILITY_RULES[a.abilityId]?.minDistance) source.chargeUsed = true;
         }
-        a.x = source.x; a.z = source.z; a.tx = target.x; a.tz = target.z;
+        a.x = source.x; a.z = source.z; a.tx = target.x; a.tz = target.kind === 'gate' ? source.z : target.z;
         if (a.kind === 'melee') { a.impactAt = time; melee.push(a); }
         else {
           a.impactAt = tickTime(time + Math.max(.1, distance(source, target) / (a.kind === 'siege' ? 13 : a.kind === 'bolt' ? 20 : 18)));
@@ -679,8 +699,11 @@ function makeEngine(state, rules) {
     if (buy(wallet.plan, 'enemy').ok) wallet.plan = null;
   };
   const tick = dt => {
+    // A synchronized hero draft or bridge duel has its own clock. Freeze
+    // the entire lane, including projectiles, status timers and gathering.
+    if(mode?.interlude?.())return;
     state.time = Math.round((state.time + dt) * 1e9) / 1e9;
-    if (mode) mode.tick(hurt, effect);
+    if (mode) mode.tick(hurt, effect, healGroup);
     else {
       state.nextWave -= dt;
       if (state.nextWave <= 0.00001) wave();
@@ -724,7 +747,7 @@ function makeEngine(state, rules) {
       if (u.stunTime > EPSILON) interrupt(u);
     }
     processAttacks();
-    const context = buildTacticalContext(state, rules?.limitX, rules?.field);
+    const context = buildTacticalContext(state, rules?.limitX, field, mode?.escalationAt);
     const living = context.units;
     const teams = { player: [], enemy: [] };
     for (const unit of living) teams[unit.team].push(unit);
@@ -757,7 +780,7 @@ function makeEngine(state, rules) {
       u.targetId = target.id;
       if (winding.has(u.id)) {
         u.stationaryTime += dt;
-        u.action = 'attack'; u.heading = Math.atan2(target.x - u.x, target.z - u.z);
+        u.action = 'attack'; u.heading = facing(u, target);
         continue;
       }
       const wasStationary = u.action !== 'walk';
@@ -767,7 +790,7 @@ function makeEngine(state, rules) {
         u.stationaryTime = moved.distanceMoved > .01 ? 0 : u.stationaryTime + dt;
         if (!u.chargeUsed && u.attacks === 0 && ABILITY_RULES[UNIT_MAP[u.unitId].abilityId]?.minDistance)
           u.chargeDistance += moved.distanceMoved || 0;
-      } else { u.stationaryTime += dt; u.action = 'idle'; u.heading = Math.atan2(target.x - u.x, target.z - u.z); }
+      } else { u.stationaryTime += dt; u.action = 'idle'; u.heading = facing(u, target); }
     }
     // Every body reaches its new position before any unit checks weapon range.
     // Interleaving these phases grants the later team an extra closing step.
@@ -786,27 +809,33 @@ function makeEngine(state, rules) {
         // Carry fractional cadence forward when continuously engaged. Quantizing
         // every new cooldown separately would slow a 1.15s attack to 1.2s forever.
         const startedAt = intent.wasStationary && u.action !== 'walk' ? Math.max(previousTime, u.nextAttackAt) : state.time;
-        u.heading = Math.atan2(target.x - u.x, target.z - u.z);
+        u.heading = facing(u, target);
         attack(u, target, startedAt);
         context.reservations.set(target.id, (context.reservations.get(target.id) || 0) + mitigatedDamage(target, u.damage, UNIT_MAP[u.unitId].attackType, u));
       }
     }
     for (const tower of state.structures) {
-      if (tower.hp <= 0) continue;
+      if (tower.hp <= 0 || tower.kind === 'gate') continue;
       tower.cooldown = Math.max(0, tower.nextAttackAt - state.time);
       if (tower.attackPose && tower.attackPose.recoveryAt <= state.time + EPSILON) tower.attackPose = null;
       if (tower.cooldown > EPSILON || winding.has(tower.id)) continue;
-      let target = null, nearest = tower.kind === 'castle' ? 15 : 13;
+      let target = null, nearest = tower.kind === 'castle' ? 15 : 13, counter = false;
       for (const u of teams[other(tower.team)]) {
-        if (u.hp <= 0 || Math.abs(u.x - tower.x) > nearest || Math.abs(u.z - tower.z) > nearest) continue;
+        const priority = !!tower.battery && UNIT_MAP[u.unitId].role === 'siege' && u.siegeKit !== 'crew';
+        if (counter && !priority) continue;
+        const reach = priority && !counter ? 19 : nearest;
+        if (u.hp <= 0 || Math.abs(u.x - tower.x) > reach || Math.abs(u.z - tower.z) > reach) continue;
         const d = distance(u, tower);
-        if (d < nearest || (d === nearest && (!target || u.id.localeCompare(target.id) < 0))) {
+        if (d < reach || (d === reach && (!target || priority !== counter || u.id.localeCompare(target.id) < 0))) {
           nearest = d;
           target = u;
+          counter = priority;
         }
       }
-      if (target) attack(tower, target, Math.max(previousTime, tower.nextAttackAt));
+      if (target) attack(tower, target, Math.max(previousTime, tower.nextAttackAt), counter);
     }
+    mode?.bastions?.(spellTools);
+    mode?.objectives?.(spellTools);
     state.units = state.units.filter(u => u.hp > 0);
     state.pendingAttacks = state.pendingAttacks.filter(a => context.byId.get(a.sourceId)?.hp > 0);
     updateTelemetry();
@@ -975,7 +1004,7 @@ export function restoreGame(json, rules = null) {
   const expected = new Set(['player-castle', 'enemy-castle', 'player-tower--7', 'player-tower-7', 'enemy-tower--7', 'enemy-tower-7']);
   for (const [index, st] of s.structures.entries()) {
     unique(st);
-    if (!number(st.hp, 0, st.maxHp) || !number(st.maxHp, 1, 10000) || !number(st.cooldown, 0, 10)) reject();
+    if (!number(st.hp, 0, st.maxHp) || !number(st.maxHp, 1, layout?.[index]?.maxHp ?? 10000) || !number(st.cooldown, 0, 10)) reject();
     if (layout) {
       if (['id', 'team', 'kind', 'x', 'z', 'maxHp'].some(key => st[key] !== layout[index][key])) reject();
       continue;
@@ -1029,7 +1058,19 @@ export function restoreGame(json, rules = null) {
         unique(a);
         if (!reference(a.sourceId) || !reference(a.targetId) || !['player', 'enemy'].includes(a.team) || !['melee', 'arrow', 'bolt', 'siege', 'meteor'].includes(a.kind) || !['normal', 'piercing', 'magic', 'siege'].includes(a.attackType)) reject();
         if (a.unitId !== null && !ownsUnit(a.unitId, a.team)) reject();
-        if (![null, 'castle', 'tower', 'commander'].includes(a.sourceKind) || (!a.unitId && !a.sourceKind) || (a.abilityId !== null && !ABILITY_RULES[a.abilityId])) reject();
+        const gate = s.muster?.strongholds && s.structures.find(b => b.kind === 'gate' && b.id === a.sourceId);
+        if (gate || a.sourceKind === 'gate') {
+          if (!gate?.archers || gate.team !== a.team || a.sourceKind !== 'gate' || queue !== s.projectiles ||
+              a.kind !== 'arrow' || a.attackType !== 'piercing' || a.unitId !== null || a.abilityId !== null ||
+              a.charge !== false || a.attackNumber !== 1 || a.startedAt !== a.releaseAt || a.releaseAt > s.time ||
+              a.impactAt <= s.time || a.x !== gate.x || Math.abs(a.tx - a.x) > a.range) reject();
+          // A previous arrow can kill the target while the rest of the volley is airborne.
+          if (!/^u[1-9]\d*$/.test(a.targetId) || Number(a.targetId.slice(1)) >= s.nextId) reject();
+          const target = s.units.find(u => u.id === a.targetId);
+          const siege = a.range === 18 && a.damage === 38;
+          if (!siege && !(a.range === 12 && a.damage === 19)) reject();
+          if (target && (target.team === a.team || siege !== (UNIT_MAP[target.unitId].role === 'siege' && target.siegeKit !== 'crew'))) reject();
+        } else if (![null, 'castle', 'tower', 'commander'].includes(a.sourceKind) || (!a.unitId && !a.sourceKind) || (a.abilityId !== null && !ABILITY_RULES[a.abilityId])) reject();
         // Earlier Frontier saves added Death Knell's curse outside the splash rule.
         if (s.muster?.leaders && a.unitId === 'graveengine' && a.abilityId === 'splash') a.abilityId = 'deathKnell';
         if (a.kind === 'meteor' && (a.sourceKind !== 'commander' || a.unitId !== null || a.targetId !== null || !number(a.radius, .1, 30))) reject();

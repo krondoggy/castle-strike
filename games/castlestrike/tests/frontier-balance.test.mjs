@@ -11,8 +11,8 @@ test('Frontier balance covers every card with matched budgets and legal Keep unl
     assert.deepEqual(rosters.map(r=>r.faction),FACTION);
     for(const {faction,slots,cost,wood} of rosters){
       assert.ok(cost<=stage.gold&&cost>=stage.gold*.95&&wood<=stage.lumber);
-      assert.equal(slots.reduce((n,p)=>n+CARDS[p.id].cost,0),cost);
-      assert.equal(slots.reduce((n,p)=>n+lumberPrice(p.id),0),wood);
+      assert.equal(slots.reduce((n,p)=>n+(CARDS[p.id].hero?0:CARDS[p.id].cost),0),cost);
+      assert.equal(slots.reduce((n,p)=>n+(CARDS[p.id].hero?0:lumberPrice(p.id)),0),wood);
       assert.equal(new Set(slots.map(p=>p.slot)).size,slots.length);
       assert.equal(slots.filter(p=>CARDS[p.id].hero).length,stage.tier===3?1:0);
       for(const {id} of slots){

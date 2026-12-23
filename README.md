@@ -8,6 +8,10 @@ In **vs AI → Custom battle**, choose any mix of friendly and enemy factions, i
 
 Build more houses to make room for peasants and troops. Frontier is the only public mode. Older links open Frontier and leave previous Skirmish saves untouched.
 
+Select a placed recruit and open **[Orders](games/castlestrike/skirmish/README.md#battle-orders)** before the next horn. Try **Escort** on infantry beside a ram and **Siege focus** on the ram itself. Your troops carry out the plan automatically. Each faction has a [battlefield synergy](games/castlestrike/skirmish/README.md#faction-synergies), and each hero brings an aura that favors different troops.
+
+Pick a free hero at **wave 5**. Heroes fight automatically in the lane. Choose [talents](games/castlestrike/skirmish/README.md#hero-evolution) as the match unfolds and position troops before each march to contest [flank objectives](games/castlestrike/skirmish/README.md#flank-objectives). Take direct control for a [bridge duel](games/castlestrike/skirmish/README.md#bridge-duels) at **wave 20** and every 10 waves after. The winning team chooses a reward. Try any of the 30 heroes and their talents in **Heroes → Practice duel**.
+
 Under **Battle effects**, **Graphics** defaults to **Auto**. It adjusts 3D resolution and detail to the display and recent frame times. Choose **Performance** for lighter rendering or **High** for more detail. All three modes follow the display refresh rate during play. The game remembers the selection in this browser.
 
 ## Invite a friend
@@ -34,6 +38,9 @@ Use Node 22 or newer. Run `npm install`, then `npm start`. The local game runs a
 - `npm run test:friends` checks two browsers on the static site with local signaling and a simulated relay.
 - `npm run test:arena` checks signup, a challenge, shared orders, reconnect, resignation and ratings in two Chrome sessions with a temporary profile store.
 - `npm run test:frontier` exercises the offline game on desktop and mobile. `npm run test:skirmish` checks the archived rules in a private test fixture and the offline duel.
+- `npm run test:heroes` checks the timed hero draft, practice builds and talent choices. `npm run test:bridge` covers keyboard, mouse and touch controls for bridge duels.
+- `npm run test:rewards` checks the post-duel choice on desktop and touch screens. `npm run test:evolution-balance` reproduces the [hero and faction comparisons](games/castlestrike/tests/EVOLUTION-BALANCE.md). Append `-- --smoke` for a quick check or `-- --duels` to run only the hero matchups.
+- `npm run test:orders` checks the formation editor, scouting and aura previews. `npm run test:battle-plans` reproduces the [paired battle simulations](games/castlestrike/tests/BATTLE-PLAN-BALANCE.md). Append `-- --smoke` to run eight games or `-- --ladder` to compare all six ranks against the same twelve 1v1 matchups.
 - `npm run test:site` builds the public site, checks the old URLs and verifies a Frontier save and resume. Browser tests use Chrome and Playwright. Install Playwright with `npm install --no-save playwright` or set `PLAYWRIGHT_MODULE` to its entry module.
 - `npm run test:frontier-performance` compares the base, a 96-unit bridge fight and the full map across phone, laptop and desktop viewports. It uses Chrome with software WebGL. Compare draw calls, triangle counts and median render times on the same machine. Readback timings include synchronization and do not predict device FPS.
 - `npm run build:castle` creates standalone HTML files in `dist/` for offline use.

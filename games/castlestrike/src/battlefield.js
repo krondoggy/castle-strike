@@ -4,8 +4,10 @@ import { UNIT_MAP, SPELLS } from './data.js';
 import { createUnitModel, setUnitDetail, animateUnit, geometry } from './unit-models.js';
 import { createWorld, makeCastle, animateFlags } from './world-model.js';
 import { damageStage, showDamage } from './castle-model.js';
+import { gateFaction, makeGate, moveGate, paintGate } from './gate-model.js';
+import { dressFort, fortKey } from './fort-detail.js';
 import { BattleMotion, ease, bridgeHeight, isPreview } from './render-motion.js';
-import { createCombatEffect, updateCombatEffect, disposeCombatEffect, StatusMarkers, drawFallbackStatuses, effectKind, syncInstances, MAX_EFFECTS } from './combat-effects.js';
+import { createCombatEffect, updateCombatEffect, disposeCombatEffect, StatusMarkers, drawFallbackStrike, drawFallbackStatuses, effectKind, syncInstances, MAX_EFFECTS } from './combat-effects.js';
 
 const UNIT = new Map(Object.entries(UNIT_MAP));
 const TEAM = { player: '#62bfe2', enemy: '#e76759' };
@@ -14,12 +16,12 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 /** A read-only view of the simulation. Its camera, selection and animations are
  * entirely local; no gameplay state is ever changed by the renderer. */
 export class Battlefield {
-  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover, reserveGround, bridgeZ = 9.3, paintTerrain = true, livery, budget = null, maxVisible = 512 } = {}) {
+  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover, reserveGround, bridgeX, bridgeZ = 9.3, paintTerrain = true, livery, budget = null, maxVisible = 512 } = {}) {
     this.livery = livery;
     this.maxVisible = maxVisible;
     this.budget = budget;
     this.bridgeZ = bridgeZ;
-    this.groundHeight = (x, z) => bridgeHeight(x, z, bridgeZ);
+    this.groundHeight = (x, z) => bridgeHeight(x, z, bridgeZ, bridgeX);
     this.container = container; this.onSelect = onSelect; this.onGround = onGround; this.onHover = onHover;
     this.mode = 'battle'; this.time = 0; this.width = container.clientWidth < 620 ? 75 : 112; this.quality = 'high';
     this.minWidth = 34; this.maxWidth = 138;
@@ -63,7 +65,7 @@ export class Battlefield {
       sun.shadow.bias = -.00018; sun.shadow.normalBias = .055; sun.shadow.radius = 2;
       this.scene.add(sun); this.sun = sun;
       const fill = new THREE.DirectionalLight('#98c5d7', .6); fill.position.set(20, 15, -40); this.scene.add(fill);
-      this.world = createWorld(this.scene, reserveGround, bridgeZ, { paintTerrain });
+      this.world = createWorld(this.scene, reserveGround, bridgeZ, { paintTerrain, bridgeX });
       this.unitGroup = new THREE.Group(); this.scene.add(this.unitGroup);
       this.effectGroup = new THREE.Group(); this.scene.add(this.effectGroup);
       this._makeDecorations(); this._makeHealthBars(); this._makeGrid();
@@ -77,6 +79,7 @@ export class Battlefield {
       this.canvas.style.cssText = canvas.style.cssText; this.canvas.setAttribute('aria-label', 'Castle Strike illustrated battlefield');
       this.paintFigure = canvasFigures(!!this.budget,livery);
       this.fortSprites = new Map();
+      this.fortPoses = new Map();
       this.ctx = this.canvas.getContext('2d'); container.appendChild(this.canvas); this._bind(); this.resize();
     }
     this.resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.resize()) : null;
@@ -107,8 +110,9 @@ export class Battlefield {
 
   _makeHealthBars() {
     const geo = new THREE.PlaneGeometry(1, 1);
-    this.barBack = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#18382c', transparent: true, opacity: .94, depthTest: false }), this.maxVisible + 10);
-    this.barFill = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ depthTest: false, transparent: true }), this.maxVisible + 10);
+    const capacity = this.maxVisible + 14; // 2 castles, 8 towers and 4 gates
+    this.barBack = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#18382c', transparent: true, opacity: .94, depthTest: false }), capacity);
+    this.barFill = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ depthTest: false, transparent: true }), capacity);
     for (const mesh of [this.barBack, this.barFill]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.renderOrder = 8; mesh.count = 0; this.scene.add(mesh);
     }
@@ -355,6 +359,22 @@ export class Battlefield {
     for (const structure of state.structures || []) {
       seen.add(structure.id);
       let object = this.structures.get(structure.id);
+      const faction = gateFaction(state,structure.team), stage = damageStage(structure);
+      if (structure.kind === 'gate') {
+        if (!object) {
+          object = makeGate(structure.team, faction, stage);
+          this.scene.add(object); this.structures.set(structure.id, object);
+          this.sun.shadow.needsUpdate = true;
+        }
+        object.userData.structure = structure;
+        object.position.set(structure.x,0,structure.z);
+        const changed = moveGate(object,faction,stage,structure.open ?? 0,this.time,!newMatch && !this.reducedMotion,!!structure.reinforced);
+        if (dressFort(object,structure,faction,stage) || changed) {
+          this.sun.shadow.needsUpdate = true;
+        }
+        this.livery?.dressCastle(object,this.livery.fort(structure.team));
+        continue;
+      }
       if (!object) {
         object = makeCastle(structure.team, structure.kind === 'tower');
         object.position.set(structure.x, 0, structure.z); object.rotation.y = structure.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
@@ -362,7 +382,12 @@ export class Battlefield {
         this.sun.shadow.needsUpdate = true;
       }
       object.userData.structure = structure;
-      if (showDamage(object, damageStage(structure), this.time, !newMatch && !this.reducedMotion)) {
+      if (object.position.x !== structure.x || object.position.z !== structure.z) {
+        object.position.set(structure.x,0,structure.z);
+        this.sun.shadow.needsUpdate = true;
+      }
+      const changed = showDamage(object, stage, this.time, !newMatch && !this.reducedMotion);
+      if (dressFort(object,structure,faction,stage) || changed) {
         this.sun.shadow.needsUpdate = true;
       }
       this.livery?.dressCastle(object,this.livery.fort(structure.team));
@@ -376,6 +401,7 @@ export class Battlefield {
   }
 
   _releaseFlags(object) {
+    if (object.userData.structure?.kind === 'gate') object.children[1].dispose();
     // Pennants have private, deformable meshes. Castle bodies share templates.
     for (const group of object.userData.flags) {
       const index = this.flags.indexOf(group);
@@ -394,11 +420,11 @@ export class Battlefield {
   _syncUnits(visible) {
     const seen = new Set(); let bars = 0, rings = 0;
     for (const unit of visible.slice(0, this.maxVisible)) {
-      const spec = UNIT.get(unit.unitId); if (!spec) continue;
+      const spec = this._unitAppearance?.(unit) ?? UNIT.get(unit.unitId); if (!spec) continue;
       seen.add(unit.id); let object = this.units.get(unit.id);
-      if (object && (object.userData.model !== spec.model || object.userData.team !== unit.team)) { this.unitGroup.remove(object); this.units.delete(unit.id); object = null; }
+      if (object && (object.userData.model !== spec.model || object.userData.team !== unit.team || object.userData.siegeKit !== unit.siegeKit)) { this.unitGroup.remove(object); this.units.delete(unit.id); object = null; }
       if (!object) {
-        object = createUnitModel(spec.model || 'footman', unit.team, this.compactUnits);
+        object = createUnitModel(spec.model || 'footman', unit.team, this.compactUnits, unit.siegeKit);
         if (!this.sun.shadow.autoUpdate) for (const mesh of object.userData.joints) mesh.castShadow = false;
         this.units.set(unit.id, object); this.unitGroup.add(object);
       } else setUnitDetail(object, this.compactUnits ?? false);
@@ -422,7 +448,7 @@ export class Battlefield {
     for (const [id, object] of this.units) if (!seen.has(id)) { this.unitGroup.remove(object); this.units.delete(id); }
     for (const object of this.structures.values()) {
       const structure = object.userData.structure; if (structure.hp <= 0) continue;
-      this._bar(bars++, structure.x, object.userData.height + .15, structure.z, structure.kind === 'castle' ? 4 : 2.2, clamp(structure.hp / structure.maxHp, 0, 1), structure.team);
+      this._bar(bars++, structure.x, object.userData.height + .15, structure.z, structure.kind === 'tower' ? 2.2 : 4, clamp(structure.hp / structure.maxHp, 0, 1), structure.team);
     }
     syncInstances(this.barBack,bars); syncInstances(this.barFill,bars);
     syncInstances(this.teamRings,rings); syncInstances(this.blobs,rings);
@@ -469,6 +495,8 @@ export class Battlefield {
     this.time = frame.time; this.renderedState = { ...state, units: frame.units, structures: frame.structures, effects: frame.effects };
     if (frame.reset) {
       this._clearHover();
+      this.fortPoses?.clear();
+      if (newMatch && this.fortSprites?.size > 96) this.fortSprites.clear();
       // A slow frame can reset interpolation while the same army is still alive.
       if (newMatch) {
         for (const object of this.units.values()) this.unitGroup?.remove(object);
@@ -489,17 +517,19 @@ export class Battlefield {
 
   _fallbackProject(x, z) { return { x: this.viewWidth / 2 + (x - this.center.x) / this.width * this.viewWidth, y: this.viewHeight * .52 + (z - this.center.z) / this.width * this.viewWidth * .75 }; }
 
-  _paintFort(ctx, team, castle, p, scale, stage) {
+  _paintFort(ctx, team, castle, p, scale, stage, structure, faction) {
     const dye = this.livery?.fort(team);
-    const key = team + ':' + castle + ':' + stage + (dye?.id??'');
+    const key = team + ':' + castle + ':' + stage + (dye?.id??'') + fortKey(structure,faction,stage);
     const pixels = 24, baseline = castle ? 360 : 192;
     if (!this.fortSprites.has(key)) {
       const sprite = document.createElement('canvas');
-      sprite.width = castle ? 288 : 144;
-      sprite.height = baseline + (castle ? 120 : 48);
+      // A fallen keep scatters masonry well beyond its original footprint.
+      sprite.width = castle ? (stage === 3 ? 384 : 288) : 144;
+      sprite.height = baseline + (castle ? 144 : 48);
       const model = makeCastle(team, !castle);
       model.rotation.y = team === 'player' ? Math.PI / 2 : -Math.PI / 2;
       showDamage(model, stage, 0, false);
+      dressFort(model,structure,faction,stage);
       this.livery?.dressCastle(model,dye);
       // The software painter consumes triangle lists. Only the cloth is indexed.
       for (const group of model.userData.flags) {
@@ -517,9 +547,12 @@ export class Battlefield {
     const c = this.ctx; if (!c) return;
     const w = this.viewWidth, h = this.viewHeight, s = w / this.width;
     const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#2f5944'); bg.addColorStop(.5, '#78904d'); bg.addColorStop(1, '#344e35'); c.fillStyle = bg; c.fillRect(0, 0, w, h);
-    const center = this._fallbackProject(0, 0); c.fillStyle = '#528e8b'; c.fillRect(center.x - 3 * s, 0, 6 * s, h);
+    const center = this._fallbackProject(0, 0);
     const bank = this.bridgeZ * .75 * s;
-    c.fillStyle = '#93977b'; c.fillRect(center.x - 6 * s, center.y - bank, 12 * s, 2 * bank);
+    if (!this._paintCrossing) {
+      c.fillStyle = '#528e8b'; c.fillRect(center.x - 3 * s, 0, 6 * s, h);
+      c.fillStyle = '#93977b'; c.fillRect(center.x - 6 * s, center.y - bank, 12 * s, 2 * bank);
+    }
     for (let i = 0; i < 160; i++) {
       const x = (Math.sin(i * 19.71) * .5 + .5) * w, edge = i % 2 ? h * .18 : h * .82, y = edge + Math.sin(i * 11.1) * h * .17;
       if (this.bridgeZ > 9.3 && Math.abs(y - center.y) < bank + 18) continue;
@@ -529,31 +562,73 @@ export class Battlefield {
       c.strokeStyle = '#d1d79b88';
       for (let row = 0; row < 6; row++) for (let col = 0; col < 5; col++) { const p = this._fallbackProject(-34.2 + col * 2.4, -9 + row * 3); c.strokeRect(p.x, p.y, 2.4 * s, 2.25 * s); }
     }
+    this._paintCrossing?.(c, center, s, state.control);
     this._paintGroundEffects?.();
-    for (const structure of state.structures || []) {
+    // The curtain wall sits behind the tower balconies in this projection.
+    for (const gate of [true,false]) for (const structure of state.structures || []) {
+      if ((structure.kind === 'gate') !== gate) continue;
       const p = this._fallbackProject(structure.x, structure.z), castle = structure.kind === 'castle', size = castle ? 3.4 : 1.35;
-      // Don't rasterize and cache forts that haven't entered the 2D view.
+      const previous = this.fortPoses.get(structure.id);
+      if (structure.hp > 0) this.fortPoses.set(structure.id,structure);
+      else if (previous?.hp > 0) this.fortPoses.set(structure.id,{shell:previous, start:this.time});
+      const pose = this.fortPoses.get(structure.id);
+      const t = pose?.shell ? (this.time - pose.start) / (gate ? .51 : castle ? .85 : .62) : 1;
+      if (pose?.shell && (t >= 1 || this.reducedMotion)) this.fortPoses.delete(structure.id);
       const margin = (castle ? 20 : 10)*s + 8;
-      if (p.x < -margin || p.x > w+margin || p.y < -margin || p.y > h+margin) continue;
-      this._paintFort(c, structure.team, castle, p, s, damageStage(structure));
+      if (gate ? p.x < -3*s || p.x > w+3*s || p.y < -13*s || p.y > h+16*s :
+        p.x < -margin || p.x > w+margin || p.y < -margin || p.y > h+margin) continue;
+      const faction = gateFaction(state,structure.team);
+      const paint = b => gate ? paintGate(c,this.fortSprites,b.team,faction,damageStage(b),b.open ?? 0,p,s,b,this.livery) :
+        this._paintFort(c,b.team,castle,p,s,damageStage(b),b,faction);
+      paint(structure);
+      if (t >= 0 && t < 1 && !this.reducedMotion) {
+        // Sink the last standing sprite behind the rubble line. The shell
+        // reuses its cached painting even while the camera zooms in.
+        c.save();
+        c.beginPath();
+        if (gate) c.rect(0,0,w,p.y+12*s);
+        else {
+          const radius = (castle ? 7 : 2.8) * s;
+          c.moveTo(p.x+radius,0);
+          c.ellipse(p.x,p.y,radius,radius*.53,0,0,Math.PI);
+          c.lineTo(p.x-radius,0);
+        }
+        c.clip();
+        c.translate(p.x,p.y+(gate?2:castle?13:6)*t*t*s);
+        c.rotate((structure.team==='player'?1:-1)*(gate?.08:.27)*t);
+        c.translate(-p.x,-p.y);
+        c.globalAlpha=1-t*t;
+        paint(pose.shell);
+        c.restore();
+      }
       if (structure.hp <= 0) continue;
+      if (gate) {
+        c.fillStyle = '#172f26'; c.fillRect(p.x-2*s,p.y-3.1*s,4*s,4);
+        c.fillStyle = TEAM[structure.team]; c.fillRect(p.x-2*s,p.y-3.1*s,4*s*clamp(structure.hp/structure.maxHp,0,1),3);
+        continue;
+      }
       p.y += (castle ? 3.9 : 1.2) * s;
       c.fillStyle = '#172f26'; c.fillRect(p.x - size * s, p.y + 3, size * 2 * s, 3); c.fillStyle = TEAM[structure.team]; c.fillRect(p.x - size * s, p.y + 3, size * 2 * s * clamp(structure.hp / structure.maxHp, 0, 1), 3);
     }
     this.fallbackUnits = state.units;
     for (const unit of [...this.fallbackUnits].sort((a, b) => a.z - b.z)) {
-      const p = this._fallbackProject(unit.x, unit.z), spec = UNIT.get(unit.unitId), size = Math.max(3, s * .56)*(spec?.legendary?1.81:1);
+      const p = this._fallbackProject(unit.x, unit.z), spec = this._unitAppearance?.(unit) ?? UNIT.get(unit.unitId), size = Math.max(3, s * .56)*(spec?.legendary?1.81:1);
       const margin = Math.max(6,s)*8 + 12;
       if (p.x < -margin || p.x > w+margin || p.y < -margin || p.y > h+margin) continue;
       const death = unit.motion?.death || 0;
       if(unit.motion?.lift)p.y-=unit.motion.lift*s*.64;
       c.save(); c.globalAlpha = 1 - death;
-      if (death && !this.reducedMotion) { c.translate(p.x, p.y); c.rotate(-death * Math.PI / 2); c.translate(-p.x, -p.y); }
+      if (death && !this.reducedMotion) {
+        const hit=unit.motion.fall;
+        const direction=hit ? Math.sign(-hit.front*Math.sin(unit.heading)-hit.side*Math.cos(unit.heading))||1 : -1;
+        c.translate(p.x, p.y); c.rotate(direction*ease(death/.73)*1.35); c.translate(-p.x, -p.y);
+      }
       c.fillStyle = '#203b3180'; c.beginPath(); c.ellipse(p.x, p.y + 1, size * 1.2, size * .5, 0, 0, Math.PI * 2); c.fill();
       if(spec)this.paintFigure(c,spec,unit,p,Math.max(6,s),this.time,this.reducedMotion);
       if (this.selected === unit.id && unit.hp > 0) { c.strokeStyle = '#f3de91'; c.beginPath(); c.ellipse(p.x, p.y, size * 1.4, size * .7, 0, 0, Math.PI * 2); c.stroke(); }
       const extra=unit.heroStage===3?.78:unit.heroStage===2?.38:0;
-      const y=spec?.legendary?p.y-6.21*Math.max(6,s):p.y-size*(spec?.role==='flying'?7.3:4.86)-extra*s*.64;
+      const lift=unit.siegeKit==='tower'||unit.siegeKit==='trebuchet'?5.32:unit.siegeKit?3.56:0;
+      const y=spec?.legendary?p.y-6.21*Math.max(6,s):lift?p.y-lift*Math.max(6,s):p.y-size*(spec?.role==='flying'?7.3:4.86)-extra*s*.64;
       if (unit.hp > 0) { c.fillStyle = '#1b3128'; c.fillRect(p.x-size,y,size*2,2); c.fillStyle = TEAM[unit.team]; c.fillRect(p.x-size,y,size*2*clamp(unit.hp/unit.maxHp,0,1),2); }
       c.restore();
       if (unit.hp > 0) drawFallbackStatuses(c,unit,p.x,y-10,this.quality);
@@ -562,11 +637,13 @@ export class Battlefield {
       if(effect.phase==='windup')continue;
       const kind=effectKind(effect),progress = 1 - effect.life / (effect.maxLife || 1), projectile = effect.phase==='release'||(!effect.phase&&['arrow','magic','meteor'].includes(effect.type))||(effect.type==='meteor'&&effect.phase!=='impact');
       const p = this._fallbackProject(effect.x + ((effect.tx ?? effect.x) - effect.x) * (projectile ? progress : 0), effect.z + ((effect.tz ?? effect.z) - effect.z) * (projectile ? progress : 0));
+      if(drawFallbackStrike(c,effect,p,s,this.reducedMotion))continue;
       c.save(); c.globalAlpha = Math.min(1, effect.life / .2); c.strokeStyle = c.fillStyle = effect.type === 'heal' ? '#a6f5a7' : effect.type === 'meteor' ? '#ffc574' : '#c0e8ff';
       if(kind==='heal'||kind==='chain'){
         const end=this._fallbackProject(effect.tx,effect.tz);c.beginPath();c.moveTo(p.x,p.y-1.6*s);c.quadraticCurveTo((p.x+end.x)/2,Math.min(p.y,end.y)-3*s,end.x,end.y-1.6*s);c.stroke();c.beginPath();c.ellipse(end.x,end.y,.8*s,.6*s,0,0,Math.PI*2);c.stroke();
       }else{
-        c.beginPath(); c.arc(p.x, p.y - (projectile ? (kind==='meteor'?1+(1-progress)*13:1.5 + 4*progress*(1-progress)*(kind==='siege'?4:1.15)) * s : 0), projectile ? Math.max(1.5, s * (kind==='siege'?.45:.2)) : ((effect.radius||1)*(.45+progress*.55)) * s, 0, Math.PI * 2); projectile ? c.fill() : c.stroke();
+        const launch = effect.sourceKind==='gate' ? (effect.sourceY??3.1)*.64 : 1.5;
+        c.beginPath(); c.arc(p.x, p.y - (projectile ? (kind==='meteor'?1+(1-progress)*13:launch+(1.5-launch)*progress + 4*progress*(1-progress)*(kind==='siege'?4:1.15)) * s : 0), projectile ? Math.max(1.5, s * (kind==='siege'?.45:.2)) : ((effect.radius||1)*(.45+progress*.55)) * s, 0, Math.PI * 2); projectile ? c.fill() : c.stroke();
       }c.restore();
     }
     c.fillStyle = '#13291eb3'; c.fillRect(12, h - 32, 230, 22); c.fillStyle = '#d1dcb8'; c.font = '11px system-ui'; c.fillText('Illustrated mode · WebGL unavailable', 22, h - 17);

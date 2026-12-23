@@ -142,7 +142,7 @@ test('Grave Titan devours at most six bodies in range and saves the count',()=>{
   assert.throws(()=>resume(g.serialize()));
 });
 
-test('Bridge artillery waits for 20 minutes, respects contested ground, breaks towers before castles and can finish',()=>{
+test('Bridge artillery waits for 20 minutes, respects contested ground, and hits gates, towers and castle in order',()=>{
   const g=duel('alliance'),s=g.state,[u,v]=s.units;
   const targets=s.structures.filter(t=>t.team==='enemy');
   const castle=targets.find(t=>t.kind==='castle');
@@ -157,9 +157,13 @@ test('Bridge artillery waits for 20 minutes, respects contested ground, breaks t
   s.units=[];
   g.update(10);
   const hit=targets.find(t=>t.hp<t.maxHp);
-  assert.equal(hit.kind,'tower');
+  assert.equal(hit.id,'enemy-gate-outer');
   assert.equal(hit.hp,hit.maxHp*.8);
-  for(const t of targets)if(t.kind==='tower')t.hp=0;
+  hit.hp=0;
+  g.update(10);
+  assert.ok(targets.some(t=>t.kind==='tower'&&t.hp===t.maxHp*.8));
+  assert.ok(targets.filter(t=>t.id.includes('inner')).every(t=>t.hp===t.maxHp));
+  for(const t of targets)if(t.kind!=='castle')t.hp=0;
   castle.hp=1;
   g.update(10);
   assert.equal(s.status,'victory');

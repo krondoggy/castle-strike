@@ -7,12 +7,12 @@ const stats=()=>({damage:0,healing:0,taken:0,blocked:0,kills:0,losses:0});
 export const impact=t=>t.damage+t.healing+(t.taken+t.blocked)*.5;
 export const valueOf=p=>CARDS[p.id].cost*(p.rank===3?2:1)+(p.rank>=2?Math.ceil(CARDS[p.id].cost*.7):0);
 export function armyInfo(l){
-  return {value:l.slots.reduce((n,p)=>n+(p?valueOf(p):0),0),
+  return {value:l.slots.reduce((n,p)=>n+(p?valueOf(p):0),l.heroReserve?valueOf(l.heroReserve):0),
     ...(l.peasants?{lumber:output(l,'lumber')}:{}),
     keep:l.keep,armory:forgeLevel(l.forge),academy:Object.values(l.skills).reduce((n,v)=>n+v,0),
     veterans:l.slots.filter(p=>p?.branch).length};
 }
-const sourceId=id=>id?.replace(/-(special|lesson[1-3])$/,'');
+const sourceId=id=>id?.replace(/-(special|ultimate|lesson[1-3]|lane[qwe])$/,'');
 const own=(dict,id)=>Object.hasOwn(dict,id)?dict[id]:null;
 export const fighterRecord=(s,id)=>own(s.muster.ledger.sources,id);
 
@@ -41,7 +41,7 @@ export function createLedger(s){
   }))};
   const {sources,rows,timeline}=ledger;
   const recruits=new Map();
-  for(const l of m.leaders)for(const p of l.slots)if(p?.service)recruits.set(p.service.tag,p.service);
+  for(const l of m.leaders)for(const p of [...l.slots,l.heroReserve])if(p?.service)recruits.set(p.service.tag,p.service);
   function deploy(u,p){
     if(p){
       if(m.frontier){
@@ -58,7 +58,7 @@ export function createLedger(s){
   // On an older save, give existing fighters their own history from now on.
   // Their original recruit could have moved or been sold before this update.
   for(const u of s.units)if(!own(sources,u.id))deploy(u);
-  // Four counters keep the entire casting history bounded even for a long match.
+  // Keep hero spells separate from the four Academy sequence counters.
   function cast(u,tier){
     const unit=own(sources,u.id);
     if(!unit)return;
@@ -66,6 +66,7 @@ export function createLedger(s){
     for(const record of [unit,kind,row,recruits.get(unit.tag)]){
       if(!record)continue;
       if(tier==='ultimate')record.ultimates=(record.ultimates||0)+1;
+      else if(typeof tier==='string')(record.heroCasts??={q:0,w:0,e:0})[tier]++;
       else (record.casts??=[0,0,0,0])[tier]++;
     }
   }
@@ -96,13 +97,15 @@ export function createLedger(s){
   function cleanup(){
     // Credit a projectile or damage-over-time effect even after its owner dies.
     const needed=new Set(s.units.map(u=>u.id));
+      for(const p of m.thickets||[])if(m.tick-p.born<=60)needed.add(p.id);
     for(const a of s.projectiles)needed.add(a.sourceId);
     for(const u of s.units)for(const status of u.poisons)needed.add(sourceId(status.sourceId));
     for(const id in sources)if(!needed.has(id))delete sources[id];
   }
   function wave(){
     const sides=waveTotals(s);
-    timeline.push({time:s.time,wave:s.wave,west:sides[0].damage,east:sides[1].damage,sides});
+    timeline.push({time:s.time,wave:s.wave,west:sides[0].damage,east:sides[1].damage,sides,
+      ...(m.breakTicks?{replayTick:m.tick+m.breakTicks}:{})});
   }
   function invest(i,id,amount){
     if(!m.frontier)return;
@@ -116,6 +119,7 @@ export function createLedger(s){
 const validNumber=v=>Number.isFinite(v)&&v>=0&&v<1e13;
 const validStats=r=>r&&Object.keys(stats()).every(k=>validNumber(r[k]))&&
   (r.ultimates===undefined||Number.isInteger(r.ultimates)&&validNumber(r.ultimates))&&
+  (r.heroCasts===undefined||r.heroCasts&&['q','w','e'].every(k=>Number.isInteger(r.heroCasts[k])&&validNumber(r.heroCasts[k])))&&
   (r.casts===undefined||Array.isArray(r.casts)&&r.casts.length===4&&r.casts.every(n=>Number.isInteger(n)&&validNumber(n)));
 export function validateLedger(s,check){
   const {leaders,ledger}=s.muster;
@@ -130,16 +134,17 @@ export function validateLedger(s,check){
       Object.entries(r.investment).every(([id,n])=>owns(i,id)&&validNumber(n)));
     check(r.march===null||r.march&&['keep','value','armory','academy','veterans','income'].every(k=>validNumber(r.march[k])));
     if(s.muster.frontier&&r.march)check(validNumber(r.march.lumber));
-    for(const p of leaders[i].slots)if(p?.service)check(validStats(p.service)&&typeof p.service.tag==='string'&&validNumber(p.service.marches));
+    for(const p of [...leaders[i].slots,leaders[i].heroReserve])if(p?.service)check(validStats(p.service)&&typeof p.service.tag==='string'&&validNumber(p.service.marches));
   }
   check(ledger.sources&&typeof ledger.sources==='object'&&Object.keys(ledger.sources).length<5000);
   for(const u of Object.values(ledger.sources)){
     check(validStats(u)&&Number.isInteger(u.i)&&owns(u.i,u.unitId)&&(!u.branch||veteran(u.unitId,u.branch)));
     check(u.rage===undefined||u.rage===true&&leaders[u.i].tradition==='rage');
   }
-  check(Array.isArray(ledger.timeline)&&ledger.timeline.length<=s.wave+10);
+  check(Array.isArray(ledger.timeline)&&ledger.timeline.length<=s.wave+s.structures.length);
   for(const e of ledger.timeline)check(e&&validNumber(e.time)&&validNumber(e.wave)&&
+    (e.replayTick===undefined||Number.isSafeInteger(e.replayTick)&&validNumber(e.replayTick))&&
     (e.sides===undefined||Array.isArray(e.sides)&&e.sides.length===2&&e.sides.every(row=>
       row&&['damage','healing','absorbed','kills','sent','value'].every(k=>validNumber(row[k]))))&&
-    (e.kind?['tower','castle'].includes(e.kind)&&['player','enemy'].includes(e.team):validNumber(e.west)&&validNumber(e.east)));
+    (e.kind?['tower','castle','gate'].includes(e.kind)&&['player','enemy'].includes(e.team):validNumber(e.west)&&validNumber(e.east)));
 }

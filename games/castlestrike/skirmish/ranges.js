@@ -2,7 +2,7 @@ import { ABILITY_RULES } from '../src/data.js';
 import { CARDS, BLOOM, HARVEST, VOW, FEAST, SANCTUARY } from './armies.js';
 import { ROW_SPACING,FILE_SPACING,RANKS,position } from './board.js';
 
-export function ranges(id,reach,tradition){
+export function ranges(id,reach,tradition,aura){
   const d=CARDS[id],rule=ABILITY_RULES[d.abilityId];
   const circles=[{name:'Attack',radius:reach,color:'#ffda74'}];
   const add=(name,radius,color='#7df5c6')=>circles.push({name,radius,color});
@@ -12,6 +12,7 @@ export function ranges(id,reach,tradition){
   if(d.faction==='undead')add('Soul Harvest',tradition==='feast'?FEAST.radius:HARVEST.radius,'#c7a5ff');
   if(d.faction==='grove')add('Wild Bloom',BLOOM.radius,'#a6ef72');
   if(d.faction==='oath')add('Last Vow',tradition==='sanctuary'?SANCTUARY.radius:VOW.radius,'#a2dfff');
+  if(aura)add(aura.name,aura.radius,'#86eaff');
   return circles;
 }
 

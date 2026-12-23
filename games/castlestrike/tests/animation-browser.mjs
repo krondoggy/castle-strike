@@ -3,7 +3,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
-const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : { channel: 'chrome' }), args: ['--enable-webgl', '--ignore-gpu-blocklist', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const graphics = process.env.PERF_GPU==='native' ? ['--enable-webgl','--enable-gpu']
+  : ['--enable-webgl','--ignore-gpu-blocklist','--use-angle=swiftshader','--enable-unsafe-swiftshader'];
+const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : { channel: 'chrome' }), args: ['--mute-audio',...graphics] });
 const base = process.env.BASE_URL || 'http://127.0.0.1:4173';
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -90,14 +92,20 @@ try {
     for (let frame = 0; frame < 100; frame++) { field.render(ts, 1 / 60); const model = field.units.get(deadId); deaths.push({ time: field.time, present: !!model, death: model?.userData.unit.motion.death }); }
     const siegeState = createGame().state; siegeState.status = 'playing'; siegeState.time = 12;
     const tower = siegeState.structures.find(structure => structure.team === 'enemy' && structure.kind === 'tower'); field.render(siegeState, 0);
-    siegeState.time = 12.1; tower.hp = 0; field.render(siegeState, 0); const beforeCollapse = field.structures.get(tower.id).scale.y;
-    siegeState.time = 12.2; field.render(siegeState, 0); const atCollapse = field.structures.get(tower.id).scale.y;
+    const damage = () => {
+      const {stage,fall,structure} = field.structures.get(tower.id).userData;
+      return {stage,hp:structure.hp,started:fall?.start,drop:fall?.shell.position.y};
+    };
+    siegeState.time = 12.1; tower.hp = 0; field.render(siegeState, 0); const beforeCollapse = damage();
+    siegeState.time = 12.2; field.render(siegeState, 0); const atCollapse = damage();
+    siegeState.time = 12.5; field.render(siegeState, 0); const falling = damage();
+    siegeState.time = 12.9; field.render(siegeState, 0); const settled = damage();
     const canceled = createGame(); canceled.start(); const cs = canceled.state; cs.units = [cs.units[0]]; cs.time = 14;
     cs.units[0].attackPose = { id: 'canceled', targetId: 'missing', startedAt: 14, releaseAt: 14.5, recoveryAt: 15, kind: 'melee' }; field.render(cs, 0);
     cs.time = 14.2; field.render(cs, 0); cs.time = 14.3; cs.status = 'victory'; cs.units[0].attackPose = null; field.render(cs, 1 / 60);
     let canceledAfterTime = true;
     for (let frame = 0; frame < 36; frame++) { field.render(cs, 1 / 60); if (field.time > 14.31) canceledAfterTime &&= !Number.isFinite(field.units.get(cs.units[0].id).userData.unit.motion.attack); }
-    return { samples, attack, contact, pauseUnchanged, pickHits, ranged, deaths, shieldY, modelY, beforeCollapse, atCollapse, canceledAfterTime, fallback: !!field.fallback };
+    return { samples, attack, contact, pauseUnchanged, pickHits, ranged, deaths, shieldY, modelY, beforeCollapse, atCollapse, falling, settled, canceledAfterTime, fallback: !!field.fallback };
   });
   await writeFile('test-results/castle-strike-motion-v3.json', JSON.stringify(evidence, null, 2));
   assert.equal(evidence.fallback, false);
@@ -125,8 +133,12 @@ try {
   assert.ok(evidence.deaths.some(frame => frame.death > .25 && frame.death < .9), 'Casualty falls through intermediate poses');
   assert.equal(evidence.deaths.at(-1).present, false, 'Victory tail removes completed casualty');
   assert.ok(evidence.shieldY > .28, 'Shield arc is visible above the bridge surface');
-  assert.equal(evidence.beforeCollapse, 1, 'Structure remains standing before its displayed damage tick');
-  assert.ok(evidence.atCollapse < .2, 'Structure collapse shares its displayed damage tick');
+  assert.ok(evidence.beforeCollapse.stage===0 && evidence.beforeCollapse.hp>0 && evidence.beforeCollapse.started===undefined,
+    'Structure remains standing before its displayed damage tick');
+  assert.ok(evidence.atCollapse.stage===3 && evidence.atCollapse.hp===0 && Math.abs(evidence.atCollapse.started-12.1)<1e-6,
+    'Structure collapse shares its displayed damage tick');
+  assert.ok(evidence.atCollapse.drop===0 && evidence.falling.drop < -1, 'Tower falls above the ruins');
+  assert.ok(evidence.settled.stage===3 && evidence.settled.started===undefined, 'Only the ruins remain');
   assert.equal(evidence.canceledAfterTime, true, 'Canceled pose does not resume during the terminal tail');
 
   await page.evaluate(async () => {

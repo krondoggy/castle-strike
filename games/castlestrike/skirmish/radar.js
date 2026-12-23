@@ -61,10 +61,20 @@ export function initRadar(jump){
     const position=String(Math.round(clamp(field.center.x)));
     if(map.getAttribute('aria-valuenow')!==position)map.setAttribute('aria-valuenow',position);
     c.fillStyle='#473729';c.fillRect(0,cy-FIELD.bridgeZ*scaleZ,width,2*FIELD.bridgeZ*scaleZ);
+    const edge=state.muster.gates?FIELD.bridgeX:8;
+    c.fillStyle='#76604b';c.fillRect(px(-edge),2,px(edge)-px(-edge),h-4);
+    c.fillStyle='#b8a07b';for(const x of [-edge,edge])c.fillRect(px(x)-.5,2,1,h-4);
     c.fillStyle='#c59d6255';c.fillRect(0,cy-.5,width,1);
     c.fillStyle=owner>0?'#50bff5':owner<0?'#fc735e':'#cca761';
     c.save();c.translate(width/2,cy);c.rotate(Math.PI/4);c.fillRect(-4,-4,8,8);c.restore();
     for(const b of state.structures){
+      if(b.kind==='gate'){
+        const x=px(b.x),span=h-6,gap=span*(b.hp>0?b.open*.5:.84);
+        c.fillStyle=b.hp<=0?'#877159':b.team==='player'?'#93dbff':'#ff9984';
+        c.fillRect(x-1,3,2,(span-gap)/2);
+        c.fillRect(x-1,cy+gap/2,2,(span-gap)/2);
+        continue;
+      }
       if(b.kind!=='tower')continue;
       const x=px(b.x),y=cy+Math.sign(b.z)*(cy-5);
       c.fillStyle=b.hp>0?b.team==='player'?'#93dbff':'#ff9984':'#474746';

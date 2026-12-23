@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { FACTION, teams } from '../games/castlestrike/skirmish/lineup.js';
+import { FACTION, teams, matchTick } from '../games/castlestrike/skirmish/lineup.js';
 import { AI_TIERS, unlockedTier } from '../games/castlestrike/skirmish/ai-tiers.js';
 
 const FORMATS = [1, 2, 3];
@@ -54,12 +54,17 @@ async function readAction(req) {
 // Only game inputs can enter the replay. Identity, time and outcomes come from
 // the server. The same rules as single-player validate prices, slots and jobs.
 const fields = {
+  tactic:['slot','id','group'],
+  learn:['tier','choice'], reward:['id'],
+  duel:['action','x','z'],
   hire:['job'], assign:['job'], industry:['job'], house:[], keep:[], refundPeasant:[], dismissPeasant:['count'],
   recruit:['id','slot','point'], move:['slot','to','point'], sell:['slot'], upgrade:['slot','branch'],
-  skill:['id'], forge:['tech'], tradition:['id'], talent:['id','branch','capstone'], formation:['id'],
+  skill:['id'], forge:['tech'], tradition:['id'], hero:['id'], talent:['id','branch','capstone'], formation:['id'],
 };
 function validateOrder(cmd) {
   const valid = typeof cmd?.type === 'string' && Object.hasOwn(fields, cmd.type);
+  if(cmd?.type==='duel')check(typeof cmd.action==='string'&&cmd.action.length<=8&&
+    [cmd.x,cmd.z].every(v=>v===undefined||Number.isFinite(v)&&Math.abs(v)<=100),'Invalid duel order.');
   check(valid && Object.keys(cmd).every(k => k === 'type' || fields[cmd.type].includes(k)), 'Invalid order.');
   if (cmd.point !== undefined) {
     check(Number.isFinite(cmd.point?.x) && Number.isFinite(cmd.point?.z), 'Invalid position.');
@@ -68,7 +73,7 @@ function validateOrder(cmd) {
   for (const key of ['id','job','tech']) {
     if (cmd[key] !== undefined) check(typeof cmd[key] === 'string' && cmd[key].length <= 40, 'Invalid order.');
   }
-  for (const key of ['slot','to','branch','capstone','count']) {
+  for (const key of ['slot','to','branch','capstone','count','tier','choice','group']) {
     if (cmd[key] !== undefined) check(Number.isInteger(cmd[key]), 'Invalid order.');
   }
 }
@@ -281,7 +286,7 @@ export function createArena({
         return finish(m, null, 'Battle interrupted. No rating change.', time);
       }
       m.game.drainAudioEvents();
-      m.tick = m.game.state.muster.tick;
+      m.tick = matchTick(m.game.state.muster);
       const status = m.game.state.status;
       if (status !== 'playing') return finish(m, status === 'victory' ? 0 : 3, 'Castle destroyed.', time);
     }

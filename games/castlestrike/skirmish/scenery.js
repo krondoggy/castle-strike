@@ -1,4 +1,6 @@
 import { FIELD } from './board.js';
+import { gateFaction } from '../src/gate-model.js';
+import { fortLight } from '../src/fort-detail.js';
 import * as THREE from '../vendor/three.module.js';
 
 const TAU=2*Math.PI;
@@ -26,11 +28,8 @@ function gravel(scene){
   return mesh;
 }
 
-// A bronze compass inlaid in the crossing. Only acquired territory fills
-// the full ring, using the same threshold as the gold bonus.
-export function crossing(scene,world){
-  world.gravel=gravel(scene);
-  world.ring.visible=false;
+// Both renderers use the same inlaid bronze compass.
+export function bronzeCompass(){
   const art=document.createElement('canvas');art.width=art.height=512;
   const c=art.getContext('2d');c.translate(256,256);
   const circle=(radius,color,width)=>{
@@ -55,7 +54,14 @@ export function crossing(scene,world){
   c.beginPath();c.moveTo(-48,-26);c.lineTo(-24,-10);c.lineTo(0,-42);
   c.lineTo(24,-10);c.lineTo(48,-26);c.lineTo(34,19);c.lineTo(-34,19);c.closePath();
   c.fillStyle='#f2ce88';c.fill();c.fillRect(-34,25,68,8);
-  const tex=new THREE.CanvasTexture(art);tex.colorSpace=THREE.SRGBColorSpace;
+  return art;
+}
+
+// Only acquired territory fills the full ring, using the gold bonus threshold.
+export function crossing(scene,world){
+  world.gravel=gravel(scene);
+  world.ring.visible=false;
+  const tex=new THREE.CanvasTexture(bronzeCompass());tex.colorSpace=THREE.SRGBColorSpace;
   const seal=new THREE.Mesh(new THREE.PlaneGeometry(6.9,6.9),
     new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:.76,depthWrite:false,toneMapped:false}));
   seal.position.y=.302;seal.rotation.x=-Math.PI/2;seal.renderOrder=-2;scene.add(seal);
@@ -116,30 +122,79 @@ function windows(field,b,k,lean){
   c.restore();
 }
 
+// The ward stays lit across open doors. Allies can pass through the gaps,
+// but the opposing army must still take down the wall.
+function threshold(field,b,t,k){
+  if(!b.open)return;
+  const c=field.ink,west=b.team==='player',color=west?'#37adff':'#ff4821';
+  const edge=b.x+(west?.62:-.62);
+  const pulse=field.reducedMotion?1:.84+.16*Math.sin(t*4);
+  c.save();
+  c.globalCompositeOperation='lighter';
+  for(const z of [-26/3,0,26/3]){
+    const extent=3.61*b.open;
+    const a=field.project(edge,z-extent,.09),b2=field.project(edge,z+extent,.09);
+    c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b2.x,b2.y);
+    c.strokeStyle=color;c.lineWidth=k*.45;c.globalAlpha=.25*pulse;c.stroke();
+    c.strokeStyle=west?'#75dfff':'#ff942d';c.lineWidth=Math.max(1,k*.1);c.globalAlpha=.78*pulse;c.stroke();
+    for(const d of [-1,1])field.glow(edge,z+d*extent,.21,color,k*1.4,.71*b.open);
+  }
+  c.restore();
+}
+
+// A low, bright core and three wind-blown tongues. The glow beneath
+// lights the rubble, while the opaque flame stays legible in daylight.
+function flame(field,x,z,y,t,size,lean){
+  const p=field.project(x,z,y),c=field.ink;
+  const sway=(field.weather?.gust??.2)*.56;
+  for(let i=lean?0:-1;i<=(lean?0:1);i++){
+    const phase=t*10+x+z+i*2.43,leanX=sway+.21*Math.sin(phase);
+    const h=size*((i?.74:1.34)+.21*Math.cos(phase*1.39));
+    const cx=p.x+size*i*.29,cy=p.y+size*.14;
+    c.globalAlpha=.91;c.fillStyle=i?'#ff6721':'#ffb01b';
+    c.beginPath();c.moveTo(cx-size*.31,cy);
+    c.lineTo(cx-size*.24,cy-h*.55);c.lineTo(cx+h*leanX,cy-h);
+    c.lineTo(cx+size*.33,cy-h*.23);c.lineTo(cx+size*.19,cy+size*.05);
+    c.closePath();c.fill();
+  }
+  c.fillStyle='#fff584';c.beginPath();
+  c.moveTo(p.x-size*.24,p.y+size*.19);c.lineTo(p.x+sway*size*.5,p.y-size*.64);
+  c.lineTo(p.x+size*.24,p.y+size*.12);c.fill();
+}
+
 export function drawSiege(field,structures,t,scale){
   if(scale<3)return;
+  if(field.reducedMotion)t=0;
   const c=field.ink,lean=field.quality==='low'||scale<7;
   c.save();
   for(const b of structures){
     const hp=b.hp/b.maxHp;
     if(Math.abs(b.x-field.center.x)>field.width*.53+8)continue;
-    const tower=b.kind==='tower',dir=b.team==='player'?1:-1;
-    if(field.weather&&hp>0){
+    const tower=b.kind==='tower',gate=b.kind==='gate',dir=b.team==='player'?1:-1;
+    if(gate&&hp>0)threshold(field,b,t,scale);
+    if(tower&&b.specialized&&hp>.25){
+      const color=fortLight(gateFaction(field.renderedState,b.team));
+      for(const d of [-1,1])field.glow(b.x+d*1.62,b.z,5.53,color,scale*1.17,.37+.12*Math.sin(3*t+b.x));
+    }
+    if(!gate&&field.weather&&hp>0){
       windows(field,b,scale,lean);
       if(!tower&&(field.siege&(dir===1?1:2)))beacons(field,b,t,scale,lean);
     }
     if(hp>.6)continue;
     if(hp<=0){
-      field.glow(b.x,b.z,tower?.54:1.19,'#e84d0d',scale*(tower?.7:1.31),.32+.07*Math.sin(t*3));
+      const z=gate?-13/3:b.z,y=gate||tower?.54:1.19,size=scale*(tower||gate?.37:.71);
+      field.glow(b.x,z,y,'#e84d0d',size*3.3,.45+.07*Math.sin(t*3));
+      flame(field,b.x,z,y,t,size,lean);
+      if(!tower&&!lean)flame(field,b.x+dir*(gate?.31:3.6),gate?13:2.97,.75,t,size*.71,true);
       continue;
     }
     const critical=hp<=.25,steps=lean?3:7;
-    const count=critical&&!tower?3:1;
+    const count=critical&&!tower?(gate?2:3):1;
     for(let j=0;j<count;j++){
       // Match the roof, exposed rear turret and breached gate in the model.
-      const x=b.x+(tower||j===2?0:dir*3.34);
-      const z=b.z+(tower?0:j===0?3.37:j===1?-3.31:4.86);
-      const y=tower?(critical?2.3:4.3):j===0?(critical?2.45:5):j===1?6.38:1.2;
+      const x=b.x+(tower||gate||j===2?0:dir*3.34);
+      const z=b.z+(gate?(j?-13/3:-13):tower?0:j===0?3.37:j===1?-3.31:4.86);
+      const y=gate?2.05:tower?(critical?2.3:4.3):j===0?(critical?2.45:5):j===1?6.38:1.2;
       for(let k=0;k<steps;k++){
         const a=(t*.48+k/steps+j*.14)%1;
         const p=field.project(x+a*1.2+a*a*2.1*(field.weather?.gust??.25)+Math.sin(k)*.36,z,y+1+a*4.6);
@@ -154,6 +209,7 @@ export function drawSiege(field,structures,t,scale){
         field.glow(x+Math.cos(k)*.34+a*.17,z,y+a*1.9,'#ff871f',scale*(.45-a*.38),.82-a*.55);
       }
       c.globalCompositeOperation='source-over';
+      flame(field,x,z,y,t,scale*(critical?.96:.69),lean);
     }
   }
   c.restore();

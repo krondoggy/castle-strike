@@ -2,6 +2,37 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { createWorld } from '../src/world-model.js';
+import { BattleMotion, bridgeHeight } from '../src/render-motion.js';
+import { FIELD } from '../skirmish/board.js';
+
+test('the entire long crossing supports feet and effects, tapering at both banks', () => {
+  const height = (x,z=0) => bridgeHeight(x,z,FIELD.bridgeZ,FIELD.bridgeX);
+  assert.equal(FIELD.bridgeX, 14);
+  for (const sign of [-1,1]) {
+    assert.equal(height(sign*11, FIELD.bridgeZ-.46), .28);
+    assert.equal(height(sign*11, -FIELD.bridgeZ+.46), .28);
+    assert.ok(Math.abs(height(sign*13.6)-.14) < .001);
+    assert.ok(height(sign*14) < .001);
+    assert.equal(height(sign*20), 0);
+  }
+  assert.equal(bridgeHeight(11,0), 0, 'classic arena retains the original span');
+});
+
+test('the gate slides between snapshots and incoming shots retain the attacking file', () => {
+  const gate = {id:'east',kind:'gate',x:39,z:0,open:0,hp:256};
+  const arrow = {id:'arrow',phase:'release',semanticKind:'arrow',targetId:gate.id,
+    x:31,z:9,tx:39,tz:9,maxLife:.8,life:.8,startedAt:0};
+  const state = {time:0,version:3,structures:[gate],effects:[arrow]};
+  const motion = new BattleMotion();
+  motion.sample(state,[],0);
+  gate.open=.2;
+  state.time=.1;
+  state.accumulator=.05;
+  const frame = motion.sample(state,[],.05);
+  assert.ok(Math.abs(frame.structures[0].open-.1) < .001);
+  assert.equal(frame.effects[0].tz,9);
+  assert.equal(gate.open,.2);
+});
 
 test('3v3 skips the meadow paint and culls distant tree batches with shared geometry', t => {
   // Only the foliage texture should be drawn before the road painter runs.

@@ -1,4 +1,5 @@
 import { UNIT_MAP, DAMAGE_MULTIPLIERS, ABILITY_RULES } from './data.js';
+import { gateFronts, behindWall, stopAtGate, gateDamage } from './gates.js';
 
 // Default geometry for the duel and campaign. Team battles supply their own widths.
 export const TACTICAL_LIMITS = Object.freeze({ bridgeX: 6.4, bridgeZ: 9.3, battlefieldZ: 14, vision: 20, meleeSlots: 6 });
@@ -26,9 +27,10 @@ const crossesBody = (point, start, end, radius) => {
   return (point.x - start.x - dx * t) ** 2 + (point.z - start.z - dz * t) ** 2 < radius * radius;
 };
 
-function constrain(point, unit, { limitX = 49, field = TACTICAL_LIMITS } = {}) {
+function constrain(point, unit, { limitX = 49, field = TACTICAL_LIMITS, fronts } = {}) {
   const result = { x: clamp(point.x, -limitX, limitX), z: clamp(point.z, -field.battlefieldZ, field.battlefieldZ) };
-  if (!airborne(unit) && Math.abs(result.x) < TACTICAL_LIMITS.bridgeX + bodyRadius(unit)) result.z = clamp(result.z, -field.bridgeZ + bodyRadius(unit), field.bridgeZ - bodyRadius(unit));
+  if (fronts?.[unit.team]) result.x = stopAtGate(result.x, fronts[unit.team], bodyRadius(unit));
+  if (!airborne(unit) && Math.abs(result.x) < (field.bridgeX ?? TACTICAL_LIMITS.bridgeX) + bodyRadius(unit)) result.z = clamp(result.z, -field.bridgeZ + bodyRadius(unit), field.bridgeZ - bodyRadius(unit));
   return result;
 }
 
@@ -39,14 +41,18 @@ function estimateDamage(attack, target) {
 
 /** Build once before choosing/moving units. Position snapshots make steering
  * independent of which team's mutable unit array the engine processes first. */
-export function buildTacticalContext(state, limitX = 49, field = TACTICAL_LIMITS) {
+export function buildTacticalContext(state, limitX = 49, field = TACTICAL_LIMITS, escalationAt) {
   const units = state.units.filter(living), structures = (state.structures || []).filter(living);
+  const fronts = gateFronts(structures);
   const positions = new Map(), intents = new Map(), byId = new Map();
   const reservations = new Map(), engagementRanks = new Map(), enemyNear = new Map(), clusterSizes = new Map(), buckets = new Map();
   const meleeTeams = { player: [], enemy: [] }, engagementCounts = new Map();
   for (const unit of [...units, ...structures]) {
     positions.set(unit.id, { x: unit.x, z: unit.z });
     byId.set(unit.id, unit);
+    // A wall spans every file. Do not also treat its midpoint as a round
+    // obstacle, which would divert friendly formations into adjacent rows.
+    if (unit.kind === 'gate') continue;
     if (!unit.kind) intents.set(unit.id, { targetId: unit.targetId, committed: (unit.targetCommitUntil || 0) > state.time });
     const key = bucketKey(Math.floor(unit.x / 4), Math.floor(unit.z / 4));
     if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(unit);
@@ -57,9 +63,12 @@ export function buildTacticalContext(state, limitX = 49, field = TACTICAL_LIMITS
   }
   for (const attack of [...(state.pendingAttacks || []), ...(state.projectiles || [])]) {
     const target = byId.get(attack.targetId);
-    if (target) reservations.set(target.id, (reservations.get(target.id) || 0) + estimateDamage(attack, target));
+    if (!target) continue;
+    const damage = target.kind === 'gate' ? gateDamage(attack.damage, def(attack).role === 'siege' || attack.attackType === 'siege', state.time, target, attack.siegeKit, escalationAt) :
+      estimateDamage(attack, target);
+    reservations.set(target.id, (reservations.get(target.id) || 0) + damage);
   }
-  return { state, limitX, field, time: state.time || 0, units, structures, positions, intents, byId, reservations, engagementRanks, engagementCounts, enemyNear, clusterSizes, buckets, meleeTeams, moved: new Map() };
+  return { state, limitX, field, fronts, time: state.time || 0, units, structures, positions, intents, byId, reservations, engagementRanks, engagementCounts, enemyNear, clusterSizes, buckets, meleeTeams, moved: new Map() };
 }
 
 function nearby(context, point, radius) {
@@ -99,7 +108,7 @@ function engagementRank(unit, target, context) {
 }
 
 export function hasEngagementSlot(unit, target, context) {
-  return !melee(unit) || engagementRank(unit, target, context) < (target.kind ? 12 : TACTICAL_LIMITS.meleeSlots);
+  return target.kind === 'gate' || !melee(unit) || engagementRank(unit, target, context) < (target.kind ? 12 : TACTICAL_LIMITS.meleeSlots);
 }
 
 function screensBetween(unit, target, context) {
@@ -116,9 +125,34 @@ function screensBetween(unit, target, context) {
   });
 }
 
-function scoreTarget(unit, target, context) {
+// Choose one nearby charge from the pre-move snapshot. A guard never pulls
+// the whole line toward a distant ally. Cache for retargeting and movement.
+function guardPost(unit, context) {
+  if (unit.tactic !== 'hold' && unit.tactic !== 'escort') return;
+  const posts = context.guardPosts ??= new Map();
+  if (posts.has(unit.id)) return posts.get(unit.id);
+  const p = context.positions.get(unit.id), escort = unit.tactic === 'escort';
+  let best, cost = Infinity;
+  for (const ally of nearby(context, p, 10)) {
+    if (ally.team !== unit.team || ally === unit || ally.kind || !living(ally)) continue;
+    const role = def(ally).role;
+    if (escort ? role !== 'siege' && role !== 'support' : !backliner(ally)) continue;
+    const q = context.positions.get(ally.id), dx = q.x - p.x, dz = q.z - p.z;
+    const d = dx * dx + dz * dz;
+    if (d > 100) continue;
+    const value = d + dz * dz * .5 + (ally.commander === unit.commander ? 0 : 6);
+    if (value < cost || value === cost && compareIds(ally, best) < 0) {
+      best = ally;
+      cost = value;
+    }
+  }
+  posts.set(unit.id, best);
+  return best;
+}
+
+function scoreTarget(unit, target, context, charge) {
   const spec = def(unit), targetSpec = def(target), p = context.positions.get(unit.id), q = context.positions.get(target.id) || target;
-  const distance = dist(p, q), reach = getAttackReach(unit, target);
+  const distance = target.kind === 'gate' ? Math.abs(p.x - q.x) : dist(p, q), reach = getAttackReach(unit, target);
   if (spec.role === 'siege' && !context.enemyNear.has(unit.id)) context.enemyNear.set(unit.id, nearby(context, p, 4).some(other => !other.kind && other.team !== unit.team && !airborne(other) && dist(p, context.positions.get(other.id)) < 4));
   const enemyNear = context.enemyNear.get(unit.id);
   let score = distance * .8;
@@ -128,13 +162,27 @@ function scoreTarget(unit, target, context) {
   if (context.field.rowSpacing && !unit.summonedBy && !target.kind && distance > reach) {
     const drift = Math.abs(q.z - unit.rankZ);
     const cross = Math.abs(q.z - p.z);
-    score += Math.min(8, drift * .35 + cross * .65) * (flanker(unit) ? .45 : 1);
+    score += Math.min(8, drift * .35 + cross * .65) * (flanker(unit) || unit.tactic === 'flank' ? .45 : 1);
   }
   if (distance <= reach) score -= 1.2;
   if (target.kind) {
     score += 8;
     if (spec.targeting?.structureHunter && !enemyNear && distance <= reach + 3) score -= 13;
+    // Only commit to a structure on the final approach. A distant castle
+    // must not lure a ram past the entire enemy army.
+    if (unit.tactic === 'siege' && distance <= reach + 4) score -= distance <= reach ? 26 : 17;
   } else {
+    if (charge) {
+      const protectedPoint = context.positions.get(charge.id);
+      const gap = dist(q, protectedPoint);
+      if (gap < 6) score -= 3 + (6 - gap) * 1.65;
+      if (context.intents.get(target.id)?.targetId === charge.id && gap <= getAttackReach(target, charge) + 2)
+        score -= 7;
+    }
+    if (unit.tactic === 'aggressive') {
+      const health = (target.hp + (target.shield || 0)) / (target.maxHp || targetSpec.hp || target.hp);
+      score -= 11 * Math.max(0, 1 - health) + (health <= .3 ? 3 : 0);
+    }
     if (spec.canHitAir && spec.targeting?.antiAir && targetSpec.role === 'flying') score -= 7;
     if (spec.targeting?.antiArmor && targetSpec.armorType === 'heavy') score -= 5.5;
     if (spec.targeting?.heroHunter && targetSpec.hero) score -= 2.5;
@@ -142,9 +190,16 @@ function scoreTarget(unit, target, context) {
     if (airborne(unit) && targetSpec.role === 'siege') score -= 3;
     if (spec.attackType === 'piercing' && targetSpec.armorType === 'light') score -= 1.8;
     if (interceptRadius(unit) && targetSpec.role === 'cavalry') score -= 5;
-    if (flanker(unit) && ['support', 'ranged', 'magic', 'siege'].includes(targetSpec.role)) {
+    if (unit.tactic === 'flank' && backliner(target)) {
+      score -= 9;
+    } else if (flanker(unit) && ['support', 'ranged', 'magic', 'siege'].includes(targetSpec.role)) {
       score -= 5.5;
-      score += screensBetween(unit, target, context).reduce((sum, screen) => sum + (interceptRadius(screen) ? 5 : 2.2), 0);
+      const screens = screensBetween(unit, target, context);
+      score += screens.reduce((sum, screen) => sum + (interceptRadius(screen) ? 5 : 2.2), 0);
+      // Raid exposed artillery and repair crews. A proper infantry screen
+      // or a melee engine still deserves the usual target priorities.
+      if (context.state.muster?.strongholds && !screens.length && targetSpec.role === 'siege' && !melee(target))
+        score -= target.siegeKit === 'trebuchet' || target.siegeKit === 'crew' ? 9 : 6;
     }
     // A unit already in contact must address that screen before chasing prey.
     if (melee(unit) && melee(target) && distance <= reach + .25) score -= 8;
@@ -158,7 +213,7 @@ function scoreTarget(unit, target, context) {
       if (threatened) score -= 3.5;
     }
   }
-  if (melee(unit)) {
+  if (melee(unit) && target.kind !== 'gate') {
     const count = context.engagementCounts.get(target.id) || 0, slots = target.kind ? 12 : TACTICAL_LIMITS.meleeSlots;
     if (unit.targetId !== target.id && count >= slots) score += 8 + (count - slots) * 1.2;
     // Prefer an uncovered opponent to joining a crowd. Count last tick's
@@ -177,13 +232,16 @@ function scoreTarget(unit, target, context) {
  * back-line target never grants passage through a physical enemy screen. */
 export function chooseTacticalTarget(unit, candidates, context) {
   const here = context.positions.get(unit.id) || unit;
-  const committed = context.byId.get(unit.targetId);
+  const gate = context.fronts[unit.team];
+  let committed = context.byId.get(unit.targetId);
+  if (committed && behindWall(committed, gate)) committed = null;
   if ((unit.targetCommitUntil || 0) > context.time && legal(unit, committed) && (committed.kind || dist(here, context.positions.get(committed.id)) <= TACTICAL_LIMITS.vision + 2) && (context.reservations.get(committed.id) || 0) < committed.hp + (committed.shield || 0)) return committed;
   // Keep only the best and current choices. Preserve the z, forward x, id
   // tie-breaks without allocating and sorting scores for every fighter.
   let best, bestPoint, current, bestScore = Infinity, currentScore;
+  const charge = guardPost(unit, context);
   for (const target of candidates) {
-    if (!legal(unit, target)) continue;
+    if (!legal(unit, target) || behindWall(target, gate)) continue;
     const point = context.positions.get(target.id) || target;
     if (!target.kind) {
       const dx = Math.abs(here.x - point.x);
@@ -191,7 +249,7 @@ export function chooseTacticalTarget(unit, candidates, context) {
       if (dx > TACTICAL_LIMITS.vision ||
         (!(context.field.rowSpacing && dx <= 6) && dist(here, point) > TACTICAL_LIMITS.vision)) continue;
     }
-    const score = scoreTarget(unit, target, context);
+    const score = scoreTarget(unit, target, context, charge);
     if (target.id === unit.targetId) { current = target; currentScore = score; }
     if (!best || (score - bestScore || point.z - bestPoint.z ||
         (point.x - bestPoint.x) * forward(unit) || compareIds(target, best)) < 0) {
@@ -202,7 +260,7 @@ export function chooseTacticalTarget(unit, candidates, context) {
     // A cleared lane marches toward the nearest legal opponent. Distance
     // ties retain roster order, as in the original stable sort.
     let nearest = Infinity;
-    for (const target of candidates) if (legal(unit, target)) {
+    for (const target of candidates) if (legal(unit, target) && !behindWall(target, gate)) {
       const d = dist(here, context.positions.get(target.id) || target);
       if (d < nearest) { nearest = d; best = target; }
     }
@@ -219,7 +277,7 @@ export function chooseTacticalTarget(unit, candidates, context) {
 
 function bridgeWaypoint(unit, destination, field) {
   if (airborne(unit)) return destination;
-  const edge = TACTICAL_LIMITS.bridgeX + bodyRadius(unit) + .18, safeZ = field.bridgeZ - bodyRadius(unit) - .15;
+  const edge = (field.bridgeX ?? TACTICAL_LIMITS.bridgeX) + bodyRadius(unit) + .18, safeZ = field.bridgeZ - bodyRadius(unit) - .15;
   if (unit.x < -edge && destination.x > -edge && (Math.abs(unit.z) > safeZ || Math.abs(destination.z) > safeZ)) {
     if (Math.abs(unit.z) > safeZ + .05) return { x: -edge - .12, z: clamp(unit.z, -safeZ, safeZ) };
     return { x: Math.min(destination.x, edge + .12), z: clamp(destination.z, -safeZ, safeZ) };
@@ -246,7 +304,7 @@ function meleeDestination(unit, target, context) {
   const fromWing = context.field.rowSpacing && !target.kind &&
     Math.abs(point.z - unit.rankZ) > context.field.rowSpacing * 1.5;
   const angle = fromWing ? base :
-    (flanker(unit) ? base : -forward(unit) * Math.PI / 2) + offset * forward(unit);
+    (flanker(unit) || unit.tactic === 'flank' ? base : -forward(unit) * Math.PI / 2) + offset * forward(unit);
   return { x: point.x + Math.sin(angle) * radius, z: point.z + Math.cos(angle) * radius };
 }
 
@@ -304,7 +362,8 @@ function passAlly(unit, blocker, start, travel, context, neighbors, dt) {
  * distanceMoved excludes later separation pushes, for genuine charge run-ups. */
 export function moveTactically(unit, target, context, dt) {
   if (!target || !living(unit) || !(dt > 0) || unit.stunTime > 0 || unit.rootTime > 0) return { distanceMoved: 0 };
-  const start = context.positions.get(unit.id) || { x: unit.x, z: unit.z }, goal = context.positions.get(target.id) || target;
+  const start = context.positions.get(unit.id) || { x: unit.x, z: unit.z };
+  const goal = target.kind === 'gate' ? { x:target.x, z:start.z } : context.positions.get(target.id) || target;
   const spec = def(unit), reach = getAttackReach(unit, target), distance = dist(start, goal), direction = forward(unit);
   const march = context.march?.get(unit.id);
   unit.heading = Math.atan2(goal.x - start.x, goal.z - start.z);
@@ -314,6 +373,10 @@ export function moveTactically(unit, target, context, dt) {
   } else if (unit.watch && distance > reach && (target.kind || direction * target.x > -20)) {
     destination = { x: -direction * 31, z: unit.watch.z };
     shouldMove = dist(start, destination) > .15;
+  } else if (target.kind === 'gate') {
+    // Each file can batter its own stretch of wall. Keep the formation
+    // spread instead of assigning everybody a slot around its midpoint.
+    shouldMove = distance > reach;
   } else if (melee(unit)) {
     destination = meleeDestination(unit, target, context);
     const rank = engagementRank(unit, target, context);
@@ -351,6 +414,32 @@ export function moveTactically(unit, target, context, dt) {
         const backX = p.x - direction * rear;
         if ((backX - start.x) * direction <= .15 && (goal.x - p.x) * direction > 0) shouldMove = false;
         else destination = { x: (goal.x - backX) * direction > 0 ? backX : goal.x, z: start.z + (p.z - start.z) * .12 };
+      }
+    }
+  }
+  // March and objective waypoints take precedence. Once out of formation,
+  // guard the space between a vulnerable ally and its attackers. Stay free
+  // to engage when threatened or when the ally no longer needs a screen.
+  if (!march && !target.kind && distance > reach) {
+    const charge = guardPost(unit, context);
+    if (living(charge) && melee(unit)) {
+      const anchor = context.positions.get(charge.id);
+      const leash = unit.tactic === 'escort' ? 3.2 : 4.8;
+      const gap = dist(anchor, goal);
+      if (gap > leash + reach && gap <= getAttackReach(charge, target) + 1 &&
+          gap > getAttackReach(target, charge) + .5 && direction * (goal.x - anchor.x) > 0) {
+        destination = { x: anchor.x + direction * leash,
+          z: clamp(unit.rankZ ?? start.z, anchor.z - 2, anchor.z + 2) };
+        shouldMove = dist(start, destination) > .2;
+      }
+    } else if (unit.tactic === 'flank' && backliner(target) && !airborne(unit) && !(unit.retreatUntil > context.time)) {
+      const ahead = (goal.x - start.x) * direction;
+      if (ahead > Math.max(3, reach * .8) && ahead < 14) {
+        const side = unit.flankSide || Math.sign(start.z) || 1;
+        const bound = context.field.bridgeZ - bodyRadius(unit) - .2;
+        const z = clamp((unit.rankZ ?? start.z) + side * 4, -bound, bound);
+        // Sweep out early, then close even if the opponent is retreating.
+        destination = { x: start.x + direction * Math.min(3.5, ahead - 1.5), z };
       }
     }
   }

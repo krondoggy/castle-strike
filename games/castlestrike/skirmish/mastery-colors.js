@@ -51,9 +51,10 @@ export function dressFighter(root,dye){
 }
 export function dressCastle(root,dye){
   const d=root.userData;
-  if(d.dye===dye&&(!dye||d.dyeStage===d.stage))return;
+  if(d.dye===dye&&(!dye||d.dyeStage===d.stage&&d.dyeFort===d.fortDetail))return;
   dyeGeometry(root.children[0],dye,true);
-  d.dye=dye;d.dyeStage=d.stage;
+  if(d.detail?.parent)dyeGeometry(d.detail,dye,true);
+  d.dye=dye;d.dyeStage=d.stage;d.dyeFort=d.fortDetail;
 }
 export const localLivery={
   uniform:unit=>unit.commander===0?livery.armor:undefined,

@@ -6,14 +6,55 @@ import { animateUnit, createUnitModel, setUnitDetail } from '../src/unit-models.
 import { canvasFigures } from '../src/figure-view.js';
 import { TroopBatches } from '../skirmish/troop-batches.js';
 import { equip, paintHero } from '../skirmish/regalia.js';
+import { CHAMPIONS } from '../src/champions.js';
+import { championPortrait } from '../skirmish/champion-art.js';
 
 const heroes=Object.values(UNIT_MAP).filter(u=>u.hero).map(u=>u.model);
 const shapes=root=>root.userData.joints.map(j=>j.geometry);
 const cost=root=>shapes(root).reduce((sum,g)=>sum+g.attributes.position.count/3,0);
 const same=(root,reference)=>assert.ok(shapes(root).every((g,i)=>g===reference[i]));
 
+test('Each new hero has an original portrait and a rig matched to its weapon',()=>{
+  const art=new Set();
+  for(const {id,model,range} of Object.values(CHAMPIONS)){
+    const icon=championPortrait(id);
+    assert.match(icon,/<svg viewBox="0 0 64 64"/);
+    assert.doesNotMatch(icon,/href=|script|foreignObject/);
+    art.add(icon);
+    const rig=createUnitModel(model).userData;
+    assert.equal(!!(rig.caster||rig.championBow||rig.limbs.dart),range>3,id);
+    if(['cassian','drogan','orrin','faelan','garron'].includes(id))assert.ok(rig.hasShield,id);
+  }
+  assert.equal(art.size,24);
+  assert.equal(championPortrait('unknown'),'');
+});
+
+test('Thrown axes and ice spears leave the grip at contact while pennants and flails follow through',()=>{
+  for(const [id,part] of [['razka','dart'],['skadi','dart'],['bryn','pennant'],['garron','flail']]){
+    const root=createUnitModel(id),{limbs}=root.userData;
+    const item=limbs[part],motion={delta:0,speed:2,spawn:1,walk:0,hit:0,death:0};
+    const pose=attack=>animateUnit(root,{unitId:id,motion:{...motion,attack}},0);
+    assert.equal(item.parent,limbs.handR);
+    for(const heroStage of [1,2,3]){
+      equip(root,{heroStage});
+      if(part==='dart'){
+        pose(.43);assert.ok(item.visible);
+        pose(.44);assert.ok(!item.visible);
+        pose(.7);assert.ok(item.visible&&item.scale.x<1);
+        pose(Infinity);assert.equal(item.scale.x,1);
+      }else{
+        pose(.25);
+        const before=item.quaternion.clone();
+        pose(.44);
+        assert.ok(item.quaternion.angleTo(before)>.2,id);
+        assert.ok(item.visible);
+      }
+    }
+  }
+});
+
 test('Evolving every hero preserves contact points, ranks, pose and the distant model budget',()=>{
-  assert.equal(new Set(heroes).size,6);
+  assert.equal(new Set(heroes).size,30);
   for(const id of heroes){
     for(const detail of [false,true,'distant']){
       const root=createUnitModel(id,'player',detail),other=createUnitModel(id,'player',detail);
@@ -94,7 +135,7 @@ function visiblePixels(canvas){
   assert.equal(edge,0,'Keep the full hero inside the portrait or sprite');
   return lit;
 }
-test('The eighteen stage previews use visible and distinct equipment with space for the full silhouette',()=>{
+test('All hero stage previews use visible and distinct equipment with space for the full silhouette',()=>{
   for(const id of heroes){
     let previous;
     for(const stage of [1,2,3]){

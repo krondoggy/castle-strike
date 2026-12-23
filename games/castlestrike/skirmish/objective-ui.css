@@ -1,0 +1,86 @@
+/* An inset status plate next to the battlefield views. Its only action
+   is the shared hover, focus and tap hint. */
+#arena #field #objective-banner{
+  --metal:#ffda86;--paper:#ffecbe;--crest:28px;
+  display:grid;position:absolute;left:12px;top:56px;z-index:2;
+  grid-template-columns:var(--crest) auto auto;grid-template-rows:auto auto;
+  grid-template-areas:"icon name time" "icon state time";column-gap:7px;row-gap:3px;
+  justify-items:start;align-items:center;padding:7px 10px 8px 8px;width:max-content;height:auto;
+  border:1px solid #c19051;border-radius:2px;background:linear-gradient(105deg,#2b2014d9,#170f0bf2),var(--timber);
+  box-shadow:inset 0 0 0 2px #160c09,inset 0 0 0 3px #ae855740,0 2px 4px #08050599;
+  color:var(--paper);text-align:left;text-shadow:var(--chisel);letter-spacing:0;
+  font:700 14px/1.08 var(--serif);pointer-events:auto;white-space:nowrap
+}
+#arena #field #objective-banner[data-lead=player]{--metal:#94dcff}
+#arena #field #objective-banner[data-lead=enemy]{--metal:#ff9e80}
+#arena #field #objective-banner[data-lead=contested]{--metal:#ffc06a}
+#arena #field #objective-banner[data-phase=expired]{--metal:#d4c3a1}
+#arena #field #objective-banner svg{
+  grid-area:icon;width:var(--crest);height:var(--crest);padding:3px;
+  stroke:var(--metal);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none;
+  background:linear-gradient(#193e56,#0b1622);border:1px solid #987547;box-shadow:0 1px 2px #090704;border-radius:2px
+}
+#objective-banner b{grid-area:name;font:inherit}
+#objective-banner small{grid-area:state;font:650 11px/1.1 Inter,sans-serif;color:var(--metal)}
+#objective-banner em{grid-area:time;color:#ffe6ab;font:750 13px/1 Inter,sans-serif;font-variant-numeric:tabular-nums}
+#objective-banner em:empty{display:none}
+#objective-banner span{position:absolute;left:0;bottom:0;height:3px;background:var(--metal);pointer-events:none}
+#arena #field.editing:has(#lane:not([hidden])) #objective-banner{top:96px}
+#arena #field.editing:has(#board[hidden]) #objective-banner{left:50%;top:6px;transform:translateX(-50%)}
+body:is(.dueling,.replaying) #arena #field #objective-banner{display:none}
+/* The radar draws the bridge owner at its center. The pennant sits on
+   the matching north or south bank, outside the camera hit area. */
+#arena #lane[data-flank]::before{
+  content:"";position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);
+  width:9px;height:7px;background:#ffdf78;pointer-events:none;
+  clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)
+}
+#arena #lane[data-flank=south]::before{top:76%;transform:translate(-50%,-50%) rotate(180deg)}
+/* Keep orientation consistent with the continuous z axis of the yard.
+   The boundary is three files from either edge even with guides off. */
+#arena #field #board[data-flank]::before,#arena #mini[data-flank]::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:30%;z-index:-1;
+  background:linear-gradient(180deg,#ffb02c48,#f7ad2824);
+  border-bottom:1px dashed #ffdc80;box-shadow:inset 3px 0 #ffd77c,inset -3px 0 #ffd77c;
+  pointer-events:none
+}
+#arena #field #board[data-flank=south]::before,#arena #mini[data-flank=south]::before{
+  top:auto;bottom:0;transform:scaleY(-1)
+}
+#arena #mini[data-flank]::before{box-shadow:inset 2px 0 #ffda80,inset -2px 0 #ffda80}
+#arena #field #board .square.occupied[data-flanker]::before{
+  position:absolute;content:"";top:3%;left:3%;width:23%;height:29%;z-index:2;pointer-events:none;
+  background:linear-gradient(90deg,#c5812e,#ffec9c,#ffc148);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%)
+}
+@media(max-width:950px){
+  #arena #field:not(.editing):has(#wave-flash:not([hidden])) #objective-banner{top:100px}
+}
+@media(max-width:760px),(max-height:600px){
+  #arena #field #objective-banner{
+    --crest:21px;top:42px;left:5px;padding:5px 7px 6px;column-gap:5px;row-gap:2px;font-size:11px
+  }
+  #objective-banner small{font-size:10px}
+  #objective-banner em{font-size:11px}
+}
+@media(max-width:600px){
+  #arena #field:not(.editing):has(#wave-flash:not([hidden])) #objective-banner{top:72px}
+}
+@media(max-width:370px),(max-height:450px){
+  #arena #field #objective-banner{grid-template-columns:auto auto;grid-template-areas:"name time" "state time"}
+  #arena #field #objective-banner svg{display:none}
+}
+/* Where the yard fills the screen the plate shares the caption slot.
+   Yield to the original troop label while moving or placing a recruit. */
+#arena #field #formation-trim .formation-head #objective-banner{
+  top:auto;bottom:0;left:50%;transform:translateX(-50%);padding:3px 6px 4px;
+  min-height:22px;max-width:58%;row-gap:1px;column-gap:4px;grid-template-columns:auto auto;
+  grid-template-areas:"name time" "state time";font-size:11px
+}
+#arena #field #formation-trim .formation-head #objective-banner svg{display:none}
+#arena #field #formation-trim #objective-banner small,
+#arena #field #formation-trim #objective-banner em{font-size:10px}
+#arena #field #board:not(.placing,.dragging)~#formation-trim .formation-head:has(#objective-banner:not([hidden])) strong,
+#arena #field #board:is(.placing,.dragging)~#formation-trim #objective-banner{display:none}
+#arena #field #formation-trim.tight .formation-head #objective-banner{font-size:10px;padding-block:2px 3px}
+#arena #field #formation-trim.tight .formation-head #objective-banner small{font-size:9px}

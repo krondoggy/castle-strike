@@ -42,7 +42,7 @@ export function initBase({show,order,match,openForge,workforce}){
     $('keep-note').textContent=reason||'Upgrade your keep to unlock new buildings and recruits for your army.';
     $('keep-levels').innerHTML=buildings.map(({tier,name,key,detail})=>{
       const available=keep>=tier;
-      const recruits=TROOPS[faction].filter(d=>unlock(d)===tier);
+      const recruits=TROOPS[faction].filter(d=>unlock(d)===tier&&(!workforce||!d.hero));
       const title=available||!workforce?'<strong>'+name+'</strong>':
         '<button class="inspect-building" data-open="'+key+'" data-hint="'+detail+'" aria-label="Preview '+name+'">'+name+' ›</button>';
       const level='<b class="tier">'+keepName(tier)+'</b>';

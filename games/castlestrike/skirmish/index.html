@@ -108,6 +108,7 @@
           <h2 id="line-title">Recruit troops</h2>
           <button id="line-help" type="button" class="hint-seal" aria-label="Formation advice">i</button>
           <span id="line-tip"></span>
+          <button id="refit-engine" aria-haspopup="dialog" title="Refit for your next march" hidden>Refit</button>
           <button id="service-button" aria-haspopup="dialog" title="Service record" hidden>Record</button>
           <button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button>
           <button id="scout" aria-haspopup="dialog" data-hint="Scout enemy waves (R)" hidden>Scout</button>
@@ -213,6 +214,7 @@
           </details>
         </div>
         <div id="war-archive" hidden>
+            <button id="heroes-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l5 1 10 12-3 3L4 8zM12 20l8-8m-2 6 4 4M17 8l3-5-5 1-3 4M3 21l5-5m-5-3 8 8"/></svg>Heroes</button>
           <button id="library-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5zM9 7h6M9 11h6"/></svg>Formations</button>
           <button id="last-replay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v13H4zM9 10l6 3-6 3z"/></svg>Last replay</button>
         </div>
@@ -256,7 +258,7 @@
     <ol>
       <li><i class="brief-mine" aria-hidden="true"></i><div><b id="brief-crew"></b><span id="crew-orders"></span></div></li>
       <li><span id="brief-unit"></span><div><b id="brief-line"></b><span id="troop-orders"></span></div></li>
-      <li><i class="brief-keep" aria-hidden="true"></i><div><b>Destroy their castle</b>Troops march automatically. Hold the bridge for extra gold and break through the towers.</div></li>
+          <li><i class="brief-keep" aria-hidden="true"></i><div><b>Destroy their castle</b>Troops march through allied gates. Hold the bridge for gold and bring siege to break enemy gates.</div></li>
     </ol>
     <p id="brief-timing"></p>
     <p id="brief-status" role="status"></p>
@@ -353,11 +355,13 @@
       <form method="dialog"><button class="icon close" aria-label="Close hero talents">×</button></form>
     </header>
     <div class="hero-scroll">
+      <div id="hero-bench" role="group" aria-label="Select a hero" hidden></div>
       <div id="hero-forms" aria-label="Evolution on successive marches"></div>
       <section id="hero-power"></section>
+      <details id="hero-spellbook"></details>
       <div id="hero-tiers"></div>
     </div>
-    <footer><div id="hero-next" role="status"></div><button id="hero-adopt" class="gold">Lock path</button></footer>
+    <footer><div id="hero-next" role="status"></div><button id="hero-practice" class="gold" hidden>Practice duel</button><button id="hero-adopt" class="gold">Lock path</button></footer>
   </dialog>
   <dialog id="codex" aria-labelledby="codex-title">
     <form method="dialog"><button class="icon close" aria-label="Close unit guide">×</button></form>
@@ -485,6 +489,9 @@
           <p><b>Front line.</b> The right edge marches first. Place guards there and archers behind them. Use the top and bottom rows to flank.</p>
           <p><b>Spacing.</b> Rings can touch. A red cross means overlap. A star marks a faction bonus. Spread out against splash damage or group up for healing.</p>
           <p><b>Move or swap.</b> Drag a troop or tap it and its destination. Tokens shows portraits. Repeat keeps a card selected.</p>
+          <p class="village-chapter"><b>Orders.</b> Select a placed recruit and tap Orders. Choose that troop or All of this type, then tap an order to set it immediately. Symbols mark orders on the board. Standard clears an order.</p>
+          <p class="village-chapter"><b>Guard the line.</b> Hold the line protects shooters. Escort guards a nearby engine or support troop. Try Escort on infantry beside a ram and Siege focus on the ram to break a gate.</p>
+          <p class="village-chapter"><b>Attack.</b> Flank goes around the front. Aggressive hunts wounded foes. Troops fight automatically and keep the orders they took at the horn. Rival commanders watch the road and adjust their next march.</p>
           <p class="village-chapter"><b>Faction formation.</b> Use the flag to preview a formation for your troops. Apply it to future marches or keep your own. Restore the previous layout before your next placement, move or dismissal.</p>
           <p><b>Grid and snap.</b> Grid shows guides. Turn on Snap to center each placement or move in a square. Use the arrow keys for fine adjustments.</p>
           <p><b>Dismiss.</b> Recover the full cost before the first wave and 75% afterward. You can undo moves and pre-battle recruitment.</p>
@@ -499,8 +506,12 @@
           <p><b>March order.</b> One commander per side marches every 35 seconds. Your formation returns for free every 35s in 1v1, 70s in 2v2 or 105s in 3v3. Survivors stay in the fight.</p>
           <p><b>Time.</b> The clock runs while you plan or shop. In solo play, you can pause after the first wave. Changes apply on your next march.</p>
           <p><b>Bridge.</b> Hold it for 4 extra gold per commander every 10 seconds. When both sides are on it, capture and bonus gold stop until one side clears the bridge.</p>
-          <p><b>Siege guns.</b> From 20 minutes onward, each bridge payday also hits the nearest enemy tower for 20% of its maximum health. Once the towers fall, each shot takes 8% off the castle. Contest the bridge to silence the guns.</p>
-          <p><b>Victory.</b> Only troops can damage the four towers and castle on either side.</p>
+          <p class="village-chapter"><b>Gates.</b> Each pair of towers guards a gate. Allies pass freely. Enemies must break the gate, even when it opens. Place siege engines from Keep II behind a line of infantry to breach it faster.</p>
+          <p class="village-chapter"><b>Flank objectives.</b> The first shrine opens at wave 10. When the gold band appears, place troops there before they march. The top three rows head north, the bottom three head south and the middle keeps pushing. Tap the badge to see the reward.</p>
+          <p class="village-chapter"><b>Winning a flank.</b> Hold a shrine, outpost or mine until its ring fills. Capture freezes when both teams are inside. At a mercenary camp or the Titan, the team that deals the most damage to the defenders earns their help.</p>
+          <p class="village-chapter"><b>Siege.</b> Open the Siege tab in your Keep. Buy defenses once for the whole team. Use rams to break gates, siege towers to send infantry through the breach, trebuchets to outrange towers and engineers to repair your machines. Refit a machine free before its next march.</p>
+          <p><b>Siege guns.</b> After 20 minutes each bridge payday hits the nearest enemy gate or tower for 20% of its maximum health. Once the defenses fall, each shot takes 8% off the castle. Contest the bridge to silence the guns.</p>
+          <p><b>Victory.</b> Break both gate lines and destroy the enemy castle.</p>
         </details>
         <details>
           <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l8-7 8 7M4 20l8-7 8 7"/></svg>Upgrades &amp; skills</summary>
@@ -508,12 +519,23 @@
           <p><b>Keep II · Armory.</b> Raise damage, health and attack speed across your army. Each has six levels.</p>
           <p class="village-chapter"><b>Keep II · Traditions.</b> Choose a permanent battle or economy bonus at the Keep. Each commander gets one choice per match.</p>
           <p><b>Keep III · Academy.</b> Teach each troop type three new moves. Training applies to every copy you send for the rest of the match.</p>
-          <p class="village-chapter"><b>Heroes.</b> After recruiting a hero, tap its card again to choose talents. Each march advances its form. From its third march on, the hero can unleash its ultimate once per deployment.</p>
           <p><b>In combat.</b> After its first attack, a recruit uses its special, then learned moves 0.9 seconds apart. Losing a target delays the next move. The sequence resets when the special is ready again. Summons use basic attacks.</p>
+        </details>
+        <details class="village-chapter">
+          <summary><i data-icon="flag"></i>Heroes &amp; duels</summary>
+          <p><b>Pick your hero.</b> Wave 5 pauses for up to 20 seconds. Claim one of five heroes free or the first joins automatically. Heroes march and cast on their own. Their lane ultimate unlocks on their third march.</p>
+          <p><b>Commander aura.</b> Place your hero beside the troops they strengthen. Cassian guards infantry. Mogran helps infantry and siege engines break gates. Only the strongest attack and defense auras apply to each hit in the lane.</p>
+          <p><b>Learn talents.</b> Tap the hero card at waves 7, 12, 17, 25 and 30. Preview a choice, then select Learn talent to keep it for the match. At wave 17, choose between two ultimates. Prepare the final talent at wave 29 for the next duel.</p>
+          <p><b>Bridge duels.</b> Take control at wave 20 and every 10 waves after. Move with WASD or click. Aim and press Q, E or F to cast, R for your ultimate, Space to dash. Switch to QWER for click or arrow movement. On touch, tap to move and drag spells to aim.</p>
+          <p><b>Use cover.</b> Pillars block shots until spells break them. Leave glowing vents before they erupt. Hit a slowed, rooted or stunned enemy with a spell for bonus damage.</p>
+          <p><b>Team reward.</b> Win a duel and choose a reward within 15 seconds as the battle resumes. If time runs out, the War Banner boosts your team's next marches. A draw gives neither side a reward.</p>
+          <p><b>Practice.</b> Open Heroes in the main menu, try any talents and choose Practice duel for an unranked 1v1.</p>
         </details>
         <details id="kingdom-guide">
           <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l8-3 8 3v6c0 5-5 9-8 11-3-2-8-6-8-11zM12 2v20M4 9h16"/></svg>Factions &amp; traditions</summary>
           <div id="guide-factions"></div>
+          <p class="village-chapter"><b>Faction synergies.</b> These trigger automatically alongside your Keep II tradition. Pair Sunward infantry to shield allies from ranged fire. Chain Cinderclan kills to boost nearby fighters. Veilbound kills empower summons.</p>
+          <p class="village-chapter">Briarwild attacks grow healing groves. Two Stormkin hitting the same enemy within 3 seconds trigger Chain lightning. Fallen Oathbound troops strengthen nearby allies.</p>
           <p>In custom battles you can pick every ally and rival, including mirror matches. <b>Auto</b> draws from the remaining factions.</p>
         </details>
         <details>
@@ -570,7 +592,7 @@
         <dt>K / L</dt><dd>Troops killed and lost</dd>
         <dt>Absorbed</dt><dd>Damage taken or blocked by shields</dd>
         <dt>Army</dt><dd>Gold value including promotions</dd>
-        <dt>Income</dt><dd id="income-key">Average gold and lumber per 10s, including bridge gold</dd>
+        <dt>Income</dt><dd id="income-key">Average gold and lumber per 10s, including bridge and mine bonuses</dd>
         <dt>Upgrades</dt><dd>Armory / Academy / veterans</dd>
         <dt class="live-key">Enemy intel</dt><dd class="live-key">Economy and upgrades at last march</dd>
         <dt class="final-key">Dmg / 100g</dt><dd class="final-key">Uses net gold spent, including buildings</dd>

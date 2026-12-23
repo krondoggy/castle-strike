@@ -5,13 +5,18 @@ import { bodyRadius } from '../src/tactics.js';
 export const RANKS=10, FILES=10, CAPACITY=RANKS*FILES;
 export const TEAM_LIMIT=2*CAPACITY;
 export const KEEP_X=90, OUTER_X=42, INNER_X=76;
+// Make room behind the inner wall for the front rank of a full deployment.
+export const WALLED_INNER_X=70;
 export const CAMPS=[{x:-118,z:0},{x:-118,z:-34},{x:-118,z:34}];
 // Half-widths in world meters. Every file clears the towers and the bridge
 // at its actual camp spacing, including the two outermost siege engines.
 export const TOWER_Z=13;
 export const YARD_WIDTH=22.5,YARD_DEPTH=2*(TOWER_Z-1.22);
 export const FILE_SPACING=YARD_WIDTH/RANKS, ROW_SPACING=YARD_DEPTH/FILES;
-export const FIELD=Object.freeze({bridgeZ:15.3,battlefieldZ:16,rowSpacing:ROW_SPACING});
+// The outer three rows on either edge are measured from actual camp points,
+// including free placements that use an unrelated storage slot.
+export const assignedFlank=(z,o)=>o.side==='north'?z<=-2*ROW_SPACING:z>=2*ROW_SPACING;
+export const FIELD=Object.freeze({bridgeX:14,bridgeZ:15.3,battlefieldZ:16,rowSpacing:ROW_SPACING});
 export const rankOf=slot=>slot%RANKS;
 export const fileOf=slot=>Math.floor(slot/RANKS);
 export const isSlot=slot=>Number.isInteger(slot)&&slot>=0&&slot<CAPACITY;

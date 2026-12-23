@@ -1,11 +1,14 @@
-import { FACTION, teams } from './lineup.js';
+import { FACTION, teams, matchTick } from './lineup.js';
 
 const DISCONNECT_MS = 60_000;
 const GAME_MS = 60 * 60_000;
 const fields = {
+  tactic:['slot','id','group'],
+  learn:['tier','choice'], reward:['id'],
+  duel:['action','x','z'],
   hire:['job'], assign:['job'], industry:['job'], house:[], keep:[], refundPeasant:[], dismissPeasant:['count'],
   recruit:['id','slot','point'], move:['slot','to','point'], sell:['slot'], upgrade:['slot','branch'],
-  skill:['id'], forge:['tech'], tradition:['id'], talent:['id','branch','capstone'], formation:['id'],
+  skill:['id'], forge:['tech'], tradition:['id'], hero:['id'], talent:['id','branch','capstone'], formation:['id'],
 };
 
 function check(ok, message, status = 400) {
@@ -25,6 +28,9 @@ function copyOrder(cmd) {
     if (key === 'point') {
       check(Number.isFinite(value?.x) && Number.isFinite(value?.z), 'Invalid position.');
       copy.point = Object.freeze({x:value.x, z:value.z});
+    } else if(cmd.type==='duel'){
+      check(key==='action'?typeof value==='string'&&value.length<=8:Number.isFinite(value)&&Math.abs(value)<=100,'Invalid duel order.');
+      copy[key]=value;
     } else {
       const text = key === 'id' || key === 'job' || key === 'tech';
       check(text ? typeof value === 'string' && value.length <= 40 : Number.isInteger(value), 'Invalid order.');
@@ -58,8 +64,8 @@ export function createReferee({teamSize, faction, opponentFaction, seed, id, hos
     const drop = Math.min(...seen) + DISCONNECT_MS;
     const end = started + GAME_MS;
     const target = Math.floor((Math.min(time, drop, end) - started) / 100);
-    if (target > muster.tick) {
-      game.update((target - muster.tick) / 10);
+    if (target > matchTick(muster)) {
+      game.update((target - matchTick(muster)) / 10);
       game.drainAudioEvents();
       if (game.state.status !== 'playing') {
         return finish(game.state.status === 'victory' ? 0 : 3, 'Castle destroyed.');
@@ -89,12 +95,12 @@ export function createReferee({teamSize, faction, opponentFaction, seed, id, hos
         const result = game.command(cmd, seat);
         check(result.ok, result.message);
         counts[index]++;
-        orders.push(Object.freeze({tick:muster.tick, seat, cmd}));
+        orders.push(Object.freeze({tick:matchTick(muster), seat, cmd}));
       }
     }
     return {
       id, teamSize, seat, opponent:seat === 0 ? guestName : hostName, faction, opponentFaction, seed,
-      tick:muster.tick, phase, ready:true, after, orders:orders.slice(after), winner, reason,
+      tick:matchTick(muster), phase, ready:true, after, orders:orders.slice(after), winner, reason,
       friendly:true, delta:0, rating:null,
     };
   };

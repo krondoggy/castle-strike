@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const stamp=ticks=>[Math.floor(ticks/600),Math.floor(ticks/10)%60].map(n=>String(n).padStart(2,'0')).join(':');
 const fmt=n=>Math.ceil(n).toLocaleString('en-US');
 
-export function createPlayback({prepare,show}){
+export function createPlayback({prepare,show,duel}){
   const panel=$('playback'),slider=$('film-slider'),play=$('film-play'),camera=$('film-camera'),speed=$('film-speed');
   let current,session,field,back,previous,focus,frame=0,playing=false,pending=null,partial=0,first=false,lastDraw=0;
   const updateArchive=()=>{$('last-replay').hidden=!lastReplay();};
@@ -56,7 +56,8 @@ export function createPlayback({prepare,show}){
       if(first&&s.wave>0&&camera.value==='follow')move();
       const end=session.tick===session.duration;
       if(end&&playing)pause(true);
-      banner(end?'End of replay':'');
+      const phase=s.muster.interlude;
+      banner(end?'End of replay':phase?.kind==='pick'?'Hero selection · '+Math.ceil((phase.duration-phase.tick)/10)+'s':'');
       if(slider.valueAsNumber!==session.tick)slider.value=session.tick;
       $('film-time').textContent=stamp(session.tick);
       $('film-wave').textContent=s.wave?'Wave '+s.wave:'Opening';
@@ -66,7 +67,8 @@ export function createPlayback({prepare,show}){
         if(el.textContent!==label)el.textContent=label;
       }
       if(!playing&&field.cameraTarget)field.fly(1);
-      field.draw(s,playing?dt*Number(speed.value):0,[]);
+      const delta=playing?dt*Number(speed.value):0;
+      if(!duel.draw(s,delta,true))field.draw(s,delta,[]);
       lastDraw=now;
     }catch{
       cancelAnimationFrame(frame);pause(true);
@@ -76,6 +78,7 @@ export function createPlayback({prepare,show}){
   function exit(){
     if(!session)return;
     cancelAnimationFrame(frame);session=null;pending=null;
+    duel.close();
     document.body.classList.remove('replaying');panel.hidden=true;
     $('arena').inert=!$('menu').hidden;
     field.resize();
@@ -112,8 +115,8 @@ export function createPlayback({prepare,show}){
     if(!playing&&session.tick===session.duration)seek(0);
     pause(playing);
   };
-  $('film-back').onclick=()=>seek(Math.floor(((pending??session.tick)-1)/WAVE)*WAVE);
-  $('film-next').onclick=()=>seek((Math.floor((pending??session.tick)/WAVE)+1)*WAVE);
+  $('film-back').onclick=()=>seek(session.waves?session.waves.findLast(t=>t<(pending??session.tick))||0:Math.floor(((pending??session.tick)-1)/WAVE)*WAVE);
+  $('film-next').onclick=()=>seek(session.waves?session.waves.find(t=>t>(pending??session.tick))||session.duration:(Math.floor((pending??session.tick)/WAVE)+1)*WAVE);
   camera.onchange=move;
   slider.oninput=()=>seek(slider.valueAsNumber);
   document.addEventListener('keydown',e=>{

@@ -1,0 +1,61 @@
+.spell-rune{
+  display:grid;place-items:center;flex:none;width:32px;aspect-ratio:1;box-sizing:border-box;
+  color:var(--ink);background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,var(--ink) 29%,#090b15),#080a11 85%);
+  border:1px solid color-mix(in srgb,var(--ink) 55%,#301b16);box-shadow:inset 0 0 0 2px #0b090c,0 1px 3px #000b;
+  clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%)
+}
+body .spell-rune svg{display:block;width:78%;height:auto;fill:var(--ink);stroke:none;filter:drop-shadow(1px 2px 0 #080710)}
+.spell-strip,.spell-strip span,.draft-basics{display:flex;align-items:center;gap:8px}
+.draft-basics{grid-column:1/-1;margin-top:7px}
+.spell-strip{flex:1;gap:12px;flex-wrap:wrap}
+.spell-strip span{font:650 12px/1.2 Inter,sans-serif;color:#fde5b7;gap:5px}
+.spell-strip .spell-rune{width:24px}
+.spell-list{width:100%}
+.spell-row{display:grid;grid-template-columns:32px minmax(116px,28%) 1fr;align-items:center;padding:5px 0;gap:10px;
+  text-align:left;border-top:1px solid #e8b05f45}
+.spell-row strong{display:block;color:#ffdf9a;font:750 13px/1.15 Inter,sans-serif}
+body :is(#hero-panel,#hero-choice) .spell-row small{display:block;font:700 10px/1.35 Inter,sans-serif;letter-spacing:.04em;margin:3px 0 0}
+body :is(#hero-panel,#hero-choice) .spell-row p,#hero-spellbook p{font:500 12px/1.4 Inter,sans-serif;color:#ede3d0;margin:0}
+#hero-spellbook{background:#101019b5;border-bottom:1px solid #896231}
+#hero-spellbook summary{padding:10px 16px;color:#ffda90;cursor:pointer;font:800 14px var(--serif)}
+#hero-spellbook .spell-chapter{padding:0 16px 10px}
+#hero-spellbook .spell-strip,#hero-spellbook .spell-list{margin:8px 0}
+#hero-bench{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:8px;background:#100d10}
+body #hero-panel #hero-bench button{
+  margin:0;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;
+  font:750 13px Inter,sans-serif;color:#f6deae;padding:6px 1px;background:#201d20;border:1px solid #725532
+}
+body #hero-panel #hero-bench [aria-pressed=true]{background:var(--shade);border-color:#ffda86;box-shadow:inset 0 0 10px var(--edge)}
+#hero-bench span{display:block;position:relative;width:31px;aspect-ratio:1;border:1px solid #9a7745}
+#hero-bench .art{position:absolute;inset:0}
+@media(max-width:660px){
+  #hero-bench{padding:6px 3px;gap:3px}
+  body #hero-panel #hero-bench button{font-size:clamp(9px,2.55vw,12px);flex-direction:column;gap:4px}
+  #hero-bench span{width:clamp(28px,10vw,38px)}
+  #hero-panel #hero-practice{padding-inline:9px;font-size:12px}
+}
+body #hero-spellbook h3{font-size:15px;color:var(--shine);margin:12px 0 4px}
+@media(max-width:700px),(max-height:460px){
+  .spell-row{grid-template-columns:25px minmax(98px,28%) 1fr;gap:6px;padding:4px 0}
+  .spell-row .spell-rune{width:25px}
+  .spell-row strong{font-size:11px}
+  body :is(#hero-panel,#hero-choice) .spell-row p{font-size:11px;line-height:1.2}
+  body :is(#hero-panel,#hero-choice) .spell-row small{font-size:9px;min-width:0}
+  .spell-strip{gap:6px}
+  .spell-strip span{font-size:10px;gap:3px}
+  .spell-strip .spell-rune{width:19px}
+  .draft-basics .spell-strip{display:grid;grid-template-columns:repeat(3,1fr)}
+  #hero-choice .draft-basics>small{min-width:0}
+}
+@media(max-width:480px){
+  #hero-choice .draft-basics>small{display:none}
+  .spell-row{grid-template-columns:22px 28% 1fr}
+  .spell-row .spell-rune{width:22px}
+  #hero-spellbook .spell-chapter{padding-inline:9px}
+}
+@media(max-height:460px) and (min-width:540px){
+  .draft-basics .spell-list{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  .draft-basics .spell-list .spell-row:last-child{grid-column:1/-1}
+  .draft-basics .spell-row{padding-block:3px}
+  .draft-basics .spell-strip{display:flex;gap:20px}
+}

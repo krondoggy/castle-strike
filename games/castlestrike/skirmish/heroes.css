@@ -68,3 +68,91 @@ body #guide #guide-factions button[data-hero-info],body #codex button[data-hero-
   #hero-panel footer button{font-size:13px;padding:7px 12px}
   #hero-next span{font-size:11px}
 }
+
+/* The five wave seals stay in the same position when a choice is made. */
+#hero-panel .lane-aura,#hero-choice .lane-aura{
+  grid-column:1/-1;padding:7px 15px;line-height:1.25;background:linear-gradient(100deg,var(--shade),#16161c);
+  border-top:1px solid var(--metal);color:#f4ead5;font:500 12px/1.35 Inter,sans-serif
+}
+#hero-choice .lane-aura{margin-top:6px;padding:6px 8px;border-left:2px solid var(--metal);border-top:0}
+#hero-panel .lane-aura small,#hero-choice .lane-aura small{
+  min-width:0;display:inline-block;margin:0 8px 0 0;letter-spacing:.045em;
+  color:var(--shine);font:800 10px/1.3 Inter,sans-serif;text-transform:uppercase
+}
+#hero-panel .lane-aura strong,#hero-choice .lane-aura strong{
+  margin-right:5px;color:#ffdb92;font:750 15px/1.2 var(--serif);display:inline-block
+}
+@media(max-width:620px),(max-height:540px){
+  #hero-panel .lane-aura,#hero-choice .lane-aura{padding:5px 9px;font-size:11px}
+  #hero-panel .lane-aura span,#hero-choice .lane-aura span{display:block;margin-top:2px}
+  #hero-panel .lane-aura strong,#hero-choice .lane-aura strong{font-size:13px}
+}
+#hero-panel.evolution .talent-power{display:none}
+#hero-panel.evolution #hero-forms canvas{height:clamp(86px,17.5dvh,154px)}
+#hero-panel.evolution #hero-tiers{padding:12px 15px 15px}
+#hero-panel.evolution #hero-next{min-width:0}
+.talent-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+body #hero-tiers .talent-steps button{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:6px 13px 6px 6px;min-width:0;min-height:48px;line-height:1;color:#ffdb91;
+  border-color:#977146;background:linear-gradient(175deg,#402915c9,#181119f5),var(--slate);
+  text-shadow:var(--chisel)
+}
+body #hero-tiers .talent-steps button:before{display:none}
+#hero-tiers .talent-steps button>span{font:800 18px/1 var(--serif);text-align:center}
+#hero-panel .talent-steps button small{display:block;color:#ebdbbd;font:800 9px/1.3 Inter,sans-serif;letter-spacing:.075em}
+body #hero-tiers .talent-steps svg{width:22px;height:22px;fill:currentColor;stroke:none;filter:drop-shadow(0 2px 1px #000a)}
+body #hero-tiers .talent-steps [data-state=Locked]{color:#bab0a8;border-color:#675747;background:linear-gradient(#27222dde,#100f13e8),var(--slate)}
+body #hero-tiers .talent-steps [data-state=Available]{border-color:#ffd777;box-shadow:inset 0 0 12px #f7b44170}
+body #hero-tiers .talent-steps [aria-pressed=true]{
+  color:#fff1c9;border-color:#ffdc8e;background:linear-gradient(145deg,var(--edge),var(--shade) 88%);
+  box-shadow:inset 0 0 0 2px #0b0d1980,inset 0 -4px 0 #ffe19d
+}
+#hero-tiers .talent-steps i{position:absolute;right:6px;top:6px;pointer-events:none}
+#hero-tiers [data-state=Learned] i:after,#hero-tiers [data-state=Selected] i:after{content:'✓';font:900 14px/1 Inter,sans-serif;color:#b0ffa7}
+#hero-tiers [data-state=Available] i{width:7px;height:7px;top:9px;background:#ffdf86;box-shadow:0 0 6px #ffdc89;transform:rotate(45deg)}
+#hero-tiers [data-state=Locked] i{width:8px;height:7px;top:11px;border-radius:1px;background:#d9c29e}
+#hero-tiers [data-state=Locked] i:before{
+  content:'';position:absolute;left:1px;bottom:5px;width:6px;height:6px;box-sizing:border-box;
+  border:1.5px solid #d9c29e;border-radius:5px 5px 0 0
+}
+#hero-panel #talent-offer>div{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#hero-panel #talent-offer>div[data-offer="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+body #hero-panel #talent-offer button{padding:11px 10px 10px;display:flex;flex-direction:column;align-items:start;justify-content:start;min-width:0;min-height:82px;overflow-wrap:anywhere}
+body #hero-panel #talent-offer button:before{top:14px;left:12px;width:10px;height:10px}
+body #hero-panel #talent-offer button b{margin:0 0 6px 19px;font-size:16px}
+body #hero-panel #talent-offer button:disabled{opacity:.8;filter:saturate(.65)}
+body #hero-panel #talent-offer button[aria-pressed=true]{opacity:1;filter:none}
+@media(max-width:620px),(max-height:710px){
+  #hero-panel.evolution #hero-forms canvas{height:clamp(60px,min(23vw,14dvh),102px)}
+  #hero-panel.evolution #hero-power{display:block;padding:6px 10px}
+  #hero-panel.evolution #hero-power div{display:flex;align-items:center;gap:7px}
+  #hero-panel.evolution #hero-power h3{font-size:15px;margin:0}
+  #hero-panel.evolution #hero-power p{display:none}
+  #hero-panel.evolution .talent-power{display:block;margin-top:6px}
+  #hero-panel.evolution #hero-spellbook summary{padding:7px 10px;font-size:13px}
+  #hero-panel.evolution #hero-tiers{padding:8px 7px 10px}
+  .talent-steps{gap:4px}
+  body #hero-tiers .talent-steps button{padding:5px 10px 5px 3px;min-height:43px;gap:4px}
+  #hero-tiers .talent-steps button>span{font-size:16px}
+  #hero-panel .talent-steps button small{font-size:8px;letter-spacing:.02em}
+  #hero-tiers .talent-steps i{right:3px}
+  body #hero-tiers .talent-steps svg{width:16px;height:16px}
+  body #hero-panel #talent-offer button b{font-size:14px}
+}
+@media(max-width:540px){
+  #hero-panel #talent-offer>div,#hero-panel #talent-offer>div[data-offer="2"]{grid-template-columns:1fr;gap:5px}
+  body #hero-panel #talent-offer button{min-height:49px;padding:6px 7px 6px 26px;font-size:12px;justify-content:center}
+  body #hero-panel #talent-offer button b{margin:0 0 2px}
+  body #hero-panel #talent-offer button:before{top:calc(50% - 5px);left:9px}
+  #hero-panel.evolution #hero-forms canvas{height:min(21vw,10dvh)}
+  #hero-panel.evolution #hero-next b{font-size:13px}
+  #hero-panel.evolution #hero-next span{font-size:11px}
+}
+@media(max-width:460px){
+  body #hero-tiers .talent-steps svg{display:none}
+  body #hero-tiers .talent-steps button{padding-inline:1px 9px}
+  #hero-tiers .talent-steps i{right:3px}
+  #hero-tiers [data-state=Selected] i:after,#hero-tiers [data-state=Learned] i:after{font-size:11px}
+  #hero-panel.evolution #hero-forms>div{padding:3px 0 5px}
+}

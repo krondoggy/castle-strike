@@ -4,6 +4,31 @@ import { rageBonus } from './traditions.js';
 // The same definitions drive the choice screen, deployment and the guide.
 const path=(name,traits)=>({name,...traits});
 export const PATHS={
+  // Hero promotions are independent of free talents and legendary capstones.
+  aurelia:[path('Falcon Eye',{reach:2,air:35}),path('Sunshard',{haste:12,burst:125})],
+  cassian:[path('Iron Baron',{armor:3,health:16}),path('Gate Tyrant',{siege:40,cleave:32})],
+  varka:[path('Ash Reader',{cooldown:16,mend:125}),path('Pyromancer',{power:14,reach:1.5})],
+  drogan:[path('Wall of Fire',{guard:175,armor:3}),path('Wrecking Crew',{health:15,cleave:42})],
+  nyxara:[path('Icebound',{health:18,guard:110}),path('Pale Winter',{cooldown:15,burst:125})],
+  vargul:[path('Red Prince',{health:14,mend:145}),path('Headtaker',{power:12,finish:38})],
+  faelan:[path('Moss Giant',{armor:3,guard:165}),path('Bramble Lord',{cleave:39,reach:1})],
+  linnet:[path('Forest Ghost',{haste:13,reach:1.5}),path('Adder Queen',{air:32,finish:36})],
+  astrid:[path('Falcon Thane',{air:40,haste:12}),path('Bolt Thrower',{power:12,burst:130})],
+  orrin:[path('Stone Sage',{health:16,guard:135}),path('Thunder Scribe',{cooldown:16,burst:150})],
+  sera:[path('Oathkeeper',{armor:3,mend:135}),path('Silver Fencer',{haste:14,finish:30})],
+  cael:[path('Seer of Life',{cooldown:14,mend:132}),path('Seer of Fate',{reach:2,guard:150})],
+  bryn:[path('Guard Captain',{guard:145,armor:3}),path('Forward Banner',{haste:12,cleave:35})],
+  lucan:[path('Sun Abbot',{cooldown:15,mend:125}),path('Amber Sage',{reach:1.5,power:14})],
+  razka:[path('Crescent Rider',{air:32,haste:12}),path('Tusk Carver',{finish:32,burst:120})],
+  mogran:[path('Slag Colossus',{health:15,guard:150}),path('Lava Giant',{siege:42,cleave:36})],
+  vesper:[path('Mist Walker',{reach:2,health:14}),path('Wailcaller',{cooldown:16,burst:120})],
+  ossian:[path('Barrow Lord',{armor:3,guard:150}),path('Pale Executioner',{finish:34,power:12})],
+  mira:[path('Rose Queen',{health:15,mend:140}),path('Dew Dancer',{cooldown:15,reach:1.5})],
+  rowth:[path('Forest Patriarch',{armor:3,mend:135}),path('Wild Mauler',{haste:12,cleave:34})],
+  skadi:[path('Snow Tracker',{reach:2,air:36}),path('Winter Fang',{haste:13,finish:30})],
+  fenrik:[path('Sky Howler',{health:16,burst:125}),path('Thunder Wolf',{haste:12,cleave:34})],
+  ilyra:[path('Astral Witness',{reach:1.5,guard:150}),path('Dusk Prophet',{power:12,cooldown:16})],
+  garron:[path('Reliquary Guard',{health:15,armor:3}),path('Chain Knight',{power:12,burst:120})],
   // Sunward
   footman:[path('Royal Sentinel',{armor:4,guard:85}),path('Dawnblade',{power:10,cleave:36})],
   archer:[path('Cloudpiercer',{reach:3,air:40}),path('Flockmaster',{haste:12,cleave:26})],

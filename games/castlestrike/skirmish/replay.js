@@ -1,4 +1,4 @@
-import {teams,resume} from './lineup.js';
+import {teams,resume,matchTick} from './lineup.js';
 import {FACTION} from './armies.js';
 import {EDGE_THINK} from './ai-tiers.js';
 import {perspective,takeBattleCues,takePerspectiveCasts} from './perspective.js';
@@ -13,24 +13,33 @@ export function recording(match){
   const s=match.state,m=s.muster;
   if(!m.frontier||!m.timedStart||m.practice||m.logTruncated||!m.tick)return null;
   const east=match.seat===3,explicit=match.online||m.campaign!==undefined||m.humans.length>1;
-  const setup={frontier:true,teamSize:m.teamSize,difficulty:s.difficulty,seed:m.seed,
+  const setup={frontier:true,gates:!!m.gates,strongholds:!!m.strongholds,objectives:!!m.objectives,evolution:!!m.evolution,heroDraft:!!m.heroDraft,teamSize:m.teamSize,difficulty:s.difficulty,seed:m.seed,
     faction:east?s.enemyFaction:s.faction,allies:m.picks,humans:m.humans,edge:m.edge||0,
     ...(explicit?{opponentFaction:east?s.faction:s.enemyFaction}:{rivals:m.rivals||[]})};
   const log=m.log.map(c=>east?{...c,commander:other(c.commander??0)}:{...c});
-  return {version:1,setup,log,east,ticks:m.tick,ending:ending(s),outcome:s.status};
+  if(m.battlePlans)setup.battlePlans=true;
+  const waves=m.ledger.timeline.filter(e=>!e.kind).map(e=>e.replayTick??Math.round(e.time*10));
+  return {version:1,setup,log,east,ticks:matchTick(m),waves,ending:ending(s),outcome:s.status};
 }
 export function validRecording(r){
   const o=r?.setup;
   const picks=(list,n)=>Array.isArray(list)&&list.length<=n&&list.every(f=>f===''||FACTION.includes(f));
-  if(!o||r.version!==1||o.frontier!==true||typeof r.east!=='boolean'||!FACTION.includes(o.faction)||
+  if(!o||r.version!==1||o.frontier!==true||(o.heroDraft!==undefined&&typeof o.heroDraft!=='boolean')||typeof r.east!=='boolean'||!FACTION.includes(o.faction)||
      !Number.isInteger(r.ticks)||r.ticks<1||r.ticks>MAX_TICKS||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff||
      ![1,2,3].includes(o.teamSize)||!['easy','normal','hard'].includes(o.difficulty)||
      !Number.isInteger(o.edge)||!EDGE_THINK[o.edge]||!picks(o.allies,2)||
      !(o.opponentFaction===undefined?picks(o.rivals,3):FACTION.includes(o.opponentFaction))||
      !Array.isArray(o.humans)||o.humans.length>6||!o.humans.includes(0)||r.east&&!o.humans.includes(3)||
      new Set(o.humans).size!==o.humans.length||!o.humans.every(i=>Number.isInteger(i)&&i>=0&&i<6&&i%3<o.teamSize)||
-     !Array.isArray(r.log)||r.log.length>25000||typeof r.ending!=='string'||!/^\d+(,\d+){9}$/.test(r.ending))return false;
+     !Array.isArray(r.log)||r.log.length>25000||typeof r.ending!=='string'||
+     (o.strongholds!==undefined&&typeof o.strongholds!=='boolean')||(o.strongholds&&!o.gates)||
+     (o.objectives!==undefined&&typeof o.objectives!=='boolean')||(o.objectives&&!o.strongholds)||
+     (o.evolution!==undefined&&typeof o.evolution!=='boolean')||(o.evolution&&!o.heroDraft)||
+     (o.battlePlans!==undefined&&typeof o.battlePlans!=='boolean')||
+     (o.gates!==undefined&&typeof o.gates!=='boolean')||!(o.gates?/^\d+(,\d+){13}$/:/^\d+(,\d+){9}$/).test(r.ending))return false;
   let tick=0;
+  if(r.waves!==undefined&&(!Array.isArray(r.waves)||r.waves.length>3000||
+    !r.waves.every((t,i)=>Number.isInteger(t)&&t>(r.waves[i-1]||0)&&t<=r.ticks)))return false;
   for(const c of r.log){
     if(!c||typeof c.type!=='string'||!Number.isInteger(c.tick)||c.tick<tick||c.tick>r.ticks||
       !o.humans.includes(c.commander??0))return false;
@@ -53,9 +62,11 @@ export function lastReplay(storage){
 export function playback(r){
   const fail=()=>{throw Error('The recorded orders no longer match this version of the game.');};
   if(!validRecording(r))fail();
-  let game=teams(r.setup),pos=0,view;
+  // Replays saved before the draft used paid Keep III heroes.
+  const create=()=>teams({...r.setup,heroDraft:r.setup.heroDraft===true,gates:r.setup.gates===true,strongholds:r.setup.strongholds===true,objectives:r.setup.objectives===true,evolution:r.setup.evolution===true,battlePlans:r.setup.battlePlans===true});
+  let game=create(),pos=0,view;
   const seat=r.east?3:0;
-  const tick=()=>game.state.muster.tick;
+  const tick=()=>matchTick(game.state.muster);
   const orders=()=>{
     while(r.log[pos]?.tick===tick()){
       const cmd=r.log[pos++];
@@ -79,7 +90,7 @@ export function playback(r){
     target=Math.max(0,Math.min(r.ticks,Math.floor(target)));
     const saved=checkpoints.reduce((best,c)=>c.tick<=target&&c.tick>(best?.tick||0)?c:best,null);
     if(target<tick()||saved&&saved.tick>tick()){
-      game=saved?resume(saved.json):teams(r.setup);pos=saved?.pos||0;orders();
+      game=saved?resume(saved.json):create();pos=saved?.pos||0;orders();
     }
     while(tick()<target){
       const next=Math.min(target,r.log[pos]?.tick??Infinity,tick()+10,tick()+1200-tick()%1200);
@@ -95,5 +106,5 @@ export function playback(r){
     if(tick()===r.ticks&&ending(view)!==r.ending)fail();
     return view;
   }
-  return {advance,get state(){return view;},get tick(){return tick();},duration:r.ticks};
+  return {advance,get state(){return view;},get tick(){return tick();},duration:r.ticks,waves:r.waves};
 }

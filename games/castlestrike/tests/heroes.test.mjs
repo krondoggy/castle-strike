@@ -10,18 +10,25 @@ import { createReferee } from '../skirmish/friendly-match.js';
 import { replica } from '../skirmish/online.js';
 
 function battle(id,teamSize=1){
-  const g=teams({frontier:true,faction:CARDS[id].faction,opponentFaction:'alliance',teamSize,humans:[0,3]});
+  const g=teams({frontier:true,evolution:false,faction:CARDS[id].faction,opponentFaction:'alliance',teamSize,humans:[0,3]});
   const [l,,,enemy]=g.state.muster.leaders;
   l.gold=g.state.gold=5000;l.lumber=2000;
   for(let n=0;n<2;n++)order(g,{type:'keep'});
+  for(let i=0;i<5;i++)g.update(35);
+  assert.equal(g.state.muster.interlude.kind,'pick');
+  assert.ok(g.command({type:'hero',id:'paladin'},3).ok);
   enemy.slots[41]={id:'footman',rank:1};
   return g;
 }
-const recruit=id=>({type:'recruit',id,slot:47});
+const recruit=id=>({type:'hero',id});
 const talent=(id,branch=1,capstone=1)=>({type:'talent',id,branch,capstone});
 function order(g,cmd){
   const r=g.command(cmd);
   assert.ok(r.ok,r.message);
+  if(cmd.type==='hero'){
+    const slot=g.state.muster.leaders[0].slots.findIndex(p=>p?.id===cmd.id);
+    if(slot!==47)order(g,{type:'move',slot,to:47});
+  }
 }
 function rejects(g,cmd){
   const before=g.serialize();
@@ -31,7 +38,7 @@ function rejects(g,cmd){
 const leader=g=>g.state.muster.leaders[0];
 const ownerHero=s=>s.units.find(u=>!u.commander&&u.hero);
 
-test('Hero talents require the correct recruit and two valid choices, persist after dismissing and never charge the treasury',()=>{
+test('Legacy talents require the chosen hero, cannot be sold or switched and never charge the treasury',()=>{
   const g=battle('sylva'),l=leader(g);
   rejects(g,talent('sylva'));
   order(g,recruit('sylva'));
@@ -43,8 +50,8 @@ test('Hero talents require the correct recruit and two valid choices, persist af
   order(g,talent('sylva',2,1));
   assert.deepEqual([l.gold,l.lumber],before);
   rejects(g,talent('sylva',1,2));
-  order(g,{type:'sell',slot:47});
-  order(g,recruit('sylva'));
+  rejects(g,{type:'sell',slot:47});
+  rejects(g,recruit('sylva'));
   rejects(g,talent('sylva',1,1));
   assert.deepEqual(leader(resume(g.serialize())).heroTalents,[2,1]);
   const bad=JSON.parse(g.serialize());
@@ -53,10 +60,10 @@ test('Hero talents require the correct recruit and two valid choices, persist af
   rejects(teams(),talent('paladin'));
 });
 
-test('In 3v3 a late hero earns one form per personal deployment and keeps it across moves and other commanders’ turns',()=>{
+test('Legacy 3v3 heroes earn one form per personal deployment and keep it across moves and other commanders’ turns',()=>{
   const g=battle('tor',3),s=g.state,l=leader(g);
-  g.update(35);g.update(35);g.update(35);
   order(g,recruit('tor'));
+  g.update(35);
   assert.equal(nextHeroStage(l),1);
   g.update(35);
   const first=ownerHero(s);
@@ -76,7 +83,7 @@ test('In 3v3 a late hero earns one form per personal deployment and keeps it acr
   assert.equal(leader(resume(g.serialize())).heroMarches,2);
 });
 
-for(const [id,h] of Object.entries(HEROES))test(CARDS[id].name+' earns '+h.name+' once per legendary deployment, including save and resume',()=>{
+for(const [id,h] of Object.entries(HEROES))test('Legacy '+CARDS[id].name+' earns '+h.name+' once per legendary deployment, including save and resume',()=>{
   const g=battle(id),s=g.state;
   order(g,recruit(id));order(g,talent(id,2,2));
   for(let stage=1;stage<=3;stage++){
@@ -107,7 +114,7 @@ for(const [id,h] of Object.entries(HEROES))test(CARDS[id].name+' earns '+h.name+
   assert.ok(serviceSheet(inspected).includes(h.name));
   const saved=resume(g.serialize());
   saved.update(5);
-  assert.equal(drainBattleCues(saved.state).filter(e=>e.id==='ultimate').length,0);
+  assert.equal(drainBattleCues(saved.state).filter(e=>e.id==='ultimate'&&e.source.unitId===id&&e.source.team==='player').length,0);
   assert.equal(leader(saved).slots[47].service.ultimates,1);
   const bad=JSON.parse(g.serialize());
   ownerHero(bad).heroStage=2;
@@ -132,7 +139,7 @@ function exercise(id,a,b){
   return JSON.stringify({allies:allies.map(({hp,shield,rallyTime})=>[hp,shield,rallyTime]),foes,
     hits:tools.abilityHits.map(({damage,duration})=>[damage,duration])});
 }
-test('Each hero has four mechanically distinct legendary paths and a free base ultimate',()=>{
+test('Each legacy hero has four mechanically distinct legendary paths and a free base ultimate',()=>{
   assert.equal(Object.values(TROOPS).flat().filter(u=>u.hero).length,6);
   for(const id of Object.keys(HEROES)){
     const results=new Set();
@@ -152,25 +159,55 @@ test('Each hero has four mechanically distinct legendary paths and a free base u
   }
 });
 
-test('A legal east-side talent order is replayed by the host, guest and reconnecting client',()=>{
+test('Winter Spear follows the firing line on both banks and Twin Moons seeks the weakest two foes',()=>{
+  function cast(unitId,dir,others){
+    const s={time:50};
+    const u={unitId,id:'u',attacks:3,range:10,heroStage:3,x:0,z:0,team:dir===1?'player':'enemy'};
+    const foe=(id,x,z,hp=500)=>({id,x:x*dir,z,hp,maxHp:1000,team:dir===1?'enemy':'player'});
+    const target=foe('primary',6,0),enemies=[target,...others.map(args=>foe(...args))];
+    const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+    const tools={abilityHits:[],distance,nearby:(from,team,r)=>enemies.filter(t=>t.team===team&&distance(from,t)<=r),
+      applyControl:(t,k,n)=>t[k]=n};
+    assert.ok(castUltimate(s,u,target,tools));
+    return tools.abilityHits.map(h=>[h.target.id,h.damage,h.target.root]);
+  }
+  for(const dir of [-1,1]){
+    const line=[['far',15,1],['near',3,-1],['behind',-5,0],['wide',6,2],['remote',17,0],['middle',8,0]];
+    assert.deepEqual(cast('skadi',dir,line),['primary','near','middle','far'].map(id=>[id,90,1.3]));
+    const pack=[['distant',13,0,10],['healthy',5,1,700],['wounded',7,1,300],['critical',8,2,100]];
+    assert.deepEqual(cast('razka',dir,pack),[['critical',210,undefined],['wounded',210,undefined]]);
+    assert.deepEqual(cast('razka',dir,[]),[['primary',150,undefined],['primary',150,undefined]]);
+  }
+});
+
+test('A wave-seven talent chosen in the east is replayed by the host, guest and reconnecting client',()=>{
   let now=0;
   const referee=createReferee({teamSize:1,faction:'alliance',opponentFaction:'storm',seed:87,id:'heroes',
     hostName:'Ada',guestName:'Jax',now:()=>now});
   const west=replica(referee(0,'sync')),east=replica(referee(3,'sync'));
   const send=cmd=>referee(3,'order',{cmd});
   for(const job of ['gold','gold','gold','lumber'])send({type:'hire',job});
-  for(let t=0;t<13;t++){
+  for(let t=0;t<4;t++){
     now+=45000;
     for(const i of [0,3])referee(i,'sync');
   }
-  send({type:'keep'});send({type:'keep'});send(recruit('tor'));
-  assert.throws(()=>send({...talent('tor'),seat:0}));
-  send(talent('tor',2,1));
+  send(recruit('tor'));
+  referee(0,'order',{cmd:recruit('paladin')});
+  const choice={type:'learn',tier:0,choice:2};
+  assert.throws(()=>send(talent('tor',2,1)));
+  assert.throws(()=>send(choice));
   now+=35000;
   west.sync(referee(0,'sync',{after:west.offset}));east.sync(referee(3,'sync',{after:east.offset}));
+  assert.equal(ownerHero(east.state).heroStage,1);
+  assert.throws(()=>send(choice));
+  now+=35000;
+  assert.throws(()=>send({...choice,seat:0}));
+  send(choice);
+  assert.throws(()=>send({...choice,choice:1}));
+  west.sync(referee(0,'sync',{after:west.offset}));east.sync(referee(3,'sync',{after:east.offset}));
   const fresh=replica(referee(3,'sync'));
-  assert.deepEqual(east.state.muster.leaders[0].heroTalents,[2,1]);
+  assert.equal(east.state.wave,7);
+  assert.deepEqual(east.state.muster.leaders[0].build,[2,0,0,0,0]);
   assert.deepEqual(east.state.muster.leaders[0],west.state.muster.leaders[3]);
   assert.deepEqual(fresh.state.muster.leaders[0],east.state.muster.leaders[0]);
-  assert.equal(ownerHero(east.state).heroStage,1);
 });

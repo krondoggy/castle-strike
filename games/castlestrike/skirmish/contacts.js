@@ -85,9 +85,11 @@ export class Contacts {
       // Small continuous poison/burn ticks and blocked blows do not spurt.
       if (u.unitId && u.hp > 0 && prev?.hp - u.hp >= 2 && material(u.unitId) !== 'timber') wound(u,false);
       if(u.kind && prev && u.hp>0 && damageStage(u)>damageStage(prev)){
-        const castle=u.kind==='castle',dir=u.team==='player'?1:-1;
+        const castle=u.kind==='castle',wall=u.kind==='gate',dir=u.team==='player'?1:-1;
+        const first=damageStage(u)===1;
+        const offset=castle?(first?3.37:-3.31):wall?(first?-13:-13/3):0;
         hits.push({kind:'breach',surface:'stone',team:u.team,x:u.x+(castle?dir*3.34:0),
-          z:u.z+(castle?(damageStage(u)===1?3.37:-3.31):0),y:castle?5:3.7});
+          z:u.z+offset,y:castle?5:wall?2.45:3.7});
       }
     }
     this.previous = actors;
@@ -96,7 +98,7 @@ export class Contacts {
       const cue = {...e,surface:material(e.unitId)};
       sounds.push(cue);
       if (e.kind === 'death') wound({...e,id:e.sourceId},true);
-      if (e.kind === 'collapse') hits.push(cue);
+      if (e.kind === 'collapse') hits.push(actors.get(e.sourceId)?.kind==='gate'?{...cue,wall:true}:cue);
       return false;
     });
     return {hits,sounds};

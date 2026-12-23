@@ -1,9 +1,10 @@
 import * as THREE from '../vendor/three.module.js';
 import { stampTown } from './town-ground.js';
 import { part, bakedMesh } from '../src/model-parts.js';
-import { FIELD, TOWER_Z, KEEP_X, INNER_X, OUTER_X, CAMPS, works, estate, estates } from './board.js';
+import { FIELD, TOWER_Z, KEEP_X, WALLED_INNER_X as INNER_X, OUTER_X, CAMPS, works, estate, estates } from './board.js';
 
-const {bridgeZ,battlefieldZ}=FIELD;
+const {bridgeX,bridgeZ,battlefieldZ}=FIELD;
+export const riverX=bridgeX-1.25;
 const TAU=Math.PI*2;
 const stone='#66655f',cap='#b9ad95',oak='#694128',gold='#efb458';
 function seed(){
@@ -98,7 +99,7 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
       for(const line of [.28,.11]){
         c.strokeStyle=line>.2?'#613e2c34':'#deb37548';c.lineWidth=line;
         c.beginPath();
-        for(let j=6;j<KEEP_X;j++)c.lineTo(j*side,offset+Math.sin(.32*j)*.26+Math.sin(.12*j)*.6+line*.6);
+        for(let j=bridgeX;j<KEEP_X;j++)c.lineTo(j*side,offset+Math.sin(.32*j)*.26+Math.sin(.12*j)*.6+line*.6);
         c.stroke();
       }
     }
@@ -118,8 +119,8 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
     for(let i=0;i<KEEP_X;i++)for(let j=-edge;j<=edge;j++){
       const x=i+(Math.abs(j)%2)*.55+r()*.08,z=j*.87+r()*.08;
       const patch=Math.cos(x*.56+z*.46)*.8+Math.sin(x*.93-z*.66)*.55;
-      const reach=Math.max(12-x,x-INNER_X+2,Math.abs(z)-bridgeZ+2.7);
-      if(x<5.5||reach+patch+r()*.9<.1)continue;
+      const reach=Math.max(bridgeX+5-x,x-INNER_X+2,Math.abs(z)-bridgeZ+2.7);
+      if(x<bridgeX-.65||reach+patch+r()*.9<.1)continue;
       c.save();c.translate(x*side,z);c.rotate((r()-.5)*.125);
       c.globalAlpha=Math.min(.94,.42+Math.max(0,reach+patch)*.15);
       c.fillStyle='#312c28';c.beginPath();c.roundRect(-.5,-.42,1,.89,.13);c.fill();
@@ -141,7 +142,7 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
       }
       mark(0,0,.33,.33,'#ecc98d');c.restore();
     }
-    for(let j=0;j<750;j++)mark(side*(4.2+r()*1.8),(r()-.5)*h,.2+r()*.4,r()*1.43,j%2?'#3e504591':'#a8a28c85');
+    for(let j=0;j<750;j++)mark(side*(riverX-.9+r()*1.8),(r()-.5)*h,.2+r()*.4,r()*1.43,j%2?'#3e504591':'#a8a28c85');
   }
   for(let j=0;j<27000;j++)mark((r()-.5)*w,(r()-.5)*68,.03+r()*.24,.02+r()*.081,j%4?'#301c1633':'#fdd9a239',r()*.85);
   world.ground.material.color.set('#dedbda');
@@ -150,8 +151,7 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
   map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;
   map.repeat.set(240*world.ground.scale.x/w,480/h);map.offset.set((1-map.repeat.x)*.5,(1-map.repeat.y)*.5);
   map.needsUpdate=true;
-  world.water.scale.set(1.78,2,1);
-  world.foam.scale.x=1.7;
+  world.water.scale.set(riverX*2/world.water.geometry.parameters.width,2,1);
 }
 
 function standard(parts,x,z,side){
@@ -197,7 +197,7 @@ export function fortifications(p,frontier=false){
     const flag=sign<0?'#2564a2':'#9e3024';
     for(const bank of [-1,1]){
       // Tiered ramparts behind the keep wrap around the inner two towers.
-      for(let j=0;j<17;j++){
+      for(let j=0;INNER_X+j*1.45<KEEP_X+9;j++){
         const x=sign*(INNER_X+j*1.45),z=bank*(battlefieldZ+1.6);
         const high=bank<0?2.66:1.6;
         part(p,'box',stone,x,high*.5,z,1.46,high,1.01);
@@ -226,11 +226,11 @@ export function fortifications(p,frontier=false){
         part(p,'box','#45261c',x,.96,z+.36,.8,.23,.1);
       }
       for(let j=0;j<105;j++){
-        const x=sign*(5.3+r()*1.25),z=bank*(bridgeZ+1.4+r()*44),s=.32+r()**3*1.43;
+        const x=sign*(riverX+.2+r()*1.25),z=bank*(bridgeZ+1.4+r()*44),s=.32+r()**3*1.43;
         part(p,'rock',j%3?'#687374':'#a7a493',x,s*.12,z,s*1.32,s,s*1.83,r(),r());
       }
       for(let j=0;j<9;j++){
-        const x=sign*(11+j*9.1+r()*3), z=bank*(battlefieldZ+3+r()*1.6);
+        const x=sign*(bridgeX+4+j*9.1+r()*3), z=bank*(battlefieldZ+3+r()*1.6);
         if(Math.abs(x)>INNER_X||Math.abs(Math.abs(x)-OUTER_X)<5)continue;
         for(let k=0;k<4;k++){
           const h=1+r()*1.57;

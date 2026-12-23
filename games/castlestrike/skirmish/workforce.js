@@ -3,6 +3,7 @@ import { HOUSE_COST, HOUSE_SIZE, MAX_HOUSES, population, populationLimit, popula
   refundableHire, opening, loadSize, perMinute, industryCost, forecast } from './frontier.js';
 import { keepName, timeToTurn, refund } from './lineup.js';
 import { initTraditions } from './tradition-panel.js';
+import { initWarRoom } from './war-room.js';
 
 const $=id=>document.getElementById(id);
 const log='<i class="timber" aria-hidden="true"></i>';
@@ -121,26 +122,31 @@ export function initWorkforce({order,match,visit,confirmAction}){
       '<button aria-controls="crew" id="crew-page">'+peasant+'<span>Peasants<span class="house-tab"> &amp; houses</span></span></button>'+
       '<button aria-controls="expansion" id="keep-page">'+townIcon('hall')+'Upgrades</button>'+
       '<button aria-controls="traditions" id="tradition-page">'+townIcon('academy')+'Traditions</button>'+
+      '<button aria-controls="war-room" id="siege-page">'+townIcon('armory')+'Siege</button>'+
     '</nav>');
   const refreshTraditions=initTraditions({match,order,confirmAction});
+  const warRoom=initWarRoom({match,order,price});
   function showPage(upgrades){
-    const target=upgrades==='traditions'?'traditions':upgrades?'expansion':'crew';
+    const target=upgrades==='war-room'?'war-room':upgrades==='traditions'?'traditions':upgrades?'expansion':'crew';
+    $('siege-page').hidden=!match().muster.strongholds;
     for(const button of $('keep-pages').children){
       const id=button.getAttribute('aria-controls');
       $(id).hidden=target!==id;
       button.setAttribute('aria-pressed',target===id);
     }
     refreshTraditions();
+    if(target==='war-room')warRoom.open();
     content.scrollTop=0;
   }
   $('crew-page').onclick=()=>showPage(false);
   $('keep-page').onclick=()=>showPage(true);
   $('tradition-page').onclick=()=>showPage('traditions');
+  $('siege-page').onclick=()=>showPage('war-room');
   $('keep-panel').insertAdjacentHTML('beforeend',
     '<div id="forecast"><span>March <b id="march-eta"></b></span>'+
     jobs.map((job,i)=>'<span class="'+(i?'wood':'gold')+'-stock">'+(i?log:coin)+'<b id="'+job+'-total"></b><em class="sr-only"> '+job+'</em><small id="'+job+'-gain"></small></span>').join('')+
     '<button type="button" class="hint-seal" aria-label="March forecast" data-hint="Expected stock at your next march. (+) shows deliveries due before then. Excludes bridge income and purchases.">i</button></div>');
-  const controls={refresh,refreshKeep,showPage,openHousing};
+  const controls={refresh,refreshKeep,showPage,openHousing,refit:slot=>{showPage('war-room');warRoom.open(slot);}};
   const sites=jobs.map(job=>$('crew').querySelector('[data-resource="'+job+'"]'));
   hint($('refund-worker'),'Refund the last hire before their first delivery or the first wave.');
   const dismissible=s=>dismissLimit(s.muster.leaders[0],opening(s),p=>refund(s,p));
@@ -179,6 +185,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
   let planKey='',plans;
   function refreshKeep(){
     refreshTraditions();
+    warRoom.refresh();
     const s=match(),l=s.muster.leaders[0],size=l.peasants.length;
     const transfers=l.peasants.filter(p=>p.job!==p.site).length;
     const used=population(l),limit=populationLimit(l),full=used>=limit,max=l.houses>=MAX_HOUSES;

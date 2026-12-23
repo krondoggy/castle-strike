@@ -25,7 +25,7 @@ test('All six armies have ten distinct profiles, silhouettes and named abilities
       assert.ok(m.children.every(c=>c.geometry.attributes.position.array.every(Number.isFinite)));
     }
   }
-  for(const key of ['id','name','model','ability'])assert.equal(new Set(Object.values(CARDS).map(d=>d[key])).size,66);
+  for(const key of ['id','name','model','ability'])assert.equal(new Set(Object.values(CARDS).map(d=>d[key])).size,90);
 });
 test('Each mixed commander fields their own faction, including custom picks and duplicate allies',()=>{
   for(const faction of FACTION){

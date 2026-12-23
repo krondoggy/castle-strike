@@ -1,4 +1,5 @@
 @import './app.css';
+@import './reward-ui.css';
 @import './factions.css';
 @import './crossing.css';
 @import './gatehouse.css';
@@ -15,10 +16,16 @@
 @import './town.css';
 @import './traditions.css';
 @import './heroes.css';
+@import './hero-choice.css';
+@import './duel-ui.css';
+@import './spellbook.css';
 @import './campaign.css';
 @import './formation-library.css';
 @import './mastery.css';
 @import './chronicle.css';
+@import './war-room.css';
+@import './objective-ui.css';
+@import './battle-plans.css';
 :root{--line:#ad9057;--dim:#c9c6b7;--banner:#51b9ff}
 .side small span,.camp{color:#d8d8d2;font-weight:600;white-space:nowrap}
 .side small span{margin-left:7px}

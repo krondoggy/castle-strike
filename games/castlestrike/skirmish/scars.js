@@ -3,9 +3,10 @@ import { FIELD } from './board.js';
 import { bridgeHeight } from '../src/render-motion.js';
 import { animateUnit, createUnitModel } from '../src/unit-models.js';
 import { miniature } from '../src/figure-view.js';
-import { drawWearTile, WEAR_LIMIT } from './road-wear.js';
+import { drawWearTile, WEAR_LIMIT, WALL_WEAR_LIMIT } from './road-wear.js';
 
 const MAX = 144, TILE = 192, STAMP = TILE/4, TAU = 2*Math.PI;
+const capacity=MAX+WEAR_LIMIT+WALL_WEAR_LIMIT;
 const tile = {blood:0,ichor:1,scorch:2,bone:3,spray:4,spatter:5,crater:6,wreck:7,
   westArms:8,eastArms:9,ruts:10,rubble:11};
 const rows=Math.ceil(Object.keys(tile).length/4),slots=16*9;
@@ -108,9 +109,9 @@ export class Scars {
     map.colorSpace=THREE.SRGBColorSpace;map.flipY=false;
     const g=this.geometry=new THREE.BufferGeometry(), indices=[];
     for (const [name,stride] of [['position',3],['color',4],['uv',2]]) {
-      g.setAttribute(name,new THREE.BufferAttribute(new Float32Array((MAX+WEAR_LIMIT)*9*stride),stride).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute(name,new THREE.BufferAttribute(new Float32Array(capacity*9*stride),stride).setUsage(THREE.DynamicDrawUsage));
     }
-    for (let n=0;n<MAX+WEAR_LIMIT;n++) for(const j of [0,1,3,4]) {
+    for (let n=0;n<capacity;n++) for(const j of [0,1,3,4]) {
       const v=9*n+j;
       indices.push(v,v+3,v+1,v+1,v+3,v+4);
     }
@@ -151,7 +152,7 @@ export class Scars {
       if(firstTrail>=0)this.list.splice(firstTrail,1);
       else if(life<=8)return;
       else {
-        // Leave room for the ruins from all ten fortifications. Craters,
+        // Leave room for the ruins from all fortifications. Craters,
         // bodies and troop wrecks otherwise rotate in arrival order.
         const older=this.list.findIndex(m=>m.life<120);
         if(older>=0)this.list.splice(older,1);
@@ -201,7 +202,7 @@ export class Scars {
       for (let j=0;j<9;j++) {
         const v=count*9+j, a=j%3-1, b=Math.floor(j/3)-1;
         const x=m.x+size*.5*(cs*a-sn*b*m.stretch), z=m.z+size*.5*(sn*a+cs*b*m.stretch);
-        position.setXYZ(v,x,bridgeHeight(x,z,FIELD.bridgeZ)+.017,z);
+        position.setXYZ(v,x,bridgeHeight(x,z,FIELD.bridgeZ,FIELD.bridgeX)+.017,z);
         uv.setXY(v,(x0+w*.5+a*(w*.5-1))/this.atlas.width,(y0+w*.5+b*(w*.5-1))/this.atlas.height);
         color.setXYZW(v,wet,wet,wet,fade*.93);
       }

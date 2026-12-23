@@ -1,0 +1,279 @@
+import { CARDS } from './armies.js';
+import { portrait } from './cards.js';
+import { createDuel, stepDuel, duelOrder } from './duel-combat.js';
+import { DUEL_SKILLS, DUEL_X, DUEL_Z } from './duel-skills.js';
+import { createDuelField } from './duel-field.js';
+import { fighterKit } from './evolution.js';
+import { rune, keyLabel, spellOrder, walkKeys } from './spellbook.js';
+
+const keys={KeyQ:'q',KeyE:'e',KeyR:'r',Space:'dash'};
+const motion={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+const label=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
+const stamp=ticks=>(ticks/10).toFixed(1);
+export function initBridgeDuel(match){
+  const wrap=document.createElement('section');
+  wrap.hidden=true;
+  wrap.id='duel-overlay';
+  wrap.setAttribute('aria-label','Hero duel on the bridge');
+  wrap.innerHTML='<div id="duel-field"></div>'+
+    '<div id="duel-header"><div id="duel-west"></div><div id="duel-title"><small></small><b></b></div><div id="duel-east"></div></div>'+
+    '<div id="duel-announcement" role="status"></div><div id="duel-bar">'+
+    '<div class="duel-help"><button id="duel-leave" type="button" hidden>End practice</button>'+
+    '<button id="duel-bind" type="button"></button><div id="duel-hint"></div></div>'+
+    '<div class="duel-tools"><button id="duel-trait" type="button"></button><div id="duel-actions"></div></div></div>';
+  document.body.append(wrap);
+  const $=sel=>wrap.querySelector(sel);
+  const field=$('#duel-field'),bar=$('#duel-actions'),hint=$('#duel-hint'),banner=$('#duel-announcement');
+  const held=new Set(),badges=new Map();
+  const touch=window.matchMedia('(pointer: coarse)').matches;
+  const bind=$('#duel-bind'),trait=$('#duel-trait'),leave=$('#duel-leave');
+  let training,trainingFrame;
+  let walk=walkKeys(),actions;
+  function buttons(){
+    bind.hidden=touch;
+    bind.textContent=(walk?'WASD':'QWER')+' ⇄';
+    bind.title=walk?'Use QWER spells with click or arrow movement':'Use WASD movement with Q, E, F and R spells';
+    bind.setAttribute('aria-label',bind.title);
+    actions=[...spellOrder(walk),'dash'];
+    trait.innerHTML=rune('trait',kit.trait)+'<span>Passive</span>';
+    trait.setAttribute('aria-label',kit.trait.name+' · '+kit.trait.text);
+    bar.innerHTML=actions.map(k=>'<button type="button" data-duel-action="'+k+'" style="--ink:'+kit[k].color+
+      '" aria-label="'+kit[k].name+' · '+kit[k].text+'">'+rune(k,kit[k])+'<kbd>'+keyLabel(k,walk)+'</kbd><b>'+kit[k].name+'</b><small></small></button>').join('');
+  }
+  let renderer,duel,me,kit,aim,armed,hovered,capture,drag,previous=-1,direction='',notice='',expires=0,film=false;
+  const interactive=()=>duel&&!film&&!duel.winner&&me?.hp>0;
+  function say(text,ms=950){
+    notice=text;expires=performance.now()+ms;
+  }
+  bind.onclick=()=>{
+    if(!duel||film)return;
+    if(direction)send('stop');
+    release();walk=!walk;
+    try{localStorage.setItem('frontier-keys',walk?'wasd':'qwer');}catch{}
+    buttons();bind.blur();
+    say(walk?'WASD to move · Q E F R to cast':'Click or use arrows to move · Q W E R to cast',2200);
+  };
+  trait.onpointerenter=()=>{hovered='trait';};
+  trait.onpointerleave=()=>{hovered=null;};
+  trait.onclick=()=>{if(kit)say(kit.trait.name+' · '+kit.trait.text,3000);trait.blur();};
+  function send(action,point){
+    if(!interactive())return;
+    const cmd={type:'duel',action};
+    if(point){
+      cmd.x=Math.round(point.x*100)/100;cmd.z=Math.round(point.z*100)/100;
+      if(!Number.isFinite(cmd.x+cmd.z))return;
+    }
+    const res=training?duelOrder(duel,0,cmd):match()?.command(cmd);
+    if(res&&!res.ok&&action!=='move'&&action!=='stop')say(res.message||'Not ready');
+  }
+  function movement(force=false){
+    if(!interactive())return;
+    let x=0,z=0;
+    for(const key of held){x+=motion[key][0];z+=motion[key][1];}
+    if(renderer.portrait)[x,z]=[-z,x];
+    const dir=x||z?x+'/'+z:'';
+    if(!dir&&direction)send('stop');
+    if(dir&&(dir!==direction||force||duel.tick-previous>=3)){
+      const length=Math.hypot(x,z);
+      send('move',{x:me.x+x/length*4,z:me.z+z/length*4});
+      previous=duel.tick;
+    }
+    direction=dir;
+  }
+  function cast(action,target){
+    armed=null;drag=null;
+    if(!interactive())return;
+    if(duel.tick<duel.start){say('Wait for the signal');return;}
+    if(me.cd[action]){say(kit[action].name+' · '+stamp(me.cd[action])+'s');return;}
+    if(!target&&action==='dash'&&direction){
+      const [x,z]=direction.split('/').map(Number);
+      target={x:me.x+x*6,z:me.z+z*6};
+    }
+    if(!target)target=duel.fighters.filter(f=>f.seat>=3&&f.hp>0)
+      .sort((a,b)=>Math.hypot(a.x-me.x,a.z-me.z)-Math.hypot(b.x-me.x,b.z-me.z))[0];
+    send(action,target||me);
+  }
+  function arm(action){
+    if(!interactive())return;
+    if(kit[action].range===0){cast(action,me);return;}
+    armed=armed===action?null:action;
+    expires=0;
+  }
+  function point(e){
+    const p=renderer?.project(e.clientX,e.clientY);
+    if(!p||!Number.isFinite(p.x+p.z))return null;
+    return {x:Math.max(-DUEL_X,Math.min(DUEL_X,p.x)),z:Math.max(-DUEL_Z,Math.min(DUEL_Z,p.z))};
+  }
+  const button=e=>e.target.closest('[data-duel-action]');
+  bar.addEventListener('pointerover',e=>{hovered=button(e)?.dataset.duelAction;});
+  bar.addEventListener('pointerleave',()=>{hovered=null;});
+  bar.addEventListener('pointerdown',e=>{
+    const b=button(e);
+    if(!interactive()||!b||b.disabled)return;
+    drag={key:b.dataset.duelAction,id:e.pointerId,x:e.clientX,y:e.clientY,aiming:false};
+    b.setPointerCapture(e.pointerId);
+  });
+  bar.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<14)return;
+    drag.aiming=true;armed=drag.key;aim=point(e);
+  });
+  bar.addEventListener('pointerup',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    if(drag.aiming)cast(drag.key,point(e));else arm(drag.key);
+    drag=null;hovered=null;
+  });
+  bar.addEventListener('pointercancel',()=>{drag=null;armed=null;});
+  bar.addEventListener('click',e=>{if(!e.detail&&button(e))arm(button(e).dataset.duelAction);});
+  field.oncontextmenu=e=>e.preventDefault();
+  field.onpointerdown=e=>{
+    if(!interactive())return;
+    aim=point(e);
+    if(!aim)return;
+    if(armed&&e.button!==2){cast(armed,aim);return;}
+    armed=null;
+    capture=e.pointerId;
+    field.setPointerCapture(capture);
+    send('move',aim);
+    previous=duel.tick;
+  };
+  field.onpointermove=e=>{
+    if(!interactive())return;
+    aim=point(e);
+    if(aim&&e.pointerId===capture&&duel.tick-previous>=1){
+      previous=duel.tick;send('move',aim);
+    }
+  };
+  field.onlostpointercapture=()=>{capture=null;};
+  function release(){
+    held.clear();direction='';armed=hovered=aim=drag=capture=null;
+    previous=-1;expires=0;
+  }
+  window.addEventListener('blur',()=>{if(direction)send('stop');release();});
+  window.addEventListener('keydown',e=>{
+    if(!duel||film||e.metaKey||e.ctrlKey||e.altKey)return;
+    const action=keys[e.code]||(e.code===(walk?'KeyF':'KeyW')?'w':null);
+    const moving=motion[e.code]&&(walk||e.code.startsWith('Arrow'));
+    if(!moving&&!action&&e.key!=='Escape')return;
+    e.preventDefault();e.stopPropagation();
+    if(training&&e.key==='Escape'&&!armed){close();return;}
+    if(e.repeat||!interactive())return;
+    if(moving){held.add(e.code);movement();}
+    else if(action)cast(action,aim);
+    else armed=null;
+  },true);
+  window.addEventListener('keyup',e=>{if(held.delete(e.code))movement();},true);
+  function open(d,review){
+    film=review;
+    if(!film&&!training){
+      for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+      document.getElementById('arena').inert=true;
+      document.body.classList.add('dueling');
+    }
+    wrap.hidden=false;
+    wrap.classList.toggle('duel-review',review);
+    wrap.dataset.size=d.fighters.length/2;
+    renderer=createDuelField(field);
+    kit=fighterKit(me);
+    leave.hidden=!training;
+    label($('#duel-title small'),training?'Practice':'Duel · Wave '+d.wave);
+    for(const [group,root] of [['player',$('#duel-west')],['enemy',$('#duel-east')]]){
+      root.replaceChildren();
+      for(const f of d.fighters.filter(f=>f.team===group)){
+        const badge=document.createElement('div');
+        badge.className='duel-hero'+(f.seat===0?' mine':'');
+        badge.innerHTML='<div>'+portrait(f.unitId)+'</div><span><b>'+CARDS[f.unitId].name+'</b><i><em></em></i><small></small></span>';
+        root.append(badge);
+        badges.set(f.seat,{badge,health:badge.querySelector('em'),hp:badge.querySelector('small')});
+      }
+    }
+    buttons();
+  }
+  function close(){
+    if(!duel)return;
+    if(training){
+      cancelAnimationFrame(trainingFrame);
+      training.close();document.body.append(wrap);training.remove();training=null;
+    }else if(!film){
+      document.body.classList.remove('dueling');
+      document.getElementById('arena').inert=!document.getElementById('menu').hidden;
+    }
+    duel=me=kit=null;wrap.hidden=true;badges.clear();release();
+    renderer?.dispose();renderer=null;field.replaceChildren();
+  }
+  function draw(s,dt,review=false){
+    const d=s?.muster?.interlude;
+    if(d?.kind!=='duel'){close();return false;}
+    if(duel&&(d.wave!==duel.wave||review!==film))close();
+    me=d.fighters.find(f=>f.seat===0);
+    if(!duel)open(d,review);
+    duel=d;
+    if(held.size)movement();
+    const before=d.tick<d.start,locked=before||!!d.winner||!me.hp;
+    for(const f of d.fighters){
+      const {badge,health,hp}=badges.get(f.seat);
+      badge.classList.toggle('fallen',f.hp<=0);
+      health.style.width=Math.max(0,f.hp/f.maxHp*100)+'%';
+      label(hp,f.hp<=0?'Fallen':Math.ceil(f.hp)+(f.shield>0?' +'+Math.ceil(f.shield):''));
+    }
+    const seconds=Math.ceil(Math.max(0,(before?d.start:d.end)-d.tick)/10);
+    label($('#duel-title b'),d.winner?'Final':before?'Ready':seconds+'s');
+    const status=d.winner?({player:'Duel won',enemy:'Duel lost',draw:'Draw'})[d.winner]:
+      before?'Get ready · '+seconds:d.tick<d.start+7?'Fight!':'';
+    banner.hidden=!status;label(banner,status);
+    if(banner.dataset.outcome!==(d.winner||''))banner.dataset.outcome=d.winner||'';
+    if(!review){
+      for(const [i,k] of actions.entries()){
+        const b=bar.children[i],cool=me.cd[k];
+        if(b.disabled&&!locked&&!cool)b.classList.add('charged');
+        if(cool||locked)b.classList.remove('charged');
+        b.disabled=!!(locked||cool);
+        b.setAttribute('aria-pressed',String(armed===k));
+        const mode=kit[k].range===0?'Self':'Aim';
+        label(b.lastElementChild,cool?stamp(cool)+'s':k==='r'?'Ultimate':mode);
+        b.style.setProperty('--wait',Math.round(100*cool/kit[k].cooldown)+'%');
+      }
+      label(hint,d.winner?(training?'Returning to heroes':d.winner==='player'&&me.build?'Choose a team reward after the duel':'Returning to the battlefield'):!me.hp?'Fallen · Watching your allies':
+        performance.now()<expires?notice:armed?'Aim '+kit[armed].name+' · Release or tap to cast':
+        hovered?(hovered==='trait'?kit.trait.name+' · ':'')+kit[hovered].text:
+        before?kit.trait.name+' · '+kit.trait.text:
+        touch?'Tap to move · Drag a skill to aim and release':(walk?'WASD':'Arrows')+' or click to move · Aim with mouse · Auto attack');
+    }
+    const fraction=film||s.syncInterval?undefined:s.accumulator*10;
+    renderer.draw(d,dt,!film&&aim&&me.hp&&!d.winner?{...aim,action:armed||'move'}:null,fraction,film?0:s.syncInterval);
+    return true;
+  }
+  // The drill has its own clock and never touches a saved match, command
+  // log, rank or reward. Closing the dialog restores the hero being viewed.
+  leave.onclick=close;
+  function practice(id,build){
+    if(duel||training||document.getElementById('menu').hidden)return;
+    const rivals=Object.keys(DUEL_SKILLS).filter(k=>CARDS[k].faction!==CARDS[id].faction);
+    const fighter=k=>({heroChoice:k,faction:CARDS[k].faction,heroMarches:2});
+    const leaders=[fighter(id),null,null,fighter(rivals[Math.floor(Math.random()*rivals.length)])];
+    if(build){
+      leaders[0].build=build.slice();
+      leaders[3].build=build.map((v,i)=>v?[1,3,1,2,2][i]:0);
+    }
+    const s={wave:0,muster:{teamSize:1,leaders,evolution:true}};
+    const d=s.muster.interlude=createDuel(s);
+    training=document.createElement('dialog');
+    training.id='duel-practice';
+    training.setAttribute('aria-label','Practice duel');
+    training.oncancel=e=>{e.preventDefault();close();};
+    training.append(wrap);document.body.append(training);training.showModal();
+    draw(s,0);
+    let last=performance.now(),acc=0;
+    function frame(now){
+      const dt=Math.max(0,Math.min(.25,(now-last)/1000));
+      last=now;acc+=dt;
+      while(acc>=.1){
+        acc-=.1;
+        if(stepDuel(d,[0])){close();return;}
+      }
+      s.accumulator=acc;
+      draw(s,dt);trainingFrame=requestAnimationFrame(frame);
+    }
+    trainingFrame=requestAnimationFrame(frame);
+  }
+  return {draw,close,practice,get active(){return !!duel;}};
+}

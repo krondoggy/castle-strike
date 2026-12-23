@@ -7,6 +7,8 @@ import { typeIcon } from '../src/unit-types.js';
 import { lumberPrice, spendableGold, population, populationLimit, populationMessage } from './frontier.js';
 import { LESSONS } from './specials.js';
 import { tradition } from './traditions.js';
+import { TACTICS } from './battle-plans.js';
+import { tacticMark } from './battle-plan-ui.js';
 
 const $=id=>document.getElementById(id);
 
@@ -77,16 +79,26 @@ export function initScout({match,show,inspect,edit,choose}){
     }
     const {faction,total,groups,wave}=report;
     const seenChoice=tradition(faction,s.muster.leaders[i].lastMarch.tradition);
+    // Only the departed wave is public. Changing an order in camp must
+    // never change what another commander sees in the scouting report.
+    const orders=new Map();
+    for(const p of s.muster.leaders[i].lastMarch.troops)if(p.tactic){
+      if(!orders.has(p.id))orders.set(p.id,new Map());
+      const counts=orders.get(p.id);
+      counts.set(p.tactic,(counts.get(p.tactic)||0)+1);
+    }
     panel.dataset.house=faction;
     $('last-march').innerHTML='<i class="crest '+faction+'"></i><b>'+ARMIES[faction].name+
       '</b> · Wave '+wave+' · '+total+(total===1?' troop':' troops')+
       (seenChoice?'<span class="seen-tradition" data-hint="'+seenChoice.text+'">'+seenChoice.name+'</span>':'');
     list.innerHTML=threatOrder(groups,leader).map(({id,ranks,count,tier=0})=>{
       const d=CARDS[id],counter=CARDS[counterFor(id,leader)];
+      const observed=orders.has(id)?'<small class="seen-orders">'+Array.from(orders.get(id),([k,n])=>
+        '<span>'+tacticMark(k)+TACTICS[k].name+(n<count?' ×'+n:'')+'</span>').join('')+'</small>':'';
       const levels='Rank '+ranks.map((n,j)=>n?['I','II','III'][j]+' ×'+n:'').filter(Boolean).join(' · ');
       const latest=tier?'<small class="lesson">Academy '+['','I','II','III'][tier]+' · '+LESSONS[id][tier-1].name+'</small>':'';
       return '<div class="sighting"><button data-sighting="'+id+'" data-tier="'+tier+'" aria-haspopup="dialog"><div>'+portrait(id)+typeIcon(d.role)+'</div><span><b>'+d.name+
-        ' × '+count+'</b><small>'+d.job+' · '+levels+'</small>'+latest+'</span><i aria-hidden="true">›</i></button>'+
+        ' × '+count+'</b><small>'+d.job+' · '+levels+'</small>'+observed+latest+'</span><i aria-hidden="true">›</i></button>'+
         '<button data-against="'+id+'" aria-label="Try '+counter.name+' against '+d.name+'" aria-controls="intel-tip responses">'+
         '<small>Counter</small><strong>'+typeIcon(counter.role)+counter.name+'</strong></button></div>';
     }).join('');

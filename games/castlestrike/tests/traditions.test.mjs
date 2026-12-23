@@ -173,7 +173,9 @@ test('Delivery bonuses follow actual houses, staffing, cross-site upgrades and e
     if(id==='runeworks')for(const job of ['gold','lumber','lumber'])order(g,'industry',{job});
     if(id==='pilgrims'){
       order(g,'keep');
-      order(g,'recruit',{slot:0,id:TROOPS[faction].find(t=>t.hero).id});
+      for(let n=0;n<5;n++)g.update(35);
+      order(g,'hero',{id:TROOPS[faction].find(t=>t.hero).id});
+      assert.ok(g.command({type:'hero',id:'deathknight'},3).ok);
       order(g,'recruit',{slot:1,id:'monk'});
       order(g,'upgrade',{slot:1});order(g,'upgrade',{slot:1,branch:1});
     }

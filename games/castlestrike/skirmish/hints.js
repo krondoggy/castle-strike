@@ -7,11 +7,15 @@ export function initHints(){
   tip.hidden=true;
   let anchor,pending,held,swallow,timer,pinned;
   const hit=e=>e.target.closest?.('[data-hint]');
+  // An attacked gate can fall while the pointer is still on its alert.
+  // Observe only the displayed tip, including long presses and keyboard focus.
+  const changes=new MutationObserver(()=>{if(anchor)position(anchor);});
   function clear(){
     clearTimeout(timer);
     pending=held=null;
     pinned=false;
     if(!anchor)return;
+    changes.disconnect();
     const ids=(anchor.getAttribute('aria-describedby')||'').split(' ').filter(id=>id&&id!==tip.id);
     if(ids.length)anchor.setAttribute('aria-describedby',ids.join(' '));
     else anchor.removeAttribute('aria-describedby');
@@ -24,17 +28,21 @@ export function initHints(){
     clear();
     if(!el.isConnected||!el.dataset.hint||!el.getClientRects().length)return;
     anchor=el;
-    tip.textContent=el.dataset.hint;
     (el.closest('dialog[open]')||document.body).append(tip);
     tip.hidden=false;
+    position(el);
+    changes.observe(el,{attributes:true,attributeFilter:['data-hint']});
+    el.setAttribute('aria-describedby',[el.getAttribute('aria-describedby'),tip.id].filter(Boolean).join(' '));
+    if(el.classList.contains('hint-seal'))el.setAttribute('aria-expanded','true');
+  }
+  function position(el){
+    tip.textContent=el.dataset.hint;
     const r=el.getBoundingClientRect(),pad=9,w=tip.offsetWidth,h=tip.offsetHeight;
     const x=Math.max(pad,Math.min(innerWidth-w-pad,r.left+(r.width-w)/2));
     const above=r.top-h-pad,below=r.bottom+pad;
     const y=above>=pad?above:Math.max(pad,Math.min(innerHeight-h-pad,below));
     tip.style.left=x+'px';
     tip.style.top=y+'px';
-    el.setAttribute('aria-describedby',[el.getAttribute('aria-describedby'),tip.id].filter(Boolean).join(' '));
-    if(el.classList.contains('hint-seal'))el.setAttribute('aria-expanded','true');
   }
   document.addEventListener('pointerover',e=>{
     if(e.pointerType!=='mouse'||e.buttons)return;

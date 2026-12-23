@@ -58,6 +58,13 @@
 /* Let the tower bars shrink as troop totals grow. */
 #arena .side,#arena .side>div{min-width:0}
 #arena .side small i{min-width:4px}
+#arena .side small i.gate{
+  width:14px;height:10px;min-width:7px;background:#352a21;
+  clip-path:polygon(0 0,22% 0,22% 22%,39% 22%,39% 0,61% 0,61% 22%,78% 22%,78% 0,100% 0,100% 100%,65% 100%,65% 58%,50% 46%,35% 58%,35% 100%,0 100%)
+}
+#arena .side small i.gate:before{background:#eac782}
+#arena .side small i.gate.fallen{background:#ac8265}
+#arena .side small i.gate:first-child+i{margin-right:0}
 @media(max-width:1300px){
   #arena .side small{gap:3px}
   #arena .side small span{margin-left:1px;font-size:10px}

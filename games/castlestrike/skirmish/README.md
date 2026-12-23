@@ -29,7 +29,11 @@ The first win over each local rival adds 50 XP. Defeat all six in a rank for ano
 
 The valley moves through a six-minute cycle with changing light, wind, rain, lightning, mist and dawn. The weather follows the match clock. It leaves visibility rules and combat stats unchanged. Craters and ruined defenses mark the fighting. Losing the last tower exposes a castle under siege.
 
-After 20 minutes, the team holding the bridge fires a siege gun every ten seconds. Each shot takes 20% of a tower's maximum health, starting at the outer line. With all four towers down, each shot takes 8% of the castle's maximum health. Send troops onto the crossing to stop enemy fire. The match ends when a castle falls.
+New Frontier battles have a 28-meter crossing. Both sides contest its full length. Each pair of towers guards a wall across the lane. The doors open for all allied commanders, including other factions. The barrier holds enemy troops, flyers and summons until the wall falls. You can hit it along any file. Breaches are permanent.
+
+The outer gate has 2,800 HP and the inner gate has 3,400 HP. Gates take 14% of ordinary attack damage, 320% from siege engines including legends, and 640% from rams. Late-match pressure can double those amounts. Select a castle under attack to jump to the threatened line.
+
+After 20 minutes, the team holding the bridge fires a siege gun every ten seconds. Each shot takes 20% of the nearest gate or tower's maximum health. With all defenses down, each shot takes 8% of the castle's maximum health. Send troops onto the crossing to stop enemy fire. The match ends when a castle falls. Previous saves and replays retain their original defenses.
 
 Upgrade to **Keep III** and select the gold-framed card or press **L**. Each engine costs 720 gold and 130 lumber. Place one per commander. A survivor stays in battle and a destroyed engine returns with the next march. The Armory improves engines. Their special attacks are available from the first march.
 
@@ -41,6 +45,50 @@ Upgrade to **Keep III** and select the gold-framed card or press **L**. Each eng
 | Briarwild | Ancient Worldtree | Elder forest heals allies and roots enemies |
 | Stormkin | Tempest Leviathan | Thunderfront strikes groups from the air |
 | Oathbound | Celestial Archon | Mass resurrection recalls up to three fallen regulars for 20 seconds |
+
+### Flank objectives
+
+In a new Frontier battle, move troops into the highlighted part of the formation before their march. The top three rows send troops north and the bottom three send them south. The other files keep pushing the lane. Free placements use the center of each unit. Troops already marching keep their assignment even if you edit the next formation.
+
+Look for the first warning at wave 8 in 1v1 and 2v2, or wave 7 in 3v3. Tap or hover over the badge for the reward. Allow about one wave for the trip from the castle. An objective stays open for up to 64 seconds of battle time. Once it ends, the surviving troops resume the push automatically. Direct hero control is still limited to duels.
+
+| Wave | Flank | Objective | Reward |
+| ---: | --- | --- | --- |
+| 10 | North | Ancient Shrine | 10% more attack damage for troops deployed over the next three waves |
+| 15 | South | Mercenary Camp | Two mercenaries join the attack for up to 55 seconds |
+| 25 | North | Siege Outpost | One free faction siege engine for up to 60 seconds |
+| 35 | South | Ancient Titan | A Titan fights for your team for up to 65 seconds |
+| 45 | North | Abandoned Mine | Each allied commander gets 6 gold every 10 seconds for a minute |
+
+The cycle repeats from wave 55, alternating sides and leaving duel waves clear. For the shrine, outpost and mine, hold the ring uncontested. One troop needs eight seconds to claim a fresh site. Up to four speed the capture. Both sides in the ring freeze progress. Summons can contest but cannot claim a site.
+
+At the camp and Titan, troops automatically fight the neutral defenders, who strike back. Whichever team deals more damage when they fall wins the reward. A tie or timeout awards nothing. Check the battle report for each result. Practice and older saves keep their original rules.
+
+### Castle defenses
+
+Open **Keep → Siege** in a new Frontier battle. When the first allied commander reaches Keep II and again at Keep III, the shared castle gains 1,000 maximum HP and 8 damage per shot. These upgrades preserve existing damage. A commander who buys defenses spends their own gold and lumber. Each purchase covers both lines for the whole team. Fallen defenses stay down.
+
+| Defense | Keep | Gold | Lumber | Effect |
+| --- | --- | ---: | ---: | --- |
+| Iron plating | II | 220 | 65 | Standing gates gain 35% health and take 15% less damage |
+| Wall archers | II | 260 | 45 | Four arrows per standing gate every three seconds, prioritizing siege |
+| Counterbattery | III | 320 | 65 | Towers engage siege engines at 19 m and deal 60% more damage to them |
+| Tower magic | III | 360 | 85 | Each standing tower uses your team's faction ability every eight seconds |
+
+Sunward chapels heal and shield defenders. Cinderclan cauldrons rain burning pitch. Veilbound ramparts raise Boneguards. Briarwild roots attackers and repairs a gate. Stormkin lightning slows groups. Oathbound towers summon shielded Vigils.
+
+### Siege workshop
+
+At Keep II, select **Siege workshop** to recruit a machine at your faction's regular artillery price. Use the formation dropdown or select an existing machine on the board and choose **Refit** to change its equipment for free. The next march uses the new equipment. Rank, training and service records carry over. Legendary siege units keep their unique weapons.
+
+| Machine | Best position | Role |
+| --- | --- | --- |
+| Battering ram | Front | Armored melee engine that hits gates twice as hard per damage point as regular artillery |
+| Trebuchet | Rear | Bombards walls from 22 m, beyond counterbattery range. Screen it against cavalry |
+| Siege tower | Front | Sends two faction infantry through a breach for 18 seconds, once per march |
+| Field engineers | Near other machines | Repair the most damaged nearby engine for 85 HP every three seconds and grant two seconds of haste |
+
+The Academy's artillery lessons add 8% attack damage per level to rams and siege towers, or 15 HP per repair to engineers. Trebuchets retain the faction's artillery spells. Formations remember each machine's equipment.
 
 ### Custom battles
 
@@ -128,7 +176,7 @@ Try hiring one miner and placing a Sun Guard and a Skylark. That leaves 15 gold 
 
 ## Formations and bases
 
-Use the **bookmark** in the formation editor to save up to 12 named armies per faction. Each plan remembers placement, promotions and veteran paths. Export a code to share it or import one from another browser.
+Use the **bookmark** in the formation editor to save up to 12 named armies per faction. Each plan remembers placement, orders, siege equipment, promotions and veteran paths. Export a code to share it or import one from another browser.
 
 **Auto-build formation** uses your own gold and lumber. It moves existing troops, buys needed houses and Keep levels, recruits and promotes as funds arrive. Manage your workers and upgrades yourself. Manual formation edits pause the queue. Use the bookmark to resume or cancel it.
 
@@ -165,28 +213,100 @@ Each commander upgrades their own keep. Select the Armory or Academy to preview 
 | --- | --- | --- | --- |
 | Keep I | Starting tier | Four core units | Base specials and individual promotions |
 | Keep II | 320 gold + 50 lumber | Four advanced units | Armory for damage, health and attack speed |
-| Keep III | 540 gold + 100 lumber | Flyer and hero | Academy for special upgrades |
+| Keep III | 540 gold + 100 lumber | Flyer and legendary siege engine | Academy for special upgrades |
+
+### Battle orders
+
+Select a placed recruit and tap **Orders**. Keep that recruit selected or choose **All of this type** to change every matching recruit in your camp. Tap an order to apply it immediately for free. A symbol on the formation marks the assignment. **Standard** clears it.
+
+| Order | What the troop does automatically |
+| --- | --- |
+| Hold the line | Intercepts threats to nearby ranged allies |
+| Flank | Swings around the front to attack the back line |
+| Escort | Guards a nearby siege engine or support troop |
+| Aggressive | Favors wounded enemies within sight |
+| Siege focus | Prioritizes nearby exposed gates, towers and castles |
+
+Orders stay with the recruit through moves and swaps. Troops already marching keep their original assignment. To contest a [flank objective](#flank-objectives), place troops in the highlighted rows. That route takes priority over combat orders.
+
+At the horn, AI commanders choose orders from what they can see on the road. Tougher rivals also study previous marches. If their riders keep reaching your siege engines, place infantry beside the engines and give the infantry **Escort**.
+
+In new Frontier battles, the automatic increase in damage against gates, towers and castles starts after the wave 20 duel. All three can fall earlier. Saved matches from before battle orders keep their original damage timing.
+
+### Faction synergies
+
+These effects trigger automatically alongside your faction trait and Keep II tradition.
+
+| Faction | How to trigger the effect |
+| --- | --- |
+| Sunward | **Shield wall** reduces ranged attack damage by 10% for allies within 4 m of two Sunward infantry. |
+| Cinderclan | **Blood hunt** gives up to three nearby Cinderclan fighters 6% more attack damage for 5 seconds after a kill. A second kill raises it to 12%. |
+| Veilbound | **Grave tide** gives your summons 15% more attack damage per kill for 12 seconds, up to three stacks. |
+| Briarwild | **Living ground** grows a healing grove when a troop hits an enemy. It heals up to four allies each second for 6 seconds. |
+| Stormkin | **Chain lightning** triggers when two Stormkin hit the same foe within 3 seconds. Lightning carries 30% of the second hit to a nearby enemy. |
+| Oathbound | **Last testament** gives the three closest allies within 5 m of a fallen Oathbound troop 12% more attack damage for 6 seconds. |
 
 ## Veterans
 
 ### Hero evolution
 
-Recruit one hero at Keep III and tap their card again to open **Talents**. The field guide also lets you preview all six heroes before a battle. Choose one talent and one of its two ultimate upgrades. **Lock path** commits both choices for the match at no additional cost, even if you dismiss and rehire that hero.
+When wave 5 marches, the battlefield freezes for up to **20 seconds**. Pick one of your faction’s five heroes. **Duel skills** previews their bridge abilities. Confirm your choice before the timer expires or the first hero listed below joins automatically. The match resumes when all human commanders have chosen or time runs out.
 
-1. **Champion** is the first personal march.
-2. **Ascendant** is the second march. The chosen talent becomes active.
-3. **Legendary** starts on the third march. The hero uses their ultimate once per deployment after three basic attacks with an enemy troop in reach.
+Your hero costs no gold, lumber or population and joins your next march, even if the formation is full. In the lane, heroes move, attack and cast their three basic spells automatically. Select a deployed hero to check ultimate readiness and open **Record** for cast totals.
 
-Heroes still evolve without a selected path. A late choice applies on future marches. Global wave level, paid promotions and Academy training progress independently. Select a deployed hero to check ultimate readiness and open **Record** to see casts.
+Each of the 30 heroes has a **commander aura** for nearby allied troops in the lane. Cassian’s **Iron Ranks** protects infantry from physical damage, while Mogran’s **Molten Iron** helps infantry and siege engines break gates. Place the hero near the troops you want to strengthen. Only the strongest attacking aura and strongest defensive aura apply to each hit. Auras end when the hero falls.
 
-| Hero | Ultimate | Effect |
-| --- | --- | --- |
-| Aldric | Dawn Aegis | Shields a group of allies. |
-| Korr | Cinder Wheel | Slashes and burns nearby troops. |
-| Morvath | Reaping Hour | Drains nearby foes to restore health. |
-| Sylva | Thornwake | Roots a cluster of enemies and heals allies. |
-| Tor | Skyfall | Strikes and stuns nearby foes. |
-| Iselle | Choir of Mercy | Cleanses poison, slows and armor breaks, then heals. |
+Your hero's first three marches unlock **Champion**, **Ascendant** and **Legendary** in order. From the third march onward, your hero can use their lane ultimate once per deployment, normally after three basic attacks with an enemy troop in reach.
+
+Tap your hero card to preview talents while the battle continues. Select **Learn talent** to confirm one free, permanent choice per tier. You can return to an unlocked tier later. Choices affect future marches and duels.
+
+| Wave | Tier | Choose a benefit |
+| ---: | --- | --- |
+| 7 | Passive | More health, harder hits or faster attacks |
+| 12 | Basic spell | Improve one of your three spells |
+| 17 | Ultimate | Keep your starting ultimate or switch to your hero's alternate in both the lane and the duel |
+| 25 | Specialization | Vanguard for durability, Skirmisher for reach or Invoker for shorter cooldowns |
+| 30 | Legendary | Cast your ultimate sooner, heal when you cast or rally for faster attacks |
+
+Prepare the final talent during **wave 29** to use it in the wave 30 duel. Formation practice keeps the untimed hero choice and two-step talent path. Older saves retain their original rules.
+
+These are the starting ultimates. Open **Heroes** in the main menu to compare both options for each hero.
+
+| Faction | Default hero and ultimate | Second choice | Third choice | Fourth choice | Fifth choice |
+| --- | --- | --- | --- | --- | --- |
+| Sunward | Aldric · Dawn Aegis | Aurelia · Sunfall | Cassian · Anvil Break | Bryn · Banner of Dawn | Lucan · Solar Communion |
+| Cinderclan | Korr · Cinder Wheel | Varka · Pyre Dance | Drogan · Shield March | Razka · Twin Moons | Mogran · Caldera |
+| Veilbound | Morvath · Reaping Hour | Nyxara · White Silence | Vargul · Blood Hunt | Vesper · Choir of Dread | Ossian · Grave Splitter |
+| Briarwild | Sylva · Thornwake | Faelan · Forest Bastion | Linnet · Nightshade Rain | Mira · Bloom Tide | Rowth · Bearquake |
+| Stormkin | Tor · Skyfall | Astrid · Thunder Run | Orrin · Rune Circle | Skadi · Winter Spear | Fenrik · Thunder Hunt |
+| Oathbound | Iselle · Choir of Mercy | Sera · Final Challenge | Cael · Second Sunrise | Ilyra · Total Eclipse | Garron · Judgment Bell |
+
+### Bridge duels
+
+At **wave 20**, then every **10 waves**, the regular battle pauses. Each commander brings their hero to the bridge for a 1v1, 2v2 or 3v3. The field measures 36 × 22 meters. Teams start 26 meters apart and teammates have 6 meters of separation. After a three-second countdown, attacks deal full damage and basic attacks fire automatically in range. Each hero starts with full health, a passive trait, three basic spells, an ultimate and a dash. AI commanders fight alongside human players.
+
+To try any of the 30 heroes, choose a faction in the main menu and open **Heroes**. Select any combination of talents, then press **Practice duel**. Your AI opponent comes from another faction and uses the same unlocked tiers. Leave with **End practice** or **Esc**. Your saved battle and rank stay intact.
+
+- Move with **WASD**, arrow keys, a click or a tap. Hold and drag on the bridge to steer.
+- Aim with the mouse and press **Q**, **E** or **F** to cast. **R** unlocks four seconds into combat. **Space** dashes toward your aim. Hover a spell or the passive to see its effect.
+- Select **WASD ⇄** to use **Q W E R** for spells and move with clicks or arrow keys. The game remembers your preference.
+- On touch, drag a skill onto a target and release, or tap the skill and then its target. Self-casts take one tap.
+- Take cover behind pillars to block basic attacks and projectiles. Break them with spells or aim a ground effect behind them. Leave glowing vents before they erupt to avoid a slow and armor break.
+- Hit a slowed, rooted or stunned target with a spell for 12% extra damage. Allies can finish the combo. Each target can take this bonus once every 1.8 seconds. Repeated roots and stuns within 2.5 seconds last half as long.
+
+Eliminate the other team to win. At the time limit the higher combined percentage of remaining health wins. Equal scores draw. Use **Watch wave** in the battle report to revisit the duel. Formation practice skips scheduled duels.
+
+### Duel rewards
+
+As the lane resumes, the winning team has **15 seconds** to choose one reward. The first choice counts for the whole team. If time runs out, your team gets the **War Banner**. Draws and practice duels award nothing.
+
+| Reward | Team benefit |
+| --- | --- |
+| War Banner | Troops gain 8% attack damage on each commander's next march |
+| Royal Treasury | Every commander receives 50 gold and 20 lumber |
+| Reinforcements | Two elite guards join the push for up to 70 seconds |
+| Fortification | Repair up to 8% of each surviving gate and tower and 4% of the castle |
+| Arcane Blessing | Heroes on each commander's next march recharge basic spells 25% sooner |
 
 ### Promotions
 
@@ -236,7 +356,7 @@ Every recruited troop has a special in addition to its normal attacks and factio
 
 At Keep III, select a troop in camp and press **G** to train that unit. You can also open the **Academy** to browse the ten troops in your faction. Tap any lesson to watch and hear it before spending gold. In the Unit guide, choose **Base**, **I**, **II** or **III** to compare each move. Closing the guide returns you to the Academy.
 
-Each of the 60 troop types has three distinct lessons. The opening special starts a sequence, then learned attacks and spells fire in order 0.9 seconds apart. Stuns and lost targets delay a move until the unit can fight again. Any unfinished sequence expires when the opening special comes off cooldown. Veteran bonuses, Wild Bloom and Conduction trigger once per opening special.
+Each of the 84 trainable troop types has three distinct lessons. The opening special starts a sequence, then learned attacks and spells fire in order 0.9 seconds apart. Stuns and lost targets delay a move until the unit can fight again. Any unfinished sequence expires when the opening special comes off cooldown. Veteran bonuses, Wild Bloom and Conduction trigger once per opening special.
 
 A Sun Guard opens with Shieldbreaker. Its first lesson adds Shield Hook to slow a foe. The second adds Gilded Mantle to raise a ward or heal an already shielded guard. The third adds Lion’s Reprisal, a cleave that hits harder behind a shield.
 
@@ -246,7 +366,7 @@ The **Armory** offers six levels each of health, damage and attack speed. Cycle 
 
 ## Choose an army
 
-In solo play, **Auto** draws a different faction for each commander. You can also choose allied factions yourself, including duplicates. Automatic picks draw from the remaining armies. **Unit guide** shows all 60 cards before play. During a match, tap **Units** to browse them without spending gold. Each portrait has a type icon for Infantry, Ranged, Cavalry, Support, Magic, Siege, Flying or Hero. Select **Weak to** to inspect the suggested counter.
+In solo play, **Auto** draws a different faction for each commander. You can also choose allied factions yourself, including duplicates. Automatic picks draw from the remaining armies. **Unit guide** shows all 90 cards before play. During a match, tap **Units** to browse them without spending gold. Each portrait has a type icon for Infantry, Ranged, Cavalry, Support, Magic, Siege, Flying or Hero. Select **Weak to** to inspect the suggested counter.
 
 | Faction | What changes in battle | Formation to work toward |
 | --- | --- | --- |
@@ -306,6 +426,6 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 - A solo game saves after orders, during battle and when you leave. Finishing a match clears the Frontier save.
 - Run `npm run test:mastery` for the commander profile and `npm run test:chronicle` for both sides of a battle report, replay controls and practice during a ladder run. Set `CASTLE_WEBGL=1` for the 3D replay check. `npm run test:encounters` simulates all 36 local rivals.
 - Run `npm run test:kingdoms` to check the six factions, all three Keep tiers and tradition selection in desktop and phone layouts. Set `CASTLE_SCREENSHOTS=1` to save previews in `test-results`.
-- Run `npm run test:heroes` for the three hero forms, formation preview and path selection. The [Frontier balance report](../tests/FRONTIER-BALANCE.md) includes the controls and commands for rerunning all 15 faction pairings.
+- Run `npm run test:heroes` for the timed draft, hero forms, formation preview, talent tiers and practice builds. Run `npm run test:bridge` for mouse, keyboard and touch duels. Set `CASTLE_WEBGL=1` to exercise the 3D arena. The [Frontier balance report](../tests/FRONTIER-BALANCE.md) includes the commands for rerunning all 15 faction pairings.
 - `npm test` runs the simulation suite. `npm run test:frontier` checks the offline game in Chrome. `npm run test:site` checks the public build. Install Playwright with `npm install --no-save playwright` or point `PLAYWRIGHT_MODULE` to its entry module. Set `BROWSER_EXECUTABLE` for a specific Chromium executable.
 - In Frontier, `armies.js` defines faction traits and troop profiles. The additional troops share data in `src/recruits.js` with the renderer. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The solo save key is `castle-strike-frontier-v1`. Friendly battles run in the host tab and ranked games run on the Node server. Both leave your solo save intact.

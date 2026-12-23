@@ -6,8 +6,9 @@ import { SIEGE_SPECIALS } from './legendary-siege.js';
 import { sunCinder } from './lessons-sun-cinder.js';
 import { veilBriar } from './lessons-veil-briar.js';
 import { stormOath } from './lessons-storm-oath.js';
+import { championLessons } from './lessons-champions.js';
 
-export const LESSONS={...sunCinder,...veilBriar,...stormOath};
+export const LESSONS={...sunCinder,...veilBriar,...stormOath,...championLessons};
 export const LESSON_DELAY=.9;
 
 // Each entry describes a SECOND ability. The original traits, attacks,
@@ -15,6 +16,108 @@ export const LESSON_DELAY=.9;
 const skill=(name,color,seconds,base,describe,cast)=>({name,color,seconds,base,describe,cast});
 export const SPECIALS={
   ...SIEGE_SPECIALS,
+  aurelia:skill('Meridian arrow','#ffe678',9,86,
+    n=>'Pierce up to 4 foes in a line for '+n+' each. Deal 50% more against flyers.',
+    ({line,hit},n)=>line(17,1.4,4).forEach(t=>hit(t,air(t)?1.5*n:n,'piercing'))),
+  cassian:skill('Bell hammer','#f9b556',9,90,
+    n=>'Hammer 3 foes in a cone for '+n+' damage. Stun foes with broken armor for 1s.',
+    ({cone,hit},n)=>cone(4,3).forEach(t=>hit(t,n,'normal',t.armorBreak?1:0))),
+  varka:skill('Coalheart ritual','#ff712b',10,67,
+    n=>'Deal '+n+' magic damage to 4 targets. Each burning or poisoned victim heals you for 25 HP.',
+    ({area,hit,mend,u},n)=>area(4,4).forEach(t=>{hit(t,n);if(t.poisonTime)mend(u,25);})),
+  drogan:skill('Lock shields','#ff985b',10,82,
+    n=>'Shield yourself and 2 nearby allies for '+n+' HP for 5s. Stun the target for 0.7s and deal 44 damage.',
+    ({u,allies,shield,target,hit},n)=>{
+      shield(u,n,5);
+      allies(6).filter(t=>t!==u).slice(0,2).forEach(t=>shield(t,n,5));
+      hit(target,44,'normal',.7);
+    }),
+  nyxara:skill('Permafrost','#7fcaff',9,73,
+    n=>'Freeze the ground under 4 foes for '+n+' magic damage each and slow by 45% for 3s.',
+    ({area,hit,status},n)=>area(4,4).forEach(t=>{hit(t,n);status(t,'slows',.45,3);})),
+  vargul:skill('Red harvest','#f44069',9,145,
+    n=>'Reap the target for '+n+' physical damage and recover 85 HP, doubled if it is below half health.',
+    ({u,target,hit,mend},n)=>{hit(target,n,'normal');mend(u,target.hp<target.maxHp/2?170:85);}),
+  faelan:skill('Antler sweep','#a5e781',9,60,
+    n=>'Smash up to 4 nearby foes for '+n+' physical damage. Double against rooted foes.',
+    ({circle,hit},n)=>circle(4.5,4).forEach(t=>hit(t,t.rootTime?2*n:n,'normal'))),
+  linnet:skill('Briar snare','#bbed48',8,62,
+    n=>'Hit 3 foes for '+n+' piercing damage and slow them by 50% for 3s. Root poisoned victims for 1.2s.',
+    ({area,hit,status},n)=>area(4,3).forEach(t=>{
+      hit(t,n,'piercing',t.poisonTime?1.2:0,'root');status(t,'slows',.5,3);
+    })),
+  astrid:skill('Blue tempest','#91e8ff',10,86,
+    n=>'Strike up to 4 targets for '+n+' magic damage. Stun airborne foes for 1.2s.',
+    ({area,hit},n)=>area(5,4).forEach(t=>hit(t,n,'magic',air(t)?1.2:0))),
+  orrin:skill('Rune of echoes','#859cff',9,54,
+    n=>'Deal '+n+' magic damage to 3 nearby foes, plus 15 per shielded ally within 7m, up to 45 extra.',
+    ({circle,allies,hit},n)=>{
+      const bonus=Math.min(3,allies(7).filter(t=>t.shield>0).length)*15;
+      circle(5,3).forEach(t=>hit(t,n+bonus));
+    }),
+  sera:skill('Edge of grace','#fff0bd',8,118,
+    n=>'Thrust for '+n+' damage. Deal 50% more to cursed foes and ward yourself for 85 HP for 4s.',
+    ({u,target,hit,shield},n)=>{hit(target,target.curseTime?1.5*n:n,'normal');shield(u,85,4);}),
+  cael:skill('Oracular light','#f8cdff',10,82,
+    n=>'Cleanse and heal 3 allies for '+n+' HP. Also rally shielded recipients for 3s.',
+    ({allies,mend,cleanse,rally},n)=>allies(11).slice(0,3).forEach(t=>{
+      cleanse(t);mend(t,n);if(t.shield>0)rally(t,3);
+    })),
+  bryn:skill('Pennant thrust','#ffcb53',9,76,
+    n=>'Pierce 3 foes in a line for '+n+' physical damage each. Rally the weakest ally within 7m for 4s.',
+    ({line,hit,rally,allies},n)=>{line(6,1.3,3).forEach(t=>hit(t,n,'normal'));rally(allies(7)[0],4);}),
+  lucan:skill('Crook of light','#ffe6a1',9,106,
+    n=>'Strike for '+n+' magic damage and heal the weakest ally within 10m for the same amount, plus 50 HP below half health.',
+    ({target,hit,allies,mend},n)=>{
+      hit(target,n);
+      const t=allies(10)[0];mend(t,t.hp<t.maxHp/2?n+50:n);
+    }),
+  razka:skill('Crescent flurry','#ff9843',9,84,
+    n=>'Throw axes at 3 foes for '+n+' piercing damage each. Strike an isolated foe twice.',
+    ({area,hit},n)=>{
+      const foes=area(5,3);
+      if(foes.length===1)hit(foes[0],n,'piercing');
+      foes.forEach(t=>hit(t,n,'piercing'));
+    }),
+  mogran:skill('Volcanic rupture','#ff5f24',10,74,
+    n=>'Fracture a cone of 4 ground foes for '+n+' physical damage each. Stun burning or poisoned foes for 0.8s.',
+    ({cone,hit},n)=>cone(6,4).forEach(t=>hit(t,n,'normal',t.poisonTime?.8:0))),
+  vesper:skill('Hollow chorus','#cd9aff',10,58,
+    n=>'Curse 4 foes for 5s. Deal '+n+' magic damage to each, doubled if already cursed.',
+    ({area,curse,hit},n)=>area(5,4).forEach(t=>{hit(t,t.curseTime?n*2:n);curse(t,5);})),
+  ossian:skill('Ossuary blade','#bcc8ee',9,82,
+    n=>'Split 3 ground foes for '+n+' physical damage each. Strip 4 armor from the target for 5s.',
+    ({cone,hit,status,target},n)=>{cone(5,3).forEach(t=>hit(t,n,'normal'));status(target,'armorBreaks',4,5);}),
+  mira:skill('Petal shelter','#ff97cd',10,58,
+    n=>'Shield 3 allies for '+n+' HP for 5s. Also heal each wounded recipient for '+n+' HP.',
+    ({allies,mend,shield},n)=>allies(9).slice(0,3).forEach(t=>{
+      if(t.hp<t.maxHp)mend(t,n);
+      shield(t,n,5);
+    })),
+  rowth:skill('Raking claws','#dbb370',9,84,
+    n=>'Rake 3 nearby foes for '+n+' damage each and root the primary target for 1.5s.',
+    ({circle,hit,target},n)=>circle(4,3).forEach(t=>hit(t,n,'normal',t===target?1.5:0,'root'))),
+  skadi:skill('Sleet shower','#9fe5ff',9,73,
+    n=>'Rain ice on 4 foes for '+n+' piercing damage. Root slowed foes for 1.4s, otherwise slow by 40% for 3s.',
+    ({area,hit,status},n)=>area(4,4).forEach(t=>{
+      hit(t,n,'piercing',t.slowTime?1.4:0,'root');
+      if(!t.slowTime)status(t,'slows',.4,3);
+    })),
+  fenrik:skill('Forked fang','#91beff',9,130,
+    n=>'Shock the target for '+n+' magic damage and up to 2 others for half. Below half health, rally yourself for 4s.',
+    ({u,area,hit,rally},n)=>{
+      area(4,3).forEach((t,i)=>hit(t,i?n/2:n));
+      if(u.hp<u.maxHp/2)rally(u,4);
+    }),
+  ilyra:skill('Shadow lens','#c396ff',9,67,
+    n=>'Strike 4 targets for '+n+' magic damage. Cursed or armor-broken targets take 35 more.',
+    ({area,hit},n)=>area(5,4).forEach(t=>hit(t,t.curseTime||t.armorBreak?n+35:n))),
+  garron:skill('Consecrated swing','#ffe3a4',10,76,
+    n=>'Smash 3 nearby foes for '+n+' physical damage and ward the weakest ally for 40 HP per hit for 5s.',
+    ({circle,hit,allies,shield},n)=>{
+      const foes=circle(5,3);
+      foes.forEach(t=>hit(t,n,'normal'));shield(allies(8)[0],foes.length*40,5);
+    }),
   oak:skill('Root prison','#93de62',9,34,
     n=>'Root up to 3 nearby ground foes for 1.4s and deal '+n+' damage.',
     ({circle,hit},n)=>circle(3.6,3).forEach(t=>hit(t,n,'magic',1.4,'root'))),

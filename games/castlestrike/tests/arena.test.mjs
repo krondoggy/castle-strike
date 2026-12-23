@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createArena } from '../../../scripts/arena.mjs';
-import { FACTION, teams } from '../skirmish/lineup.js';
+import { FACTION, teams, matchTick } from '../skirmish/lineup.js';
 import { replica } from '../skirmish/online.js';
 import { writeFileSync } from 'node:fs';
 import { AI_TIERS, unlockedTier } from '../skirmish/ai-tiers.js';
@@ -242,7 +242,7 @@ test('a real castle fall matches the replay and commits exactly one ranked resul
   assert.equal(replica(await a('sync',{id})).state.status,'victory');
   const replay = teams({...end,frontier:true,humans:[0,3]});
   const advance = tick => {
-    while (replay.state.muster.tick < tick && replay.state.status === 'playing') replay.update(.1);
+    while (matchTick(replay.state.muster) < tick && replay.state.status === 'playing') replay.update(.1);
   };
   for (const {tick,cmd,seat} of end.orders) {
     advance(tick);
@@ -250,7 +250,7 @@ test('a real castle fall matches the replay and commits exactly one ranked resul
   }
   advance(end.tick);
   assert.equal(replay.state.status,'victory');
-  assert.equal(replay.state.muster.tick,end.tick);
+  assert.equal(matchTick(replay.state.muster),end.tick);
   await a('resign',{id});
   restart();
   const {boards,me} = await a('lobby');

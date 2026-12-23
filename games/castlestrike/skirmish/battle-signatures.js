@@ -1,5 +1,7 @@
 import { CARDS } from './armies.js';
 import { ease } from '../src/render-motion.js';
+import { DUEL_SKILLS } from './duel-skills.js';
+import { ALTERNATES } from './alternate-ultimates.js';
 
 const tau=2*Math.PI;
 const co=Math.cos,si=Math.sin;
@@ -89,7 +91,9 @@ function thorns(c,b,r,t){
 }
 
 export function drawSignature(f,e,k,s,compact){
-  const c=f.ink,ultimate=e.id==='ultimate',key=ultimate?e.source.unitId:e.id,color=hues[key];
+  const c=f.ink,ultimate=e.id==='ultimate',key=ultimate&&!e.alternate?e.source.unitId:e.id;
+  const spell=e.alternate?ALTERNATES[e.source.unitId]:DUEL_SKILLS[e.source.unitId]?.[ultimate?'r':e.id];
+  const color=hues[key]||spell?.color;
   if(!color)return;
   const t=f.reducedMotion?.46:ease(k/.77);
   const point=(snapshot,h=1.48)=>{
@@ -169,6 +173,28 @@ export function drawSignature(f,e,k,s,compact){
     else if(key==='sylva'||key==='bloom')flower(c,b,r,t,color,compact);
     else if(key==='blademaster'){
       c.fillStyle='#ffc87b';jewel(c,b.x,b.y,r*.18,r*.75);
+    }else if(spell){
+      // Follow the frozen cast snapshots. These flashes never move a troop
+      // or create another projectile in the simulation.
+      if(ally){
+        if(spell.shield)shield(c,b,r*.78,color);
+        else if(spell.heal||spell.grace)flower(c,b,r*.83,t,color,compact);
+        else shield(c,b,r*.78,color);
+      }else if(spell.arc||/lightning|thunder|storm/i.test(spell.name)){
+        fork(c,ultimate?{x:b.x+s*.86,y:b.y-s*6}:a,b,s,color,compact);
+      }else if(spell.kind==='ring'){
+        c.strokeStyle=color;
+        c.lineWidth=s*(1-t)*.34+.8;
+        arc(c,b,r*(.35+t)*(ultimate?1.72:1.15));
+        c.fillStyle='#fffae8';jewel(c,b.x,b.y,r*.17,r*(ultimate?1.13:.73));
+      }else{
+        const travel=Math.min(1,t*1.42);
+        const x=a.x+(b.x-a.x)*travel,y=a.y+(b.y-a.y)*travel;
+        c.lineWidth=Math.max(1,s*.15);c.strokeStyle=color+'ae';
+        c.beginPath();c.moveTo(a.x,a.y);c.lineTo(x,y);c.stroke();
+        c.fillStyle='#fffde6';jewel(c,x,y,r*.25,r*.41);
+      }
+      if(spell.root&&!ally&&!compact)thorns(c,b,r*.82,t);
     }
   }
   c.restore();

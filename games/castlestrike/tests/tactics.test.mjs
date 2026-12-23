@@ -45,6 +45,22 @@ test('cavalry and ghouls exploit exposed archers but respect a protective pike s
   }
 });
 
+test('Flankers prioritize exposed trebuchets and repair crews until infantry intercept', () => {
+  for (const siegeKit of ['trebuchet', 'crew']) {
+    const hunter = fighter('knight', 'hunter', 'player', -6, 0);
+    const archers = fighter('archer', 'archer', 'enemy', 0, 3);
+    const engine = fighter('demolisher', 'engine', 'enemy', 4, 0, {siegeKit});
+    const state = scene([hunter, archers, engine]);
+    assert.equal(select(state, hunter).id, 'archer');
+    hunter.targetId = null;
+    state.muster = {strongholds: true};
+    assert.equal(select(state, hunter).id, 'engine');
+    hunter.targetId = null;
+    state.units.push(fighter('spearman', 'screen', 'enemy', 0, 0));
+    assert.equal(select(state, hunter).id, 'screen');
+  }
+});
+
 test('Bone Sentinels intercept cavalry within their declared four-meter screen', () => {
   const knight = fighter('knight', 'rider', 'player', -6, 0), archer = fighter('archer', 'archer', 'enemy', 4, 0), skeleton = fighter('skeleton', 'sentinel', 'enemy', 0, 3);
   const state = scene([knight, archer, skeleton]);

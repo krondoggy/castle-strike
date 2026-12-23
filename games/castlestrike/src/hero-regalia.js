@@ -1,4 +1,5 @@
 import { part as put } from './model-parts.js';
+import { championCrowns } from './champion-figures.js';
 
 const gold='#ffca54',silver='#d4edf9',ivory='#fff0bf',dark='#272338';
 const sun='#fff183',ember='#ff671f',mist='#62ffd2',bloom='#ffd0ed',lightning='#64edff',rose='#ff639b';
@@ -240,4 +241,4 @@ function iselle(joint,legend,compact){
   for(const a of m)if(a.kind==='sphere'&&a.y<.9&&a.z<.891)a.color=pearl;
   put(h,'torus',rose,0,.493,-.723,2.53,2.53,.687);
 }
-export const heroLooks={paladin:aldric,blademaster:korr,deathknight:specter,sylva,tor,iselle};
+export const heroLooks={paladin:aldric,blademaster:korr,deathknight:specter,sylva,tor,iselle,...championCrowns};

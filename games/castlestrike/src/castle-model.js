@@ -292,6 +292,7 @@ export function showDamage(root,stage,time,animate){
   if(changed){
     if(stage===3&&data.stage!==undefined&&animate){
       const shell=new THREE.Mesh(body.geometry,material);
+      if(data.detail?.parent===body)shell.add(new THREE.Mesh(data.detail.geometry,data.detail.material));
       body.add(shell);
       data.fall={shell,start:time};
     }

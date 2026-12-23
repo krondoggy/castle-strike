@@ -1,6 +1,34 @@
 import { ease } from '../src/render-motion.js';
 import { takeBattleCues } from './perspective.js';
 import { drawSignature } from './battle-signatures.js';
+import { thicketRadius } from './synergies.js';
+
+// Project both axes from the same world coordinates used for healing.
+// A low, translucent canopy keeps melee silhouettes and health bars legible.
+function paintThickets(field,m,small){
+  const c=field.ink;
+  for(const p of m.thickets){
+    const age=m.tick-p.born;
+    if(age>60||!field._effectInView(p))continue;
+    const r=thicketRadius(m,p),y=field.groundHeight(p.x,p.z)+.08;
+    const center=field.project(p.x,p.z,y);
+    const w=Math.abs(field.project(p.x+r,p.z,y).x-center.x);
+    const h=Math.abs(field.project(p.x,p.z+r,y).y-center.y);
+    c.save();
+    c.translate(center.x,center.y);
+    c.globalAlpha=Math.min(1,(61-age)/9);
+    c.beginPath();c.ellipse(0,0,w,h,0,0,2*Math.PI);
+    c.fillStyle='#4dac5126';c.fill();
+    c.lineWidth=1.5;c.strokeStyle=p.team==='player'?'#96ef99ac':'#ffc184ad';c.stroke();
+    const count=small?7:14;
+    for(let i=0;i<count;i++){
+      const a=i*Math.PI*2/count;
+      c.fillStyle=i%2?'#bfe375c7':'#7bdd8fcc';
+      c.beginPath();c.ellipse(Math.cos(a)*w,Math.sin(a)*h,Math.min(w*.16,5),1.65,a+.74,0,2*Math.PI);c.fill();
+    }
+    c.restore();
+  }
+}
 
 const tau=Math.PI*2;
 const co=Math.cos,si=Math.sin;
@@ -61,21 +89,27 @@ function fireball(f,e,scale,compact){
 }
 
 function strike(f,e,k,scale,compact){
-  const p=f.project(e.x,e.z,f.groundHeight(e.x,e.z)+(e.air?5:1.37));
+  const p=f.project(e.x,e.z,f.groundHeight(e.x,e.z)+(e.air?5.5:1.5));
   if(!close(p,f,scale*5))return;
-  const c=f.ink,r=scale*(e.powerful?1.6:1.07)*(e.kind==='death'?1.42:1);
-  const a=e.angle,hot=e.kind==='death'?'#ff951e':'#ffdf9e';
-  const t=f.reducedMotion?.28:k;
+  const fatal=e.kind==='death',c=f.ink,r=scale*(e.powerful?1.42:.94)*(fatal?1.25:1);
+  const a=e.angle;
+  // The bright point breaks on contact. Only the fine sparks keep flying
+  // as the weapon recovers. Scatter them along the incoming direction.
+  const t=f.reducedMotion?.22:1-(1-k)**2;
   c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(si(a)*.77,co(a)));
-  c.globalAlpha=.78*(1-k*k);c.fillStyle=hot;
-  const n=compact?4:7;
+  c.globalAlpha=.85*(1-k);c.fillStyle=fatal?'#ff951e':'#ffdf9e';
+  const n=f.reducedMotion?0:compact?3:e.powerful?6:4;
+  const spin=e.x*11+e.z*7;
+  c.beginPath();
   for(let j=0;j<n;j++){
-    const phi=(j-(n-1)*.5)*2.5/n;
-    const d=r*(.29+si(36*j)*.16+t);
-    const x=co(phi),y=si(phi),b=r*.057*(1-t);
-    c.beginPath();c.moveTo(x*d,y*d);c.lineTo(x*d*.48-y*b,y*d*.48+x*b);c.lineTo(x*d*.32+y*b,y*d*.32-x*b);c.fill();
+    const phi=(j-(n-1)*.5)*2.6/n+.16*si(j*43+spin);
+    const d=r*(.31+t*(.82+.42*co(j*13+spin)));
+    const tail=d-r*(.24+.23*(1-t)),x=co(phi),y=si(phi),b=r*.064*(1-k);
+    c.moveTo(x*d,y*d);c.lineTo(x*tail-y*b,y*tail+x*b);c.lineTo(x*tail+y*b,y*tail-x*b);
   }
-  c.fillStyle='#fff8d4';c.scale(r*(1-.62*t),r*(1-.62*t));
+  c.fill();
+  c.globalAlpha=f.reducedMotion?.44*(1-k):.97*(1-t)**2;
+  c.fillStyle='#fff8d4';c.scale(r*(1-.65*t),r*(1-.65*t));
   c.beginPath();c.moveTo(-.32,0);c.lineTo(0,-.12);c.lineTo(.15,-.67);
   c.lineTo(.17,-.09);c.lineTo(.79,0);c.lineTo(.13,.08);
   c.lineTo(-.07,.61);c.lineTo(-.05,.07);c.fill();
@@ -160,7 +194,9 @@ export class Clashes{
       const u=units[i],kick=this.impulses.get(u.id);
       if(!kick)continue;
       const k=Math.min(1,(time-kick.at)/(kick.fall?.47:kick.duration));
-      const offset=kick.fall?k*(2-k):ease(k*4)*ease((1-k)*1.34);
+      // A short compression and longer release avoids hanging at the
+      // end of the shove. The fatal arc still ends at the stored landing.
+      const offset=kick.fall?k*(2-k):k<.18?ease(k/.18):ease((1-k)/.82);
       // Move a displayed copy only. Contacts retains the true damage point
       // for next frame, and pathing never sees a phantom displacement.
       units[i]={...u,x:u.x+offset*kick.dx,z:u.z+offset*kick.dz,
@@ -171,6 +207,7 @@ export class Clashes{
     const scale=field.viewWidth/field.width;
     if(scale<3.5)return;
     const small=field.quality==='low'||scale<7;
+    if(field.lastState?.muster?.thickets)paintThickets(field,field.lastState.muster,small);
     let shots=small?6:16,blows=small?8:21;
     for(const e of field.renderedState.effects){
       if(e.phase!=='release'||e.semanticKind!=='siege'||!field._effectInView(e))continue;

@@ -5,7 +5,9 @@ import { part as put, bake } from './model-parts.js';
 import { addMount, addFlyer, addCrawler, addSiege } from './unit-beasts.js';
 import { customFocus, dressUnit, figureMaterial, finishFor } from './unit-finish.js';
 import { heroLooks, heroFinish } from './hero-regalia.js';
+import { championDesigns, dressChampion } from './champion-figures.js';
 import { legendFigures, legendFinish } from './legend-figures.js';
+import { fieldEngine } from './field-engines.js';
 
 export { part, bake, bakedMesh, armyMaterial, geometry } from './model-parts.js';
 export { animateUnit } from './unit-animation.js';
@@ -183,7 +185,7 @@ function infantry(id,add,c) {
   const mounted=['knight','raider','deathknight'].includes(id);
   const caster=['mage','priest','necromancer','shaman','banshee'].includes(id);
   const heavy=['tauren','ironmaw','abomination'].includes(id);
-  const hero=['paladin','deathknight','blademaster'].includes(id);
+  const hero=c.champion||['paladin','deathknight','blademaster'].includes(id);
   const ghost=id==='banshee', ghoul=id==='ghoul', boneguard=id==='skeleton';
   const width=heavy?1.37:hero?1.12:clan?1.01:caster||ghoul?.76:.89;
   const y=mounted?1.47:ghoul?.741:.916;
@@ -209,7 +211,7 @@ function infantry(id,add,c) {
     put(chest,'taper',trim,0,-.726,0,1.337,.111,1.152);
     put(chest,'sash',cloth,0,-.3,.499,.514,.97,.106,-.136);
   }
-  if(!ghoul&&!heavy&&!boneguard){
+  if(c.champion||!ghoul&&!heavy&&!boneguard){
     const cloak=add('cape','body',0,.905,-.325);
     put(cloak,'mantle',plate,0,0,0,width*1.257,hero||caster?1.407:1.126,.138);
     put(cloak,'mantle',cloth,0,-.052,-.048,width*1.042,hero||caster?1.221:.987,.103);
@@ -220,7 +222,7 @@ function infantry(id,add,c) {
     for(let j=-1;j<=1;j++)put(chest,'box',bone,.537+j*.085,1.263,-.471,.051,.476,.128,0,0,-.27-j*.11);
   }
   const head=add('head','body',0,1.077,heavy||ghoul?.325:.073);
-  sculptHead(c.face||id,head,c);
+  if(!c.champion)sculptHead(c.face||id,head,c);
   if(id==='knight'||id==='footman'||id==='spearman'){
     const plume=add('plume','head',0,.732,-.012);
     for(let i=0;i<5;i++)put(plume,'sphere',id==='spearman'?cloth:bone,0,.113+Math.sin(.73*i)*.165,-i*.179,.257,.479,.518,-i*.261);
@@ -230,6 +232,8 @@ function infantry(id,add,c) {
     const arm=add('arm'+s,'body',d*(width*.608+.056),.869,.007);
     const elbow=add('elbow'+s,'arm'+s,0,-.468,.026);
     const hand=add('hand'+s,'elbow'+s,0,-.341,.351);
+    if(c.model==='bryn'&&d===1)add('pennant','handR',0,1.349,0);
+    if(c.model==='garron'&&d===1)add('flail','handR',0,.898,0);
     const cap=heavy?.833:hero?.758:.578;
     put(arm,'cylinder',boneguard?bone:caster?fabric:skin,0,-.269,.012,cap*.537,.55,cap*.587);
     put(arm,'armor',trim,0,-.036,0,cap,.291,cap*1.12,0,0,-d*.25);
@@ -243,7 +247,8 @@ function infantry(id,add,c) {
       const dart=add('dart','handR');
       loadout(id,d,dart,c,caster);
       hand.push(dart.shift()); // Only the projectile leaves the grip.
-    }else loadout(id,d,hand,c,caster);
+    }else if(c.champion)put(hand,'armor',plate,0,0,0,.36,.34,.37);
+    else loadout(id,d,hand,c,caster);
     if(ghost){
       put(chest,'cone','#77e7ff',d*.371,-.859,-.223,.456,.981,.427,.421,0,Math.PI+d*.208);
       continue;
@@ -290,18 +295,23 @@ function compactParts(parts,distant){
     .map(p=>simpleShapes[p.kind]?{...p,kind:simpleShapes[p.kind]}:p);
 }
 
-function buildTemplate(model,team,compact,stage) {
+function buildTemplate(model,team,compact,stage,siegeKit) {
   const recruit=EXPANSION[model];
-  const rig=recruit?.rig||model;
+  const champion=championDesigns[model];
+  const rig=champion?.rig||recruit?.rig||model;
   const chunks=[],colors=palette(rig,team);
   colors.model=model;
   if(recruit)livery(recruit,colors);
+  if(champion)Object.assign(colors,champion,{champion:true});
   function add(name,parent,x=0,y=0,z=0,parts=[]){
     chunks.push({name,parent,parts,offset:[x,y,z]});
     return parts;
   }
-  let spec;
-  if(Object.hasOwn(legendFigures,model)){
+  let spec=siegeKit&&fieldEngine(siegeKit,model,add,colors);
+  const specialized=!!spec;
+  if(spec){
+    spec.siegeKit=siegeKit;
+  }else if(Object.hasOwn(legendFigures,model)){
     spec={type:model==='leviathan'?'flying':'siege',legendary:true,heavy:true,
       ...legendFigures[model](add,colors.cloth,compact)};
   }else if(model==='nightcat'||model==='briarhide'){
@@ -311,11 +321,12 @@ function buildTemplate(model,team,compact,stage) {
   else if(['ballista','demolisher','graveengine','catapult'].includes(rig))spec=addSiege(rig,add,colors);
   else if(rig==='cryptfiend')spec=addCrawler(add,colors);
   else spec=infantry(rig,add,colors);
-  if(recruit)sculpt(recruit,chunks,colors,spec);
+  if(recruit&&!specialized)sculpt(recruit,chunks,colors,spec);
+  if(champion)dressChampion(model,chunks,colors,spec);
   // Faction dressing may replace the shield mesh with a round buckler or
   // a rectangular wall. Record its function before the silhouette changes.
-  spec.hasShield=chunks.some(c=>c.name==='handL'&&c.parts.some(p=>p.kind==='shield'));
-  if(!spec.legendary)dressUnit(model,chunks,colors,spec);
+  spec.hasShield=spec.hasShield||chunks.some(c=>c.name==='handL'&&c.parts.some(p=>p.kind==='shield'));
+  if(!spec.legendary&&!champion&&!specialized)dressUnit(model,chunks,colors,spec);
   // Keep the base silhouette and its exact rig. A new crown, weapon or
   // mantle follows its existing joint and never adds a separate draw call.
   const evolved=stage>1?heroLooks[model]:null;
@@ -340,9 +351,9 @@ function buildTemplate(model,team,compact,stage) {
   })};
 }
 
-function template(model,team,compact,stage=1){
-  const key=model+':'+team+':'+compact+':'+stage;
-  if(!templates.has(key))templates.set(key,buildTemplate(model,team,compact,stage));
+function template(model,team,compact,stage=1,siegeKit){
+  const key=model+':'+team+':'+compact+':'+stage+(siegeKit?':'+siegeKit:'');
+  if(!templates.has(key))templates.set(key,buildTemplate(model,team,compact,stage,siegeKit));
   return templates.get(key);
 }
 
@@ -350,7 +361,7 @@ function template(model,team,compact,stage=1){
 // geometry when zooming, preserving gait, pose and raycast identity.
 function refit(root,compact,stage){
   const d=root.userData;
-  const design=template(d.model,d.team,compact,stage);
+  const design=template(d.model,d.team,compact,stage,d.siegeKit);
   for(const {name,geometry} of design.chunks){
     const limb=d.limbs[name];
     limb.geometry=geometry;
@@ -372,8 +383,8 @@ export function setHeroStage(root,stage=1){
   if(d.heroStage!==stage)refit(root,d.compact,stage);
 }
 
-export function createUnitModel(model,team='player',compact=false){
-  const {chunks,scale,...spec}=template(model,team,compact),root=new THREE.Group(),limbs={};
+export function createUnitModel(model,team='player',compact=false,siegeKit){
+  const {chunks,scale,...spec}=template(model,team,compact,1,siegeKit),root=new THREE.Group(),limbs={};
   for(const {name,parent,geometry,offset} of chunks){
     const mesh=new THREE.Mesh(geometry,figures);
     mesh.name=name;

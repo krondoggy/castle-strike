@@ -6,7 +6,7 @@ const dir=team=>team==='player'?-1:1;
 const losses=(rows,i)=>Math.min(8,Math.floor(((rows?.[i]?.losses||0)+
   (rows?.[i+1]?.losses||0)+(rows?.[i+2]?.losses||0))/5));
 
-// Fold the public casualty totals and the ten buildings' damage states into
+// Fold the public casualty totals and the buildings' damage states into
 // a compact cache key. Reconstruct the wear on load without saving decals.
 export function wearKey(state){
   const rows=state.muster?.ledger?.rows;
@@ -14,8 +14,10 @@ export function wearKey(state){
   for(const b of state.structures)key=key*4+damageStage(b);
   return key;
 }
-// At most 16 weapons/track marks and two patches per damaged building.
+// At most 16 weapons/track marks and two patches per damaged keep or tower.
 export const WEAR_LIMIT=36;
+// A gate can leave rubble across three bays and a crater at the center.
+export const WALL_WEAR_LIMIT=4*4;
 export function roadWear(state){
   const patches=[];
   const drop=(type,x,z,size,angle,stretch,alpha)=>patches.push({type,x,z,size,angle,stretch,alpha});
@@ -32,6 +34,13 @@ export function roadWear(state){
     const stage=damageStage(b);
     if(!stage)continue;
     const fort=b.kind==='castle',d=dir(b.team);
+    if(b.kind==='gate'){
+      for(let i=0;i<stage;i++){
+        drop('rubble',b.x-d*.9,b.z+(i-1)*26/3,5.3+stage*.93,d*(i-.5)*.58,1.13,.5+.15*stage);
+      }
+      if(stage>=2)drop('crater',b.x-d*2.8,b.z,5.2,d*.35,.92,.77);
+      continue;
+    }
     const x=b.x-d*(fort?4.8:1.3),z=b.z+(fort?3.6:-1.2*Math.sign(b.z));
     drop('rubble',x,z,(fort?7:4.5)+stage*1.45,d*.27,.9,.49+.16*stage);
     if(stage>=2)drop('crater',x-d*(fort?4.3:3),z-(fort?7:Math.sign(b.z)*.7),fort?7:4,d*.26,.81,.67);

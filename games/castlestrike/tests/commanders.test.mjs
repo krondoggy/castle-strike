@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resume, teams } from '../skirmish/lineup.js';
-import { pointOf } from '../skirmish/board.js';
-import { TROOPS, CARDS, FACTION } from '../skirmish/armies.js';
+import { pointOf, assignedFlank } from '../skirmish/board.js';
+import { TROOPS, CARDS, FACTION, covered } from '../skirmish/armies.js';
 import { LEGEND } from '../src/legends.js';
 import { AI_ORDERS, commandAI, commandStyle, personality, strategy } from '../skirmish/commanders.js';
 import { AI_TIERS } from '../skirmish/ai-tiers.js';
 import { lumberPrice } from '../skirmish/frontier.js';
+import { WAVE } from '../skirmish/campaign.js';
 
 test('Personality stays with a commander across marches and reloads and varies by seat and seed',()=>{
   const styles=new Set();
@@ -28,9 +29,9 @@ test('Personality stays with a commander across marches and reloads and varies b
 
 // Let the real shop execute an isolated AI decision on an established base.
 // All human seats prevent a second buyer from acting in the same test.
-function camp({faction='alliance',seed=3,seat=3,tier=1,keep=2,gold=1500,army}={}){
+function camp({faction='alliance',seed=3,seat=3,tier=1,keep=2,gold=1500,army,evolution=true}={}){
   const {edge,difficulty}=AI_TIERS[tier];
-  const g=teams({frontier:true,humans:[0,1,2,3,4,5],seed,edge,difficulty,
+  const g=teams({frontier:true,evolution,humans:[0,1,2,3,4,5],seed,edge,difficulty,
     allies:[faction],opponentFaction:faction});
   const s=g.state,m=s.muster,l=m.leaders[seat];
   l.gold=gold;l.lumber=500;l.houses=4;l.keep=keep;
@@ -55,6 +56,72 @@ function camp({faction='alliance',seed=3,seat=3,tier=1,keep=2,gold=1500,army}={}
   }
   return {s,l,decide};
 }
+
+function advanceWarning(side,opts={}){
+  const result=camp({seed:1,...opts});
+  const {s}=result;
+  s.wave=9;
+  s.muster.tick=10*WAVE-10;
+  delete s.muster.heroDraft;
+  s.muster.objective={kind:'shrine',wave:10,phase:'warning',side};
+  return result;
+}
+
+test('Public objective warnings steer new recruits on either bank without reading an unsent army',()=>{
+  for(const seat of [1,3])for(const side of ['north','south']){
+    const {s,l,decide}=advanceWarning(side,{seat,seed:seat===1?2:1,tier:0});
+    const foe=s.muster.leaders[seat===1?3:0];
+    Object.defineProperty(foe,'slots',{get(){throw Error('Unseen formation');}});
+    const order=decide();
+    assert.equal(order.type,'recruit');
+    assert.ok(assignedFlank(pointOf(order.slot,l.slots[order.slot]).z,s.muster.objective));
+  }
+});
+
+test('The last adjustment moves an entire screen for free without uprooting siege or engineers',()=>{
+  const {l,decide}=advanceWarning('north',{gold:0,army:[]});
+  const guard=l.slots[38]={id:'footman',rank:2};
+  const bow=l.slots[34]={id:'archer',rank:1};
+  const kit=l.slots[50]={id:'ballista',rank:1,siegeKit:'trebuchet'};
+  const crew=l.slots[54]={id:'ballista',rank:1,siegeKit:'crew'};
+  decide(10);
+  assert.equal(l.gold,0);
+  assert.equal(l.slots[8],guard);
+  assert.equal(l.slots[4],bow);
+  assert.ok(covered(l.slots,4));
+  assert.equal(l.slots[50],kit);
+  assert.equal(l.slots[54],crew);
+});
+
+test('Hard commanders press an open gate through the middle instead of chasing a shrine',()=>{
+  for(const tier of [0,1]){
+    const {s,l,decide}=advanceWarning('north',{tier,gold:0,army:[]});
+    s.control=-1;
+    s.structures.find(b=>b.team==='player'&&b.kind==='gate').hp=0;
+    const guard=l.slots[88]={id:'footman',rank:1};
+    l.slots[84]={id:'archer',rank:1};
+    l.slots[77]={id:'ballista',rank:1};
+    decide(10);
+    assert.equal(l.slots[tier?48:8],guard);
+  }
+});
+
+test('Ally orders override the flank and commanders skip marches that would arrive too late',()=>{
+  for(const mode of ['active','request','late','won','expired','no event']){
+    const {s,l,decide}=advanceWarning('south',{seat:1,seed:2,gold:0,army:['archer','footman']});
+    l.slots[52]={id:'ballista',rank:1};
+    const m=s.muster;
+    if(mode==='request')l.request={id:'guard',until:m.tick+20};
+    else if(mode==='no event')delete m.objective;
+    else if(mode==='late'){m.objective.phase='active';s.wave=11;m.tick=12*WAVE-10;}
+    else if(mode==='active'){m.objective.phase='active';s.wave=10;m.tick=11*WAVE-10;}
+    else m.objective.phase=mode;
+    const old=l.slots.slice();
+    decide(10);
+    if(mode==='active')assert.equal(l.slots[94],old[34]);
+    else assert.deepEqual(l.slots,old);
+  }
+});
 
 test('The four ally requests produce distinct paid reinforcements and lapse on schedule',()=>{
   const expected={attack:'knight',guard:'priest',siege:'ballista',counter:'spearman'};
@@ -118,9 +185,9 @@ test('The Emperor aims the battery at the less defended side of a castle',()=>{
   }
 });
 
-test('Each commander buys its own legendary engine and excludes it from Academy training',()=>{
+test('Each legacy commander buys its own legendary engine and excludes it from Academy training',()=>{
   for(const faction of FACTION){
-    const {l,decide}=camp({faction,keep:3,tier:0,army:TROOPS[faction].map(d=>d.id)});
+    const {l,decide}=camp({faction,evolution:false,keep:3,tier:0,army:TROOPS[faction].map(d=>d.id)});
     const legend=LEGEND[faction],order=decide();
     assert.equal(order.id,legend.id);
     assert.equal(l.gold,1500-legend.cost);

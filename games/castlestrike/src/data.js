@@ -1,5 +1,6 @@
 import { EXPANSION } from './recruits.js';
 import { LEGENDS, legendRules } from './legends.js';
+import { CHAMPIONS, championRules } from './champions.js';
 import { traitRules } from './traits.js';
 export const WAVE_INTERVAL = 25;
 // Warcraft III Direct Strike's economy: discrete shared paydays, modest mine income.
@@ -13,6 +14,7 @@ export const MINE_COOLDOWN = 90;
 export const ABILITY_RULES = Object.freeze(Object.fromEntries(Object.entries({
   ...traitRules,
   ...legendRules,
+  ...championRules,
   controlRecovery: { duration: 2 },
   shieldwall: { rangedReduction: 0.22 },
   skyhunter: { airDamageMultiplier: 1.35 },
@@ -145,7 +147,7 @@ const abilityCopy = {
 };
 for (const u of UNITS) if (abilityCopy[u.id]) u.abilityDescription = abilityCopy[u.id];
 
-export const UNIT_MAP = Object.freeze(Object.assign(Object.create(null), EXPANSION, LEGENDS, Object.fromEntries(UNITS.map(u => [u.id, u]))));
+export const UNIT_MAP = Object.freeze(Object.assign(Object.create(null), EXPANSION, LEGENDS, CHAMPIONS, Object.fromEntries(UNITS.map(u => [u.id, u]))));
 
 // A counter score counts declared matchup strengths; it is not a win probability.
 // Keep inspection, scouting and opponent recruitment on the same threat vocabulary.

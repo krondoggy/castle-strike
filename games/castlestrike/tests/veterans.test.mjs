@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { teams, resume, spent } from '../skirmish/lineup.js';
-import { REGULAR_CARDS as CARDS, profile } from '../skirmish/armies.js';
+import { REGULAR_CARDS as CARDS, CARDS as ALL_CARDS, profile } from '../skirmish/armies.js';
 import { inspectUnit } from '../skirmish/inspection.js';
 import { PATHS, benefits, veteran, modifyHits, cooldownOf } from '../skirmish/veterans.js';
 import { takeCasts, SPECIALS } from '../skirmish/specials.js';
@@ -21,9 +21,11 @@ const plan=(s,slot)=>inspectUnit(s,{commander:0,slot});
 const fund=(s,n=20000)=>{s.gold=s.muster.leaders[0].gold=n;};
 
 test('Every unit has two distinct paths with working casts, matching previews and save support',()=>{
-  assert.deepEqual(Object.keys(PATHS).sort(),Object.keys(CARDS).sort());
+  const profiles=Object.values(ALL_CARDS).filter(d=>!d.legendary);
+  assert.deepEqual(Object.keys(PATHS).sort(),profiles.map(d=>d.id).sort());
   const names=new Set();
-  for(const [id,d] of Object.entries(CARDS)){
+  for(const d of profiles){
+    const id=d.id;
     for(const branch of [1,2]){
       const v=veteran(id,branch);
       names.add(v.name);
@@ -32,7 +34,13 @@ test('Every unit has two distinct paths with working casts, matching previews an
       fund(s);
       const l=s.muster.leaders[0];
       l.keep=3;l.forge={haste:2,power:3,health:1};
-      buy(game,id,23);
+      if(d.baseHero){
+        // Additional heroes have no shop entry. Seed the same price basis
+        // for this legacy promotion-cost and deployment fixture.
+        l.slots[23]={id,rank:1};
+        l.gold-=d.cost;
+        s.gold=l.gold;
+      }else buy(game,id,23);
       promote(game,23);promote(game,23,branch);
       assert.equal(s.gold,20000-spent(l.slots[23]));
       const preview=plan(s,23);
@@ -59,7 +67,7 @@ test('Every unit has two distinct paths with working casts, matching previews an
       assert.equal(inspectUnit(restored.state,u.id).branch,branch);
     }
   }
-  assert.equal(names.size,120);
+  assert.equal(names.size,profiles.length*2);
 });
 
 test('Promotion is atomic, follows the recruit through swaps and leaves the current wave alone',()=>{

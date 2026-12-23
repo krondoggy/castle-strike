@@ -15,6 +15,24 @@ const troop=(slot=18,id='footman')=>({slot,id,rank:1});
 const first=()=>plan([troop(),troop(15,'archer')]);
 const make=options=>teams({frontier:true,teamSize:1,...options});
 const act=(g,cmd)=>assert.ok(g.command(cmd).ok,JSON.stringify(cmd));
+test('Workshop kits survive export, practice and automatic formation refits',()=>{
+  const g=make();
+  give(g);
+  act(g,{type:'keep'});
+  act(g,{type:'recruit',slot:40,id:'ballista',siegeKit:'ram'});
+  const leader=g.state.muster.leaders[0];
+  const layout=parseFormation(JSON.stringify(captureFormation(leader,'First through the wall')));
+  const practice=practiceBattle(teams,'horde',layout);
+  assert.equal(practice.state.muster.leaders[3].slots[40].siegeKit,'ram');
+  act(g,{type:'refit',slot:40,id:'crew'});
+  const wallet=leader.gold;
+  queueFormation(g.state,layout);
+  g.update(1);
+  assert.equal(leader.slots[40].siegeKit,'ram');
+  assert.equal(leader.gold,wallet);
+  assert.throws(()=>queueFormation(make({strongholds:false}).state,layout),/new Frontier/);
+  assert.throws(()=>parseFormation(JSON.stringify(plan([{...troop(),siegeKit:'ram'}]))),/loadout/);
+});
 function storage(){
   const values=new Map();
   return {getItem:key=>values.get(key)??null,setItem:(k,v)=>values.set(k,v)};

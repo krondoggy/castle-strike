@@ -1,5 +1,6 @@
 import { takeCasts } from './specials.js';
 import { drainBattleCues } from './battle-cues.js';
+import { mirrorDuel } from './duel-combat.js';
 
 // Both clients run the same simulation, including targeting tie breaks and
 // spawn order. Only the view changes. The eastern captain also edits a camp
@@ -18,7 +19,7 @@ const attack=e=>({...event(e),x:-e.x,tx:-e.tx});
 const fort=b=>({...b,id:otherId(b.id),team:otherTeam(b.team),x:-b.x,attackPose:pose(b.attackPose)});
 function fighter(u){
   const unit={...u,x:-u.x,heading:-u.heading,commander:otherSeat(u.commander),team:otherTeam(u.team),
-    targetId:otherId(u.targetId),attackPose:pose(u.attackPose),poisonTeam:otherTeam(u.poisonTeam)};
+    targetId:otherId(u.targetId),summonedBy:otherId(u.summonedBy),attackPose:pose(u.attackPose),poisonTeam:otherTeam(u.poisonTeam)};
   if(u.shieldSource)unit.shieldSource={id:otherId(u.shieldSource.id),team:otherTeam(u.shieldSource.team)};
   for(const key of ['poisons','slows','armorBreaks'])if(u[key]?.length)unit[key]=u[key].map(source);
   return unit;
@@ -72,6 +73,16 @@ export function perspective(s,seat,displayCopy=false){
   if(seat!==3)return Object.assign(view,s,{muster:{...m,leaders:m.leaders.slice(),log:m.log.slice()}});
   const ledger=mirrorLedger(m.ledger);
   const muster={...m,leaders:swapHalves(m.leaders),ledger,log:mirrorLog(m.log)};
+  if(m.forts)muster.forts=swapTeams(m.forts);
+  if(m.thickets)muster.thickets=m.thickets.map(p=>({...p,x:-p.x,team:otherTeam(p.team),commander:otherSeat(p.commander)}));
+  if(m.objective){
+    const o=m.objective;
+    muster.objective={...o,progress:-o.progress,playerDamage:o.enemyDamage,enemyDamage:o.playerDamage,
+      ...(o.winner?{winner:otherTeam(o.winner)}:{})};
+  }
+  if(m.objectiveHistory)muster.objectiveHistory=m.objectiveHistory.map(e=>({...e,winner:otherTeam(e.winner)}));
+  if(m.interlude?.kind==='duel')muster.interlude=mirrorDuel(m.interlude);
+  if(m.duels)muster.duels=m.duels.map(d=>({...d,winner:otherTeam(d.winner)}));
   if(m.humans)muster.humans=m.humans.map(otherSeat).sort((a,b)=>a-b);
   return Object.assign(view,s,{
     muster,faction:s.enemyFaction,enemyFaction:s.faction,control:-s.control,

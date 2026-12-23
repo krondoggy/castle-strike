@@ -152,6 +152,35 @@ export function paintCast(c,spell,age,scale,project,reduced=false,compact=false)
     if(id==='drummer'||unit.role==='siege'||unit.hero)for(let j=1;j<=3;j++)arc(p,size*t*j,.5);
   }
   switch(id){
+    case 'aurelia':
+      arc(p,.91,.94,side>0?-1.4:1.74,2.8);
+      beam(p,at(q,side*1.6,0),2);foes.forEach(a=>burst(a,6,1.1));break;
+    case 'cassian':
+      slash(q,1.55,1.9);arc(q,2.1*t,.44);foes.forEach(a=>burst(a,7,1.1,t));break;
+    case 'varka':
+      foes.forEach(a=>{flare(a,1.22);dots(a,8,1.05);beam(a,at(a,side*.4,-1.75*t),2);});
+      friends.forEach(a=>arc(a,.92,.46));break;
+    case 'drogan':
+      friends.forEach(ward);beam(p,q);burst(q,6,1.32);break;
+    case 'nyxara':
+      arc(q,2.2*t,.46);
+      foes.forEach(a=>{for(const d of [-1,1])path([at(a,.41*d,.38),at(a,.26*d,-1.8*t),at(a,0,.23)]);});break;
+    case 'vargul':
+      slash(q,side*1.25,1.52);beam(q,p,2,.95);flare(lerp(q,p,t),.91);break;
+    case 'faelan':
+      for(const d of [-1,1])path([p,at(p,d*.85,-.42),at(p,d*1.34,-1.45*t),at(p,d*1.04,-1.21*t)]);
+      foes.forEach(a=>burst(a,6,1.3));break;
+    case 'linnet':
+      foes.forEach(a=>{beam(p,a,1,.65);arc(a,1.2-.61*t,.45);dots(a,5,.87);});break;
+    case 'astrid':
+      foes.forEach(a=>{bolt(at(a,-side,-3.6),a);burst(a,5,1.64);});break;
+    case 'orrin':
+      for(let j=1;j<3;j++)arc(p,1.5*j*t,.52);
+      foes.forEach(a=>path([at(a,-.6,0),at(a,0,-.78),at(a,.6,0),at(a,0,.78),at(a,-.6,0)]));break;
+    case 'sera':
+      ward(p);beam(p,q);slash(q,-side*.65);slash(q,side*.65);break;
+    case 'cael':
+      friends.forEach(a=>{beam(at(a,0,-2.43),a);arc(at(a,0,-1.15*t),.79,.35);dots(a,5,.97);});break;
     case 'colossus':
       beam(p,q,3,.35);burst(q,14,2.45);arc(q,2.8*t,.48);arc(q,2.1*t,.48);break;
     case 'mammoth':

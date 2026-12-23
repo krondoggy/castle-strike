@@ -1,4 +1,5 @@
-import { teams } from './lineup.js';
+import { teams, matchTick } from './lineup.js';
+import { duelOrder } from './duel-combat.js';
 import { perspective, perspectiveAudio } from './perspective.js';
 
 // Public headline numbers. The static site reads them from the arena's origin.
@@ -38,13 +39,13 @@ export function replica(initial){
   const state=perspective(source,seat,true);
   let offset=0;
   function advance(tick){
-    while(source.muster.tick<tick&&source.status==='playing'){
-      simulation.update((tick-source.muster.tick)/10);
+    while(matchTick(source.muster)<tick&&source.status==='playing'){
+      simulation.update((tick-matchTick(source.muster))/10);
     }
-    if(source.muster.tick!==tick)throw Error('Battle clock out of sync.');
+    if(matchTick(source.muster)!==tick)throw Error('Battle clock out of sync.');
   }
   function sync(data){
-    if(data.after!==offset||!Number.isSafeInteger(data.tick)||data.tick<source.muster.tick)throw Error('Battle orders out of sync.');
+    if(data.after!==offset||!Number.isSafeInteger(data.tick)||data.tick<matchTick(source.muster))throw Error('Battle orders out of sync.');
     for(const order of data.orders){
       if(!Number.isSafeInteger(order.tick)||order.tick>data.tick)throw Error('Invalid order tick.');
       advance(order.tick);
@@ -58,15 +59,23 @@ export function replica(initial){
   // Purchases and placements need immediate feedback. Use the same rules
   // on a private copy of this camp while the server processes the input.
   // Never speculate about resource deliveries, wave timing or combat.
-  const camp=teams({frontier:true,faction:state.faction});
+  const camp=teams({frontier:true,faction:state.faction,teamSize});
   function preview(cmd){
+    const d=state.muster.interlude;
+    if(cmd.type==='duel')return d?.kind==='duel'?duelOrder(structuredClone(d),0,cmd):{ok:false,message:'Duel ended.'};
+    if(d&&cmd.type!=='hero')return {ok:false,message:'The battlefield is paused.'};
     const m=camp.state.muster;
     m.tick=state.muster.tick;
     camp.state.wave=state.wave;
     m.leaders[0]=structuredClone(state.muster.leaders[0]);
+    if(cmd.type==='reward'){
+      m.duels=structuredClone(state.muster.duels);
+      camp.state.structures=structuredClone(state.structures);
+    }
     const result=camp.command(cmd);
     if(result.ok){
       state.muster.leaders[0]=m.leaders[0];
+      if(cmd.type==='reward')state.muster.duels=m.duels;
       state.gold=m.leaders[0].gold;
       state.muster.log.push(m.log.pop());
     }
@@ -111,7 +120,9 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
     const action=leaving?'resign':pending.length?'order':'sync';
     let data;
     try{
-      data=await send(action,{id,after:game.offset,cmd:action==='order'?pending[0]:undefined});
+      const cmd=action==='order'?pending[0]:undefined;
+      const mirrored=seat===3&&cmd?.type==='duel'&&Number.isFinite(cmd.x);
+      data=await send(action,{id,after:game.offset,cmd:mirrored?{...cmd,x:-cmd.x}:cmd});
     }catch(error){
       if(error.status===401||error.status===404){
         finish({winner:null,reason:match.friendly?'Friend disconnected.':'Battle unavailable. Check the leaderboard for your result.'});

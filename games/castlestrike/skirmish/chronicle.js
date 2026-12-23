@@ -26,7 +26,7 @@ export function intervals(s){
       return {sent:before?.sent,value:before?.value,kills:delta('kills'),absorbed:delta('absorbed'),
         damage:(next?next[side]:last[k].damage)-e[side],healing:delta('healing')};
     });
-    return {wave:e.wave,time:e.time,end:next?.time??s.time,sides,pair:(e.wave-1)%teamSize(s),
+    return {wave:e.wave,time:e.time,replayTick:e.replayTick??Math.round(e.time*10),end:next?.time??s.time,sides,pair:(e.wave-1)%teamSize(s),
       falls:log.filter(f=>f.kind&&f.wave===e.wave)};
   });
 }
@@ -88,13 +88,15 @@ function waves(body,s,cinema){
     nav.querySelector('b').textContent='Wave '+r.wave+' · '+clock(r.time)+' – '+clock(r.end);
     nav.firstElementChild.disabled=!selected;
     nav.lastElementChild.disabled=selected===rounds.length-1;
+    const duel=s.muster.duels?.find(d=>d.wave===r.wave);
     details.innerHTML='<h3><strong>'+NAMES[r.pair]+'</strong>March<strong>'+NAMES[r.pair+3]+'</strong></h3>'+
       row('Troops sent','sent')+row('Army value (g)','value')+row('Damage','damage')+row('Healing','healing')+
       row('Absorbed','absorbed')+row('Kills','kills')+
+      (duel?'<p>Bridge duel · '+({player:'Victory',enemy:'Defeat',draw:'Draw'})[duel.winner]+'</p>':'')+
       r.falls.map(e=>'<p>'+clock(e.time)+' · '+(e.team==='player'?'West':'East')+' '+e.kind+' fell</p>').join('')+
       (cinema.available?'<button class="gold" id="watch-wave">Watch wave '+r.wave+'</button>':'');
     const watch=details.querySelector('#watch-wave');
-    if(watch)watch.onclick=()=>cinema.play(Math.round(r.time*10));
+    if(watch)watch.onclick=()=>cinema.play(r.replayTick);
   }
   rail.onclick=e=>{const b=e.target.closest('button');if(b)select([...rail.children].indexOf(b));};
   nav.onclick=e=>{const b=e.target.closest('button');if(b)select(selected+Number(b.dataset.shift));};

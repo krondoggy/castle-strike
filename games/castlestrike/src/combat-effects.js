@@ -1,8 +1,9 @@
 import * as THREE from '../vendor/three.module.js';
-import { geometry } from './unit-models.js';
+import { geometry, part, bake } from './model-parts.js';
 import { UNIT_MAP } from './data.js';
 import { COMBAT_STATUSES, activeStatuses } from './combat-status.js';
 import { bridgeHeight, isPreview } from './render-motion.js';
+import { meleeStyle } from './unit-animation.js';
 
 const clamp = n => Math.max(0,Math.min(1,n));
 const colors = { heal:'#9bffac',rally:'#ffd173',root:'#e7c597',stun:'#ffeaa2',poison:'#a1df62',slow:'#91e1ff',armorBreak:'#ffb079',revive:'#92eab3',meteor:'#ffb05f',collapse:'#e2be89',chain:'#c3eaff' };
@@ -16,12 +17,80 @@ const signature = {
   wyvern:'#b0fb39',frostwyrm:'#77deff',cryptfiend:'#e5baff',
 };
 const isProjectile = effect => effect.phase === 'release' || (effect.type === 'meteor' && effect.phase !== 'impact') || (!effect.phase && ['arrow','magic'].includes(effect.type));
-const isWide = id => ['ironmaw','blademaster','tauren','abomination'].includes(id);
+const {PI,sin,cos}=Math;
+const wide=new Set(['ironmaw','blademaster','tauren','abomination','briarhide','golem']);
+const combatant=e=>UNIT_MAP[e.unitId || e.sourceUnitId];
+// The engine places an impact at the victim's position. Use the attacker's
+// frozen position at contact for the swing, even if it turns before recovery.
+function bearing(e) {
+  const dx=(e.tx??e.x)-(e.sourceX??e.x),dz=(e.tz??e.z)-(e.sourceZ??e.z);
+  if (dx || dz) return Math.atan2(dz,dx);
+  return e.team==='enemy'?PI:0;
+}
+const weight=d=>d?.legendary?1.62:wide.has(d?.model)||d?.hero?1.22:d?.role==='cavalry'?1.1:1;
+const travel=t=>1-(1-t)**3;
+const traceAlpha=(t,reduced)=>reduced?.52*(1-t):.94*(1-t*t)*(1-t);
+const flightArc=kind=>kind==='siege'?4:kind==='arrow'?1.15:kind==='meteor'?0:.25;
+const bank=style=>style===2?.21:style===0?1.28:-style*1.36;
+
+// A fletched arrow needs a single draw and a single immutable mesh shape
+// shared across volleys. Its material still belongs to the individual shot.
+let arrowShape;
+function arrowGeometry(){
+  if(!arrowShape){
+    const parts=[];
+    part(parts,'cylinder','#f3c994',0,0,-.19,.092,1.22,.092,PI/2);
+    part(parts,'pyramid','#fffdf3',0,0,.6,.29,.42,.29,PI/2);
+    part(parts,'pyramid','#ffedbf',0,0,-.65,.22,.38,.22,PI/2);
+    arrowShape=bake(parts);
+  }
+  return arrowShape;
+}
+
+// Each ribbon tapers at both ends. Changing the transform, rather than
+// rebuilding the mesh, lets a whole melee line share a single instance layer.
+function bladeArc(){
+  const segments=18;
+  const geo=new THREE.RingGeometry(.8,1,segments,1,-1.1,2.2);
+  const p=geo.attributes.position;
+  for(let j=0;j<=segments;j++){
+    const radius=1-.18*sin(PI*j/segments);
+    p.setXY(j,p.getX(j+segments+1)*radius,p.getY(j+segments+1)*radius);
+  }
+  geo.userData.combatOwned=true;
+  return geo;
+}
+
+function drawSweep(group,e,t,reduced){
+  const d=combatant(e),style=meleeStyle(d?.model||e.unitId,e.attackIndex);
+  const thrust=style===0,overhead=style===2;
+  const k=reduced?.24:travel(t),size=weight(d)*(reduced?.73:1);
+  // Local +X points along the attack. Roll around it to distinguish the
+  // plane of a left or right cut from a falling hammer or a level jab.
+  group.rotation.set(bank(style),-bearing(e),0,'YXZ');
+  group.scale.setScalar(size);
+  for(const part of group.children){
+    const claw=part.userData.claw;
+    if(claw!==undefined){
+      const reach=1+.23*k;
+      part.rotation.set(0,0,thrust?-PI/2:.19-1.26*k);
+      part.position.set(thrust?-.48+k:-.86,thrust?.22:.16*claw,.18*claw);
+      part.scale.set(thrust?.24:reach,thrust?.87:reach*(overhead?.92:1.09),1);
+    }else{
+      const side=part.userData.side;
+      const angle=side===1?.63:-.39,dist=.15+k*(side===1?1.1:.83);
+      part.visible=!reduced;
+      part.position.set(dist*cos(angle),dist*sin(angle),side*.32*k);
+      part.rotation.set(0,-side*.32,angle);
+      part.scale.set(.14+.67*(1-k),.11,.1);
+    }
+  }
+}
 const impactRadius = (effect,kind) => effect.radius ? Math.min(9,effect.radius) : kind==='siege'?2.8:kind==='collapse'?4:1.05;
 const effectColor = (effect,kind,def) => colors[kind] || signature[def?.id] || (def?.abilityId==='frost'?'#9ce6ff':def?.faction==='undead'?'#b6e3ac':effect.team==='enemy'?'#ffaf78':'#9cddff');
 
 export function createCombatEffect(effect, quality='high', groundHeight=bridgeHeight) {
-  const group=new THREE.Group(),kind=effectKind(effect),def=UNIT_MAP[effect.unitId || effect.sourceUnitId];
+  const group=new THREE.Group(),kind=effectKind(effect),def=combatant(effect);
   const color=effectColor(effect,kind,def);
   const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide});
   // Both faces use the same unlit color. Rings and sparks need no separate
@@ -36,7 +105,7 @@ export function createCombatEffect(effect, quality='high', groundHeight=bridgeHe
   };
   group.userData={kind,projectile:isProjectile(effect),phase:effect.phase,quality};
   if(effect.phase==='windup') {
-    ring(.65,.045);group.userData.mode='windup';
+    ring(.45,.075);group.userData.mode='windup';
   } else if(isProjectile(effect)) {
     group.userData.mode='projectile';
     if(def?.id==='cryptfiend'){
@@ -47,12 +116,18 @@ export function createCombatEffect(effect, quality='high', groundHeight=bridgeHe
       add('rock',[width,width,1.53]);
       if(quality==='high')for(const d of [-1,1])add('rock',[.14,.14,.85],[d*.156,0,-.418]);
     }else if(kind==='arrow'){
-      const shaft=add('cylinder',[.055,1.1,.055],[0,0,0],new THREE.MeshBasicMaterial({color:'#d9bd88'}));shaft.rotation.x=Math.PI/2;
-      const tip=add('cone',[.17,.33,.17],[0,0,.65],new THREE.MeshBasicMaterial({color:'#e8eee2'}));tip.rotation.x=Math.PI/2;
+      material.vertexColors=true;
+      material.color.lerp(new THREE.Color(0xffffff),.64);
+      group.add(new THREE.Mesh(arrowGeometry(),material));
     } else {
       const size=kind==='meteor'?.95:kind==='siege'?.48:.29;
       add(kind==='siege'?'rock':'sphere',[size*2,size*2,size*2]);
-      if(quality==='high') for(let i=1;i<=3;i++)add('sphere',[size*(1-i*.2),size*(1-i*.2),size*1.8],[0,0,-i*size*1.1]);
+      if(quality==='high'){
+        // One tapered wake replaces three separate beads behind a spell.
+        const wake=add('cone',[size*1.28,size*4.6,size*1.28],[0,0,-size*2.3]);
+        wake.rotation.x=-PI/2;
+        wake.userData.wake=size*4.6;
+      }
     }
   } else if((kind==='chain'||kind==='heal') && Math.hypot(effect.tx-effect.x,effect.tz-effect.z)>.05) {
     group.userData.mode='link';
@@ -72,14 +147,13 @@ export function createCombatEffect(effect, quality='high', groundHeight=bridgeHe
     ring(.95,.045);
   } else if(kind==='melee') {
     group.userData.mode='sweep';
-    const wide=isWide(def?.id);
     const slashes=quality==='high'&&def?.id==='ghoul'?3:1;
+    const ribbon=bladeArc();
     for(let i=0;i<slashes;i++){
-      const swipe=ring(wide?1.28:.929,wide?.152:.118,-.43* Math.PI,wide?Math.PI:Math.PI*.685);
-      swipe.rotation.x=wide?-1.227:-.624;
-      swipe.position.y=i*.234;
+      const swipe=new THREE.Mesh(ribbon,material);
+      swipe.userData.claw=i-(slashes-1)/2;group.add(swipe);
     }
-    if(quality==='high')for(const d of [-1,1])add('rock',[.125,.882,.123]).rotation.z=d*.732;
+    if(quality==='high')for(const d of [-1,1])add('rock').userData.side=d;
   } else {
     group.userData.mode='impact';
     const radius=impactRadius(effect,kind);
@@ -91,10 +165,12 @@ export function createCombatEffect(effect, quality='high', groundHeight=bridgeHe
 }
 
 export function updateCombatEffect(group,effect,time,reducedMotion=false,groundHeight=bridgeHeight) {
-  const progress=clamp(1-effect.life/(effect.maxLife||1)),{mode,kind}=group.userData;
+  // A cached pose can be used by several weapons within the same frame.
+  const progress=clamp(1-effect.life/(effect.maxLife||1)),{mode}=group.userData,kind=effectKind(effect);
   const tx=effect.tx??effect.x,tz=effect.tz??effect.z;
+  let opacity=Math.min(.9,effect.life/Math.min(.24,effect.maxLife||1));
   if(mode==='projectile'){
-    const arc=kind==='siege'?4:kind==='arrow'?1.15:kind==='meteor'?0:.25;
+    const arc=flightArc(kind);
     const sy=(effect.sourceY||1.5)+groundHeight(effect.x,effect.z),ty=(effect.targetY||1.5)+groundHeight(tx,tz);
     // A constant downward acceleration gives the projectile the same apex
     // and arrival time. Aim along its tangent so bolts rise nose-first.
@@ -102,33 +178,131 @@ export function updateCombatEffect(group,effect,time,reducedMotion=false,groundH
     group.position.set(effect.x+(tx-effect.x)*progress,y,effect.z+(tz-effect.z)*progress);
     const dy=kind==='meteor'?-13:ty-sy+4*arc*(1-2*progress);
     group.lookAt(group.position.x+tx-effect.x,y+dy,group.position.z+tz-effect.z);
+    // Stay visible right up to the impact frame. A short flight may be
+    // just one simulation tick, shorter than the old generic fade.
+    opacity=.98;
+    for(const child of group.children)if(child.userData.wake){
+      const reach=child.userData.wake*clamp(progress*effect.maxLife/.075);
+      child.position.z=-reach/2;child.scale.y=reach;
+      child.visible=reach>0&&!reducedMotion;
+    }
   }else if(mode==='sweep'){
-    const d=effect.team==='enemy'?-1:1;
     group.position.set(tx,groundHeight(tx,tz)+(effect.targetY||1.5),tz);
-    group.rotation.y=(d<0?Math.PI:0)+(reducedMotion?0:progress-.5);
-    group.rotation.z=reducedMotion?0:d*(.54-progress*1.153);
-    group.scale.setScalar(reducedMotion?.88:.59+.67*progress);
+    drawSweep(group,effect,progress,reducedMotion);
+    opacity=traceAlpha(progress,reducedMotion);
   }else if(mode==='link')group.position.set(effect.x,groundHeight(effect.x,effect.z)+.15,effect.z);
   else if(mode==='target')group.position.set(tx,(effect.targetY>3?effect.targetY-1:0)+groundHeight(tx,tz)+.16,tz);
   else if(mode==='windup'){
-    group.position.set(effect.x,groundHeight(effect.x,effect.z)+.1,effect.z);group.scale.setScalar(.65+progress*.3);
+    // A very brief gather on the attacking side replaces a full ring
+    // pulsing under every pair of feet throughout the windup.
+    const angle=bearing(effect),amount=reducedMotion?0:clamp((progress-.5)*2);
+    const reach=kind==='melee'?.54:.85;
+    group.position.set(effect.x+cos(angle)*reach,groundHeight(effect.x,effect.z)+(effect.sourceY||1.5),effect.z+sin(angle)*reach);
+    group.rotation.y=-angle;
+    group.scale.setScalar(1-.65*amount);
+    group.children[0].visible=amount>0;
+    opacity=amount*(kind==='melee'?.29:.58);
+  }else if(effect.phase==='impact'&&(kind==='arrow'||kind==='bolt')&&!effect.radius){
+    // Break at the projectile's true contact height, including air units.
+    // Sparks peel away in a small fan in the direction of travel.
+    const k=reducedMotion?.25:travel(progress),size=kind==='arrow'?.77:1;
+    group.position.set(tx,groundHeight(tx,tz)+(effect.targetY||1.5),tz);
+    group.rotation.y=-bearing(effect);
+    group.scale.setScalar(size);
+    const ring=group.children[0];
+    ring.rotation.set(.15,1.03,0);
+    ring.scale.setScalar(.19+.48*k);
+    for(const child of group.children)if(child.userData.particle!==undefined){
+      const i=child.userData.particle,a=(i-1)*.87,d=(.18+.96*k)*(i===1?1:.75);
+      child.position.set(cos(a)*d,sin(a)*d+.12*k-.42*progress*progress,(i-1)*.41*k);
+      child.rotation.set(0,(1-i)*.4,a);
+      child.scale.set(.48-.38*k,.09,.09);
+      child.visible=!reducedMotion;
+    }
+    opacity=traceAlpha(progress,reducedMotion);
   }else{
+    const burst=kind==='siege'||kind==='meteor'||kind==='collapse';
     group.position.set(tx,(effect.targetY>3?effect.targetY-1:0)+groundHeight(tx,tz)+.18,tz);
+    group.rotation.y=0;
     const radius=group.userData.radius||1;
-    const scale=reducedMotion?radius:radius*(.45+progress*.55);
+    const scale=reducedMotion?radius:radius*(burst?.26+.74*travel(progress):.45+progress*.55);
     group.scale.setScalar(scale);
-    group.children.forEach(child=>{
-      if(child.userData.particle!==undefined){const i=child.userData.particle,a=i*2.399;child.position.set(Math.cos(a)*progress,.2+Math.sin(progress*Math.PI)*.6,Math.sin(a)*progress);child.visible=!reducedMotion;}
-    });
+    const ring=group.children[0];
+    ring.scale.setScalar(1);ring.rotation.set(-PI/2,0,0);
+    for(const child of group.children)if(child.userData.particle!==undefined){
+      const i=child.userData.particle,a=i*2.399;
+      if(burst){
+        const r=radius*progress*(.78+.26*cos(i*17));
+        const height=.11+progress*(radius*(1.85+.62*sin(i*29))-2.6*radius*progress);
+        child.position.set(cos(a)*r/scale,Math.max(0,height)/scale,sin(a)*r/scale);
+        child.rotation.set(a+8*progress,progress*4,a-11*progress);
+        child.scale.setScalar((.29+.09*cos(a))*radius/scale*(1-progress));
+      }else{
+        child.position.set(cos(a)*progress,.2+sin(progress*PI)*.6,sin(a)*progress);
+        child.rotation.set(0,0,0);child.scale.set(.17,.24,.17);
+      }
+      child.visible=!reducedMotion;
+    }
+    if(burst)opacity=.84*(1-progress)**2;
   }
-  const opacity=mode==='windup'?.22:Math.min(.9,effect.life/Math.min(.24,effect.maxLife||1));
-  group.traverse(child=>{if(child.material?.transparent)child.material.opacity=opacity;});
+  for(const child of group.children)if(child.material?.transparent)child.material.opacity=opacity;
 }
 
 export function disposeCombatEffect(group) {
   const materials=new Set(),geometries=new Set();
   group.traverse(child=>{if(child.material)materials.add(child.material);if(child.geometry?.userData.combatOwned)geometries.add(child.geometry);});
   materials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());
+}
+
+// Match the fallback camera's 3/4-depth, .64-height projection. Draw
+// projectile silhouettes on the tangent and cuts in their weapon plane.
+export function drawFallbackStrike(c,e,p,s,reduced){
+  const kind=effectKind(e),flight=isProjectile(e),blade=kind==='melee';
+  const shot=kind==='arrow'||kind==='bolt';
+  if(!blade&&!shot || !flight&&e.phase!=='impact' || shot&&!flight&&e.radius)return false;
+  const d=combatant(e),t=clamp(1-e.life/(e.maxLife||1));
+  const ty=e.targetY||1.5;
+  c.save();
+  c.fillStyle=effectColor(e,kind,d);
+  if(flight){
+    const sy=e.sourceY||(e.sourceKind==='gate'?3.1:1.5),arc=flightArc(kind);
+    const lift=sy+(ty-sy)*t+4*arc*t*(1-t),dy=(ty-sy)+4*arc*(1-2*t);
+    c.translate(p.x,p.y-.64*s*lift);
+    c.rotate(Math.atan2(.75*((e.tz??e.z)-e.z)-.64*dy,(e.tx??e.x)-e.x));
+    c.scale(Math.max(s,5),Math.max(s,5));
+    if(kind==='arrow'){
+      c.fillRect(-.86,-.06,1.28,.12);
+      c.fillStyle='#fff5d4';c.beginPath();c.moveTo(.78,0);c.lineTo(.29,-.17);c.lineTo(.29,.17);c.fill();
+    }else{
+      const length=reduced?0:1.65*clamp(t*e.maxLife/.075);
+      c.beginPath();c.moveTo(-length,0);c.arc(0,0,.31,-PI/2,PI/2);c.fill();
+      c.fillStyle='#fff9e5';c.beginPath();c.arc(0,0,.13,0,2*PI);c.fill();
+    }
+  }else{
+    const k=reduced?.24:travel(t),a=bearing(e);
+    c.translate(p.x,p.y-.64*s*ty);c.scale(s,s);
+    c.globalAlpha=traceAlpha(t,reduced);
+    if(blade){
+      const style=meleeStyle(d?.model||e.unitId,e.attackIndex),tilt=bank(style);
+      const size=weight(d)*(reduced?.73:1);
+      c.transform(cos(a),.75*sin(a),-sin(a)*sin(tilt),.75*cos(a)*sin(tilt)-.64*cos(tilt),0,0);
+      c.scale(size,size);
+      c.translate(style===0?-.48+k:-.86,style===0?.22:0);
+      c.rotate(style===0?-PI/2:.19-1.26*k);
+      c.scale(style===0?.24:1+.23*k,style===0?.87:1+.23*k);
+      c.beginPath();c.arc(0,0,1,-1.1,1.1);
+      c.quadraticCurveTo(1.2,0,cos(1.1),-sin(1.1));c.fill();
+    }else{
+      c.rotate(Math.atan2(.75*sin(a),cos(a)));
+      c.beginPath();c.arc(0,0,.36-.21*k,0,2*PI);c.fill();
+      if(!reduced)for(let i=-1;i<=1;i++){
+        c.beginPath();c.moveTo(.24*k,i*.41*k-.11);c.lineTo(.23+k,i*.65*k);
+        c.lineTo(.24*k,i*.41*k+.11);c.fill();
+      }
+    }
+  }
+  c.restore();
+  return true;
 }
 
 // These buffers are sized for the biggest possible battle. Upload only the
@@ -179,11 +353,11 @@ export class ImpactBatches {
     for(const mesh of this.layers.values())mesh.count=0;
   }
   add(effect,quality,time,reducedMotion,groundHeight) {
-    const kind=effectKind(effect),def=UNIT_MAP[effect.unitId || effect.sourceUnitId];
+    const kind=effectKind(effect),def=combatant(effect);
     let style;
     if(effect.phase==='windup')style='windup';
     else if(effect.phase!=='impact')return false;
-    else if(kind==='melee')style=isWide(def?.id)?'wide':def?.id==='ghoul'?'claws':'sweep';
+    else if(kind==='melee')style=def?.id==='ghoul'?'claws':'sweep';
     else if(kind==='bolt'||kind==='arrow')style='hit';
     else if(kind==='siege'||kind==='meteor')style='burst';
     else return false;

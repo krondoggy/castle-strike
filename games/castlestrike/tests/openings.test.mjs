@@ -92,7 +92,8 @@ test('Inactive picks never change a smaller draw and online captains keep the as
 test('Defense warnings start with new hits, prioritize a castle, and expire by game time',()=>{
   const watch=watchDefenses();
   const structures=teams({frontier:true}).state.structures;
-  const [castle,forward,,inner,,east]=structures;
+  const [castle,forward,,inner]=structures;
+  const east=structures.find(b=>b.team==='enemy'&&b.kind==='castle');
   forward.hp=100;
   assert.deepEqual(watch(structures,10),{});
   forward.hp=80;
@@ -107,6 +108,11 @@ test('Defense warnings start with new hits, prioritize a castle, and expire by g
   assert.equal(watch(structures,15).enemy,undefined);
   assert.equal(watch(structures,17).player,inner);
   assert.deepEqual(watch(structures,18),{});
+  const gate=structures.find(b=>b.id==='enemy-gate-outer');
+  gate.hp--;
+  assert.equal(defenseLabel(watch(structures,19).enemy),'Outer gate under attack');
+  gate.hp=0;
+  assert.equal(defenseLabel(watch(structures,20).enemy),'Outer gate breached');
 });
 
 test('Recruit estimates respect a pending transfer and exclude the instant of deployment',()=>{

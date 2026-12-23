@@ -1,28 +1,70 @@
-import { ARMIES, CARDS } from './armies.js';
+import { ARMIES, CARDS, HERO_OPTIONS } from './armies.js';
+import { portrait } from './cards.js';
 import { HEROES, FORMS, nextHeroStage, capstone, heroPath } from './heroes.js';
 import { paintHero } from './regalia.js';
 import { benefits } from './veterans.js';
+import { spellList, laneBasics } from './spellbook.js';
+import { createTalentTree } from './talent-tree.js';
+import { AURAS } from './commander-auras.js';
 
 const $=id=>document.getElementById(id);
 const roman=['','I','II','III'];
-export function initHeroes({show,order,leader}){
+export function showLaneAura(node,id,enabled){
+  const aura=enabled&&AURAS[id];
+  node.hidden=!aura;
+  node.innerHTML=aura?'<small>Lane aura · '+aura.radius+'m</small><strong>'+aura.name+'</strong> <span>'+aura.text+'</span>':'';
+}
+export function initHeroes({show,order,leader,practice,match}){
   const panel=$('hero-panel'),tiers=$('hero-tiers'),forms=$('hero-forms'),adopt=$('hero-adopt');
-  let id,branch,leaf,stamp;
-  const owner=()=>{const l=leader();return l?.faction===CARDS[id].faction?l:null;};
+  const aura=document.createElement('div');
+  aura.className='lane-aura';
+  forms.after(aura);
+  let id,branch,leaf,stamp,evolution;
+  const owner=()=>{const l=leader();return l?.faction===CARDS[id].faction&&(!l.heroChoice||l.heroChoice===id)?l:null;};
+  const tree=createTalentTree({panel,match,owner,order,spells});
+  function spells(h,build){
+    const cadence='Once per march after '+(build?.[4]===1?2:3)+' attacks.';
+    $('hero-power').innerHTML='<div><small>'+(build?'Lane':'Legendary')+' ultimate</small><h3>'+h.name+'</h3></div>'+
+      '<p>'+h.text+' <em>'+cadence+'</em></p>';
+    $('hero-spellbook').innerHTML='<summary>Spells · Lane &amp; duel</summary><div class="spell-chapter">'+
+      '<h3>Lane · Automatic</h3>'+laneBasics(id,build)+
+      '<p>Heroes move and cast independently. Basic spells use lane damage and cooldowns. '+h.name+' unlocks on the third march.</p>'+
+      (build?'<p class="talent-power">'+h.text+' '+cadence+'</p>':'')+
+      '<h3>Bridge · Direct control</h3>'+spellList(id,build)+
+      '<p>Basic attacks fire automatically. Aim and cast your spells. Dash with Space to dodge an attack.</p></div>';
+  }
   function open(unit){
     const h=HEROES[unit],d=CARDS[unit];
-    if(!h||!d?.hero||panel.open)return;
+    if(!h||!d?.hero||panel.open&&$('menu').hidden)return;
     id=unit;stamp=null;branch=leaf=0;
     const l=owner(),p=l?.slots.find(p=>p?.id===id);
     panel.dataset.house=d.faction;
     panel.querySelector('.crest').className='crest '+d.faction;
     $('hero-name').textContent=d.name;
     $('hero-house').textContent=ARMIES[d.faction].name+' · '+h.title;
+    const bench=$('hero-bench');
+    bench.hidden=$('hero-practice').hidden=$('menu').hidden;
+    showLaneAura(aura,id,!bench.hidden||match?.()?.muster?.battlePlans);
+    if(!bench.hidden){
+      bench.innerHTML=HERO_OPTIONS[d.faction].map(t=>'<button type="button" data-preview="'+t.id+
+        '" aria-pressed="'+(t.id===unit)+'"><span>'+portrait(t.id)+'</span>'+t.name+'</button>').join('');
+    }
     forms.innerHTML=[1,2,3].map(stage=>'<div><canvas width="246" height="246" aria-hidden="true"></canvas>'+
       '<b>'+FORMS[stage]+'</b><small>March '+roman[stage]+(stage===3?'+':'')+'</small></div>').join('');
     [...forms.children].forEach((node,i)=>paintHero(node.firstChild,id,i+1,p||{}));
-    $('hero-power').innerHTML='<div><small>Legendary ultimate</small><h3>'+h.name+'</h3></div>'+
-      '<p>'+h.text+' <em>Once per march after 3 attacks.</em></p>';
+    $('hero-spellbook').open=false;
+    evolution=!bench.hidden||!!match?.()?.muster?.evolution;
+    panel.classList.toggle('evolution',evolution);
+    if(evolution)tree.open(id,!bench.hidden);
+    else legacy(h,l);
+    render();
+    if(!panel.open)show(panel);
+    panel.querySelector('.hero-scroll').scrollTop=0;
+    if(evolution&&!adopt.hidden)tiers.scrollIntoView({block:'nearest'});
+  }
+  function legacy(h,l){
+    spells(h);
+    adopt.textContent='Lock path';
     function nodes(list,stage){
       return '<fieldset><legend>'+roman[stage]+' · '+(stage===2?'Choose a talent':'Enhance the ultimate')+'</legend>'+
         '<div>'+list.map((t,i)=>'<button type="button" data-stage="'+stage+'" data-node="'+(i+1)+'">'+
@@ -32,19 +74,22 @@ export function initHeroes({show,order,leader}){
     const current=l?.heroTalents;
     if(current)[branch,leaf]=current;
     else branch=1;
-    render();
-    show(panel);
-    panel.querySelector('.hero-scroll').scrollTop=0;
   }
+  $('hero-practice').onclick=()=>practice(id,tree.sample());
+  $('hero-bench').onclick=e=>{
+    const b=e.target.closest('[data-preview]');
+    if(b&&b.dataset.preview!==id)open(b.dataset.preview);
+  };
   function render(){
-    const l=owner(),owned=l?.slots.some(p=>p?.id===id),locked=l?.heroTalents;
+    const l=owner(),owned=l?.heroChoice===id||l?.slots.some(p=>p?.id===id),locked=l?.heroTalents;
     if(locked)[branch,leaf]=locked;
     const stage=owned?nextHeroStage(l):0;
-    stamp=[stage,locked].join('/');
+    stamp=evolution?tree.stamp(stage):[stage,locked].join('/');
     [...forms.children].forEach((node,i)=>{
       node.classList.toggle('next',i+1===stage);
       node.classList.toggle('passed',i+1<stage);
     });
+    if(evolution){tree.render();return;}
     for(const [j,group] of [...tiers.children].entries()){
       group.hidden=j!==0&&j!==branch;
       for(const b of group.querySelectorAll('button')){
@@ -54,7 +99,7 @@ export function initHeroes({show,order,leader}){
     }
     adopt.hidden=!owned||!!locked;
     adopt.disabled=!leaf;
-    const next=stage?'Next march · '+FORMS[stage]:'Preview · Recruit at Keep III';
+    const next=stage?'Next march · '+FORMS[stage]:'Preview · Free at wave 5';
     $('hero-next').innerHTML='<b>'+next+'</b><span>'+(locked?
       heroPath(id,locked).name+' → '+capstone(id,locked).name+' · Locked':
       owned?'Free choice · Permanent this match.':'Tap the recruited hero card to lock a path.')+'</span>';
@@ -62,10 +107,12 @@ export function initHeroes({show,order,leader}){
   function refresh(){
     if(!panel.open)return;
     const l=owner();
-    const owned=l?.slots.some(p=>p?.id===id);
-    if([owned?nextHeroStage(l):0,l?.heroTalents].join('/')!==stamp)render();
+    const owned=l?.heroChoice===id||l?.slots.some(p=>p?.id===id);
+    const stage=owned?nextHeroStage(l):0;
+    if((evolution?tree.stamp(stage):[stage,l?.heroTalents].join('/'))!==stamp)render();
   }
   tiers.onclick=e=>{
+    if(evolution){tree.choose(e.target);return;}
     const b=e.target.closest('button[data-node]');
     if(!b||b.disabled)return;
     if(b.dataset.stage==='2'){
@@ -75,6 +122,7 @@ export function initHeroes({show,order,leader}){
     render();
   };
   adopt.onclick=()=>{
+    if(evolution){tree.confirm();return;}
     if(!leaf||adopt.disabled)return;
     if(order('talent',{id,branch,capstone:leaf}))panel.close();
   };

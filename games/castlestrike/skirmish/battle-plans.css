@@ -1,0 +1,79 @@
+.order-mark{display:inline-block;flex:none;width:16px;height:16px;stroke:var(--order,#f5d698);fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vertical-align:middle}
+.order-mark[data-order=hold]{--order:#84d9ff}
+.order-mark[data-order=flank]{--order:#94f8b0}
+.order-mark[data-order=escort]{--order:#e3b3ff}
+.order-mark[data-order=aggressive]{--order:#ff977e}
+.order-mark[data-order=siege]{--order:#ffc764}
+#intel-list .seen-orders{display:flex;flex-wrap:wrap;gap:4px 8px;color:#ffe3a0}
+#intel-list button .seen-orders span{display:inline-flex;align-items:center;gap:4px;max-width:none}
+#intel-list .seen-orders .order-mark{width:13px;height:13px}
+#arena #field #board .square.occupied svg.order-mark{
+  position:absolute;top:-24%;left:-25%;bottom:auto;width:clamp(11px,1.2vw,17px);height:auto;
+  background:#11151cea;box-shadow:0 0 0 1px #000b;border:1px solid var(--order);stroke-width:2.4;stroke:var(--order);
+  padding:0;z-index:2;fill:none;border-radius:2px;aspect-ratio:1;transform:none
+}
+#arena #field #board .square.occupied.aura-target:after{
+  border-color:#9cf5ff;box-shadow:inset 0 0 10px #52deff88,0 0 7px #37c5e6
+}
+#arena #line #tactic-order{display:inline-flex;align-items:center;gap:4px;color:#fff0b0;border-color:#c79748}
+#arena #line #tactic-order[hidden],#battle-plan label[hidden]{display:none}
+#arena #line header:has(#tactic-order:not([hidden])) #line-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#arena #line header:has(#tactic-order:not([hidden])) button{flex:none}
+body dialog#battle-plan[open]{
+  padding:17px;width:min(570px,95vw);max-width:95vw;max-height:92dvh;overflow:auto;color:#f3dfb6;
+  background:radial-gradient(ellipse at 70% -40%,var(--edge),transparent 60%),linear-gradient(#191c24ef,#100f15f7),url(../assets/ui/stone-grain.svg);
+  border:2px solid #b1884d;box-shadow:0 0 0 3px #211910,inset 0 0 0 3px #3a2c20,0 16px 65px #000d;
+  border-radius:2px;text-align:left;text-shadow:0 2px 2px #000;box-sizing:border-box;overscroll-behavior:contain
+}
+body #battle-plan header{display:flex;position:relative;align-items:center;gap:12px;text-align:left;margin-bottom:10px}
+#battle-plan header>div:nth-child(2){flex:1;min-width:0}
+#battle-plan header small{font:700 11px system-ui;text-transform:uppercase;letter-spacing:.12em;color:var(--shine)}
+#battle-plan .order-portrait{width:49px;aspect-ratio:1;position:relative;flex:none;outline:1px solid var(--metal);box-shadow:0 0 0 3px #12100f}
+#battle-plan .art{position:absolute;inset:0}
+#battle-plan h2{font:800 clamp(18px,3vw,25px)/1.12 var(--serif);margin:2px 0 0;color:#ffe3a0;text-align:left}
+body #battle-plan header button.close{position:static;flex:none;margin:0;width:36px;height:36px;min-height:0;padding:0}
+#battle-plan label{display:flex;align-items:center;gap:7px;margin:0 0 9px;font:700 13px system-ui;color:#ffe9b7;cursor:pointer}
+#battle-plan label small{color:var(--shine);font:inherit}
+#battle-plan input{width:17px;height:17px;accent-color:#fac467;cursor:pointer;margin:2px}
+#battle-plan .order-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+body dialog#battle-plan .order-list button{
+  display:flex;align-items:flex-start;text-align:left;gap:9px;margin:0;padding:12px 10px;height:auto;min-width:0;
+  border-radius:2px;border:1px solid #786043;box-shadow:inset 0 1px 2px #ffffff13;
+  background:linear-gradient(135deg,#303038,#1f1e25);color:#ffe5ae;letter-spacing:0;white-space:normal;text-transform:none
+}
+#battle-plan .order-list b{display:block;font:800 16px/1.2 var(--serif);margin-bottom:4px}
+#battle-plan .order-list small{display:block;color:#e4dbce;font:500 12px/1.35 system-ui}
+#battle-plan .order-mark{width:26px;height:26px;padding:2px;box-sizing:border-box;filter:drop-shadow(0 2px 2px #000)}
+body dialog#battle-plan .order-list button[aria-pressed=true]{
+  border-color:#fcdf86;background:linear-gradient(125deg,#1b5469,#12304a);box-shadow:inset 0 0 8px #4fceff35
+}
+#battle-plan .order-list [aria-pressed=true] b:after{content:' ✓';color:#ffdd70}
+body dialog#battle-plan .order-list button:is(:hover,:focus-visible){border-color:#f5d796;filter:brightness(1.16)}
+#plan-bonuses{margin-top:12px;padding-top:4px;border-top:1px solid #97794c}
+#battle-plan #plan-bonuses p{font:500 12px/1.42 system-ui;color:#ddd2bb;text-align:left;margin:6px 0 0}
+#plan-bonuses b{color:#fbd68d;margin-right:4px}
+#plan-bonuses p+p b{color:#a1e9f9}
+@media(max-width:560px),(max-height:530px){
+  #arena #line #tactic-order{padding-inline:5px}
+  #arena #line #tactic-order .order-mark{width:12px;height:12px}
+  #arena #command #line header:has(#tactic-order:not([hidden])) #line-title{flex:1;min-width:0;display:block}
+  body dialog#battle-plan[open]{padding:11px;max-height:95dvh}
+  #battle-plan .order-list{gap:4px}
+  #battle-plan .order-list b{font-size:14px;margin:0 0 2px}
+  #battle-plan .order-list small,#battle-plan #plan-bonuses p{font-size:11px;line-height:1.25}
+  body dialog#battle-plan .order-list button{gap:6px;padding:7px}
+  #battle-plan .order-mark{width:21px;height:21px}
+  #battle-plan .order-portrait{width:35px}
+  #plan-bonuses{margin-top:7px;padding-top:1px}
+}
+@media(max-width:490px) and (orientation:portrait){
+  #battle-plan .order-list{grid-template-columns:1fr}
+  body dialog#battle-plan .order-list button{align-items:center;padding:6px 8px;gap:10px}
+  #battle-plan .order-mark{width:25px;height:25px}
+}
+@media(max-height:445px) and (min-width:640px){
+  body dialog#battle-plan[open]{width:min(775px,96vw)}
+  #battle-plan .order-list{grid-template-columns:repeat(3,1fr)}
+  #battle-plan header{margin-bottom:4px}
+  #battle-plan label{margin-bottom:5px}
+}

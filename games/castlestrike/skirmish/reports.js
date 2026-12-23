@@ -1,4 +1,5 @@
 import { CARDS, ARMIES } from './armies.js';
+import { OBJECTIVES } from './objectives.js';
 import { NAMES, COLORS, earnings, keepName, activeSeats, teamSize } from './lineup.js';
 import { impact, armyInfo } from './ledger.js';
 import { PATHS, benefits, veteran, veteranStats, cooldownOf } from './veterans.js';
@@ -6,7 +7,12 @@ import { SPECIALS, LESSONS } from './specials.js';
 import { ranges } from './ranges.js';
 import { portrait,frame } from './cards.js';
 import { typeIcon } from '../src/unit-types.js';
-import { HEROES, FORMS, heroPath, capstone } from './heroes.js';
+import { FORMS, heroPath, capstone } from './heroes.js';
+import { fighterKit, laneUltimate, options } from './evolution.js';
+import { REWARDS } from './duel-rewards.js';
+import { WAVE } from './campaign.js';
+import { TACTICS } from './battle-plans.js';
+import { BASICS, laneCooldown } from './lane-spells.js';
 
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const stamp=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');
@@ -16,16 +22,22 @@ const reduced=(t,k)=>t.reduce((sum,r)=>sum+r[k],0);
 
 export function serviceSheet(focus){
   const {id,stats:p,record:r,rank,branch,live}=focus,d=CARDS[id],path=veteran(id,branch);
+  const kit=focus.autoSpells&&fighterKit({unitId:id,build:focus.build});
   const sequence=focus.tier==null?'':'<section class="cast-record"><h3>Abilities used</h3>'+
+    (focus.autoSpells?BASICS.map(k=>'<div><span>Auto</span><b>'+kit[k].name+
+      ' · '+(live?(focus.autoSpells[k]?focus.autoSpells[k]+'s':'Ready'):laneCooldown(kit[k],focus.boon==='arcane')+'s')+'</b><span>'+fmt(r?.heroCasts?.[k]||0)+'</span></div>').join(''):'')+
     [SPECIALS[id],...(LESSONS[id]||[]).slice(0,focus.tier)].map((move,i)=>
       '<div><span>'+['Base','I','II','III'][i]+'</span><b>'+move.name+'</b><span>'+fmt(r?.casts?.[i]||0)+'</span></div>').join('')+
-    (focus.heroStage===3?'<div><span>Ult.</span><b>'+HEROES[id].name+'</b><span>'+fmt(r?.ultimates||0)+'</span></div>':'')+'</section>';
+    (focus.heroStage===3?'<div><span>Ult.</span><b>'+laneUltimate(id,focus.build).name+'</b><span>'+fmt(r?.ultimates||0)+'</span></div>':'')+'</section>';
   const hero=focus.heroStage?[FORMS[focus.heroStage],heroPath(id,focus.heroTalents)?.name,
-    focus.heroStage===3&&capstone(id,focus.heroTalents)?.name].filter(Boolean).join(' · '):'';
-  const legend=ranges(id,p.range,focus.tradition).map(r=>'<span style="--ring:'+r.color+'">'+r.name+' · '+r.radius+'m</span>').join('');
+    focus.heroStage===3&&capstone(id,focus.heroTalents)?.name,
+    ...(focus.build||[]).map((v,i)=>v&&options(id,i,focus.build)[v-1].name)].filter(Boolean).join(' · '):'';
+  const legend=ranges(id,p.range,focus.tradition,focus.aura).map(r=>'<span style="--ring:'+r.color+'">'+r.name+' · '+r.radius+'m</span>').join('');
+  const details=[TACTICS[focus.tactic],focus.aura,...(focus.benefits||[])].filter(Boolean)
+    .map(t=>'<p class="path-note"><b>'+t.name+'</b> · '+t.text+'</p>').join('');
   return '<header>'+face(id)+'<div><small>'+typeIcon(d.role)+d.job+' · Rank '+rank+'</small><h2 id="service-name">'+(path?.name||d.name)+'</h2>'+
     '<p>'+(live?'This fighter · '+NAMES[focus.commander]:'Recruit history · '+(r?.marches||0)+(r?.marches===1?' march':' marches'))+'</p></div></header>'+
-    (hero?'<p class="path-note">'+hero+'</p>':'')+'<div class="ring-key">'+legend+'</div>'+
+    (hero?'<p class="path-note">'+hero+'</p>':'')+'<div class="ring-key">'+legend+'</div>'+details+
     '<div class="honor-stats">'+tally('Kills',r?.kills||0)+tally('Damage dealt',r?.damage||0)+tally('Healing',r?.healing||0)+
       tally('Damage taken',r?.taken||0)+tally('Shield blocked',r?.blocked||0)+tally('Absorbed',r?r.taken+r.blocked:0)+'</div>'+
     sequence+(path?'<p class="path-note">'+benefits(path).join(' · ')+'</p>':'')+
@@ -64,7 +76,18 @@ export function matchHonors(s){
 }
 function battleHistory(s){
   const events=s.muster.ledger.timeline;
-  const falls=events.filter(e=>e.kind);
+  const milestones=events.filter(e=>e.kind).map(e=>({
+    time:e.time,wave:e.wave,label:(e.team==='player'?'West':'East')+' '+e.kind+' fell'
+  }));
+  for(const e of s.muster.objectiveHistory||[]){
+    const result=e.winner==='player'?'Allies won':e.winner==='enemy'?'Enemy won':'Unclaimed';
+    milestones.push({time:e.at/10,wave:e.wave,label:OBJECTIVES[e.kind].name+' · '+result});
+  }
+  for(const d of s.muster.duels||[]){
+    const win=d.winner==='draw'?'Duel drawn':(d.winner==='player'?'West':'East')+' won the duel';
+    milestones.push({time:d.wave*WAVE/10,wave:d.wave,label:win+(d.reward?' · '+REWARDS[d.reward].name:'')});
+  }
+  milestones.sort((a,b)=>a.time-b.time);
   const waves=events.filter(e=>!e.kind);
   const rows=s.muster.ledger.rows;
   const damage=start=>reduced(rows.slice(start,start+teamSize(s)),'damage');
@@ -75,7 +98,7 @@ function battleHistory(s){
   const chart='<svg class="history-plot" role="img" aria-label="Cumulative troop damage by wave" viewBox="0 0 600 100" preserveAspectRatio="none">'+lines+'</svg>';
   return '<section class="battle-history"><h3>Battle timeline</h3><p>Troop damage by wave · <b>West '+fmt(series.at(-1).west)+'</b> · <b>East '+fmt(series.at(-1).east)+'</b></p>'+
     chart+'<div class="history-time"><span>'+stamp(s.muster.ledger.since)+'</span><span>'+s.wave+' waves</span><span>'+stamp(s.time)+'</span></div>'+
-    (falls.length?'<ol>'+falls.map(e=>'<li><time>'+stamp(e.time)+'</time> · '+(e.team==='player'?'West':'East')+' '+e.kind+' fell · Wave '+e.wave+'</li>').join('')+'</ol>':'')+'</section>';
+    (milestones.length?'<ol>'+milestones.map(e=>'<li><time>'+stamp(e.time)+'</time> · '+e.label+' · Wave '+e.wave+'</li>').join('')+'</ol>':'')+'</section>';
 }
 // Aggregate the same service records used for honors, including recruits
 // dismissed during the match. The final report is stable while expanded.

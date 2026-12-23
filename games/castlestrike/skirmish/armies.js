@@ -4,6 +4,7 @@ import { FILES, ROW_SPACING, pointOf, position, isSlot } from './board.js';
 import { multiplier } from './forge.js';
 import { RECRUITS } from '../src/recruits.js';
 import { LEGEND, LEGENDS } from '../src/legends.js';
+import { CHAMPIONS } from '../src/champions.js';
 import { UNIT_MAP } from '../src/data.js';
 import { unitType } from '../src/unit-types.js';
 
@@ -93,9 +94,14 @@ const profiles = [
   unit('deathknight','Morvath',430,980,60,7,1.4,2.2,'Soul drain','Every 6s in combat, heals nearby allies for 40 and hits ground enemies for 35.','mage'),
 ].map(d=>({...d,job:unitType(d.role)}));
 export const REGULAR_CARDS = Object.fromEntries(profiles.map(d=>[d.id,d]));
-export const CARDS = {...REGULAR_CARDS,...LEGENDS};
+export const CARDS = {...REGULAR_CARDS,...CHAMPIONS,...LEGENDS};
 export const TROOPS = Object.fromEntries(FACTION.map(f=>[f,profiles.filter(u=>u.faction===f).sort((a,b)=>Number(!!a.rig)-Number(!!b.rig))]));
-export const ROSTERS = Object.fromEntries(FACTION.map(f=>[f,[...TROOPS[f],LEGEND[f]]]));
+// Keep the hotkeys, original portrait tiles and legacy roster order stable.
+export const HERO_OPTIONS=Object.fromEntries(FACTION.map(f=>[f,[TROOPS[f].find(d=>d.hero),
+  ...Object.values(CHAMPIONS).filter(d=>d.faction===f)]]));
+export const ROSTERS=Object.fromEntries(FACTION.map(f=>[f,[...TROOPS[f],LEGEND[f],...HERO_OPTIONS[f].slice(1)]]));
+export const heroReady=s=>!!s.muster.heroDraft&&(s.wave>=5||!!s.muster.practice);
+export const armyDeck=l=>l.heroChoice?TROOPS[l.faction].map(d=>d.hero?CARDS[l.heroChoice]:d):TROOPS[l.faction];
 export const price = id => CARDS[id].cost;
 const advanced=new Set(['knight','mage','ballista','ironmaw','tauren','demolisher','banshee','abomination','graveengine']);
 export const unlock=def=>def.rig||def.legendary?def.tier:def.hero||def.role==='flying'?3:advanced.has(def.id)?2:1;

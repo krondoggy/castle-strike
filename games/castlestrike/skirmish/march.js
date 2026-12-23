@@ -4,15 +4,27 @@ import { TOWER_Z, ROW_SPACING, direction, position, pointOf, gridSlot, rankOf } 
 
 const PACE = 2.15;
 
-// Only a regrouping detour needs to bend around a tower. Clear the widest
-// ground unit (0.66) and tower (1.2), then ease back out to the assigned row.
+// Aim through the three open bays. Bend only the files that would clip a
+// pier, returning to their exact formation after the last stonework.
 function roadZ(u, structures, shift) {
   const goal = u.rankZ + shift;
   let width = Math.abs(goal);
-  if (width <= TOWER_Z - 1.22 - bodyRadius(u) || UNIT_MAP[u.unitId].role === 'flying') return goal;
+  if (UNIT_MAP[u.unitId].role === 'flying') return goal;
+  const pier = TOWER_Z/3, radius = bodyRadius(u);
+  if (width <= pier - .9 - radius) return goal;
   for (const tower of structures) {
-    if (tower.team !== u.team || tower.kind !== 'tower') continue;
-    const clearance = Math.abs(tower.z) - 1.22 - bodyRadius(u);
+    if (tower.team !== u.team) continue;
+    if (tower.kind === 'gate') {
+      const blend = Math.min(1, (5 - Math.abs(u.x - tower.x)) / 3.5);
+      if (blend > 0) {
+        const gap = .9 + radius;
+        const aim = width < pier ? Math.min(width, pier-gap) : Math.min(TOWER_Z-gap, Math.max(width, pier+gap));
+        width += (aim-width)*blend;
+      }
+      continue;
+    }
+    if (tower.kind !== 'tower') continue;
+    const clearance = Math.abs(tower.z) - 1.22 - radius;
     width = Math.min(width, clearance + .1 * Math.max(0, Math.abs(u.x - tower.x) - 1.5));
   }
   return Math.sign(goal) * width;
@@ -58,13 +70,16 @@ export function planMarch(context, targets) {
     const target = targets.get(u.id);
     if (!target || u.hp <= 0 || u.summonedBy) continue;
     const dir = direction(u.commander), ahead = (target.x - u.x) * dir;
-    const range = Math.hypot(ahead, target.z - u.z);
+    const range = target.kind==='gate'?Math.abs(ahead):Math.hypot(ahead, target.z - u.z);
     // An unopposed wing can draw level and turn in from the side. This
     // leaves the middle open for the files already facing the enemy.
     const across = !target.kind && Math.abs(target.z - u.z) > ROW_SPACING * 1.5;
-    const breakAt = across ? 1.5 : 5;
+    // Release a flanking file early enough to actually pass the front.
+    // routeFlanks still has the last word when a side objective is active.
+    const raid = u.tactic === 'flank' && !target.kind && target.range > 3;
+    const breakAt = raid ? 13 : across ? 1.5 : 5;
     // A wider exit threshold avoids alternating between combat and march.
-    if (ahead <= (u.formed ? breakAt : 10) || range <= getAttackReach(u, target) + (u.formed ? 0 : 1)) {
+    if (ahead <= (u.formed ? breakAt : raid ? 14 : 10) || range <= getAttackReach(u, target) + (u.formed ? 0 : 1)) {
       u.formed = false;
       continue;
     }

@@ -1,5 +1,6 @@
 import { EXPANSION } from '../src/recruits.js';
 import { legendCast } from '../src/legend-motion.js';
+import { championDesigns } from '../src/champion-figures.js';
 // In seconds relative to the release tick. The pose sits on the existing
 // articulated rig, so walking, recoil and turns keep their simulation clock.
 const { PI, sin, max, min }=Math;
@@ -56,7 +57,8 @@ function channel(l,id,w,k,a,spin){
 
 export function specialPose(model,t){
   if(t<-.4||t>.64)return;
-  const {limbs:l,model:id}=model.userData;
+  const {limbs:l,model:unit}=model.userData;
+  const id=championDesigns[unit]?.rig||unit;
   const release=ease((t+.16)/.16);
   const w=ease((t+.4)/.24)*(1-release);
   const k=release*(1-ease((t-.04)/.52));

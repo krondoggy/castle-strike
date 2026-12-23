@@ -7,7 +7,7 @@ export const HOUSE_SIZE=10, MAX_HOUSES=CAPACITY/HOUSE_SIZE;
 export const HOUSE_COST=Object.freeze({gold:100,lumber:50});
 export const PEASANT_COST=75, STARTING_CREW=0, MAX_CREW=CAPACITY;
 // Deployed troops, summons and promotions never consume a second slot.
-export const population=l=>l.peasants.length+l.slots.reduce((n,p)=>p?n+1:n,0);
+export const population=l=>l.peasants.length+l.slots.reduce((n,p)=>p&&p.id!==l.heroChoice?n+1:n,0);
 export const populationLimit=l=>l.houses*HOUSE_SIZE;
 export function populationMessage(l){
   if(l.houses<MAX_HOUSES)return 'Population full. Build a house for '+HOUSE_SIZE+' more places.';
