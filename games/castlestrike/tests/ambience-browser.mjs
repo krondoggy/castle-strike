@@ -86,11 +86,13 @@ try{
         rain:castleStrike.battlefield.weather.rain,night:castleStrike.battlefield.weather.night,
         beds:[...audio.ambience.beds.keys()],rms:Math.hypot(...x.subarray(0,16000))/Math.sqrt(16000),pressure:audio.combatEvents.size};
     },time);
-    for(const [time,phase,clock,bed] of [[69,'Day','3:35 PM','rain'],[200,'Night','12:20 AM','crickets'],[561,'Night','12:20 AM','rain'],[380,'Day','12:20 PM','wind']]){
+    for(const [time,phase,clock,bed] of [[69,'Day','3:35 PM','rain'],[200,'Night','12:20 AM','crickets'],[561,'Night','12:20 AM','rain'],[380,'Day','12:20 PM',null]]){
       const h=await hear(time);
       console.log(phone?'phone':'desktop',JSON.stringify(h));
       assert.equal(h.phase,phase);assert.ok(h.clock.includes(clock.slice(0,-4)),h.clock);
-      assert.ok(h.beds.includes(bed));assert.ok(h.rms>.001&&h.rms<.2);
+      // A clear day has no background loop, only birdsong with silence between.
+      if(bed){assert.ok(h.beds.includes(bed));assert.ok(h.rms>.0002&&h.rms<.2);}
+      else assert.deepEqual(h.beds,[]);
       assert.equal(h.rain>.9,bed==='rain');
       if(bed==='rain')assert.ok(!h.beds.includes('crickets'));
     }

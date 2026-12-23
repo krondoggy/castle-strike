@@ -12,15 +12,10 @@ const sky={};
 export function soundscape(seconds,out={}){
   const v=weatherAt(seconds,false,sky),dry=clamp(1-1.7*v.rain);
   const dark=clamp(v.night+.55*v.dusk*(1-v.dawn));
-  out.rain=v.rain**1.6;
-  // Single drops arrive first and are the last to leave.
-  out.drops=v.rain**.6*(1-.35*v.rain);
-  out.wind=.34+.3*v.cloud+.2*v.rain+.12*v.night;
+  out.rain=v.rain;
   out.crickets=dark**1.3*dry*(1-.6*v.dawn);
   out.birds=clamp(1-v.night-.62*v.dusk)*dry*(.55+.45*v.dawn);
   out.owls=v.night>.55?v.night*dry*(1-v.dawn):0;
-  out.gust=v.gust;
-  out.dawn=v.dawn;
   return out;
 }
 
@@ -42,44 +37,28 @@ function loop(context,seconds,paint){
   }
   return buffer;
 }
-function rainWash(n,random){
-  const out=new Float32Array(n);
-  let low=0,mid=0;
-  for(let i=0;i<n;i++){
-    const x=random()*2-1;
-    low+=.52*(x-low);mid+=.06*(low-mid);
-    out[i]=(low-mid)*(.9+.1*Math.sin(i/RATE*2.1));
-  }
-  return out;
-}
+// Rain is separate drops with air between them. A steady wash of filtered noise
+// is heard as static, so no bed may fill the gaps.
 function rainDrops(n,random){
   const out=new Float32Array(n);
-  for(let d=0;d<n/RATE*34;d++){
-    const start=Math.floor(random()*n),hz=900+random()**2*3600,level=.12+.88*random()**3;
-    const size=Math.min(n-start,Math.floor((.008+random()*.022)*RATE));
+  for(let d=0;d<n/RATE*15;d++){
+    const start=Math.floor(random()*n),hz=700+random()**2*2100,level=.1+.9*random()**3;
+    const size=Math.min(n-start,Math.floor((.02+random()*.04)*RATE));
     for(let i=0;i<size;i++){
       const p=i/size;
-      out[start+i]+=level*(1-p)**4*Math.min(1,i/8)*(.6*Math.sin(i*hz*(1+.35*p)*2*Math.PI/RATE)+.4*(random()*2-1));
+      out[start+i]+=level*(1-p)**4*Math.min(1,i/14)*Math.sin(i*hz*(1+.3*p)*2*Math.PI/RATE);
     }
-  }
-  return out;
-}
-function windBed(n,random){
-  const out=new Float32Array(n);
-  let a=0,b=0,c=0;
-  for(let i=0;i<n;i++){
-    a+=.045*(random()*2-1-a);b+=.045*(a-b);c+=.004*(b-c);
-    out[i]=(b-c)*(1+.3*Math.sin(i/n*Math.PI*4)+.16*Math.sin(i/n*Math.PI*10));
   }
   return out;
 }
 function cricketBed(n,random,side){
   const out=new Float32Array(n);
-  // Each insect keeps its own pitch, pace and distance.
-  for(const [hz,pace,level,pan] of [[4350,.62,.8,.15],[4080,.83,.55,.9],[4720,.71,.4,.5],[3890,1.07,.3,.3]]){
+  // Each insect keeps its own pitch, pace and distance, and sings in short
+  // phrases with rests between them.
+  for(const [hz,pace,level,pan,rest] of [[4350,.62,.8,.15,.1],[4080,.83,.55,.9,.45],[3890,1.07,.35,.35,.75]]){
     const near=level*(side?pan:1-pan);
-    for(let at=random()*pace*RATE;at<n;at+=pace*RATE*(.93+random()*.16)){
-      if(random()<.1)continue;
+    for(let at=0;at<n;at+=pace*RATE*(.93+random()*.16)){
+      if((at/n*2+rest)%1>.6)continue;
       for(let pulse=0;pulse<4;pulse++){
         const start=Math.floor(at+pulse*.034*RATE),size=Math.floor(.024*RATE);
         for(let i=0;i<size&&start+i<n;i++){
@@ -111,18 +90,16 @@ function thunder(context,seed){
   return buffer;
 }
 export function* ambienceLayers(context){
-  yield ['bed-rain',loop(context,5,rainWash)];
-  yield ['bed-drops',loop(context,6,rainDrops)];
-  yield ['bed-wind',loop(context,8,windBed)];
-  yield ['bed-crickets',loop(context,7,cricketBed)];
+  yield ['bed-rain',loop(context,9,rainDrops)];
+  yield ['bed-crickets',loop(context,12,cricketBed)];
   yield ['thunder0',thunder(context,421)];
   yield ['thunder1',thunder(context,1187)];
 }
 
-const BEDS={rain:.17,drops:.16,wind:.22,crickets:.16};
+const BEDS={rain:.16,crickets:.11};
 const MAX_CALLS=4;
 
-// Four quiet loops and up to four animal calls, outside the combat voices.
+// Two quiet loops and up to four animal calls, outside the combat voices.
 export class Ambience{
   constructor(context,output,buffers){
     this.context=context;this.buffers=buffers;
@@ -200,8 +177,6 @@ export class Ambience{
     const v=soundscape(time,this.levels);
     this.duck.gain.setTargetAtTime(1-.4*clamp(crowd/10),now,.6);
     this.bed('rain',v.rain);
-    this.bed('drops',v.drops);
-    this.bed('wind',v.wind*(.6+.8*v.gust));
     this.bed('crickets',v.crickets);
     if(paused)return;
     // After a reload, a replay or a long stall, rejoin the present instead
