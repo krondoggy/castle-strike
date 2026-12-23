@@ -385,9 +385,15 @@
 #friend-as img,#friend-as canvas,#friend-as>:first-child{width:44px;height:44px;flex:none}
 #friend-as small{display:block;font:700 10px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#bfae8e}
 #friend-as b{font:800 17px var(--serif);color:var(--gilt)}
-/* A friend lobby: two seats, one link. */
+/* A friend lobby: two teams, one link. */
 #party [hidden]{display:none}
-#party-seats{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:7px}
+#party{width:min(95vw,620px)}
+#party-seats{margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+#party-seats section{min-width:0}
+#party-seats h3{display:flex;align-items:center;justify-content:space-between;min-height:37px;margin:0 0 6px;font:800 15px var(--serif);color:#8fc6f5}
+#party-seats section+section h3{color:#f2a08c}
+#party-seats ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+#party-seats section+section li:not(.empty){background:linear-gradient(110deg,#4d2525,#120809bb)}
 #party-seats li{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 10px;border:1px solid #9b794b;background:linear-gradient(110deg,#202f4f,#070917bb)}
 #party-seats .art,#party-seats .empty i{width:40px;aspect-ratio:1;flex:none;border:2px ridge #c8954e}
 #party-seats .empty i{display:grid;place-items:center;font:800 18px var(--serif);color:#b9a888;background:#0c0c12}

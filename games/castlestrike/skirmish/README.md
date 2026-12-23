@@ -118,7 +118,9 @@ The first wave marches automatically after **35 seconds** of game time, even if 
 
 ## Online play
 
-Select [Play with a friend](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/#invite) for an unranked match. Your lobby opens with a link to send. You can switch apps to send it: the lobby stays open for ten minutes while you are away. Your friend opens the link, creates a commander if they don't have one, and takes the second seat. Each of you picks a faction, and the host picks the battle size and starts. In 2v2 and 3v3, AI commanders fill the remaining slots. Reload to reconnect to a battle. Afterwards you both return to the lobby and can play again.
+Select [Play with friends](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/#invite) for an unranked match. Your lobby opens with a link to send. You can switch apps to send it: the lobby stays open for ten minutes while you are away. Your friend opens the link, creates a commander if they don't have one, and takes a seat. Up to six friends fit in a lobby. It grows from 1v1 to 2v2 and 3v3 as they join, and the host can pick a larger size. Everyone picks a faction and a team, and the host starts. Put everyone on one team to fight the AI together. AI commanders play the seats left open.
+
+Reload to reconnect to a battle. If a player is gone for a minute while a teammate is still playing, the AI leads their army until they return. A player who leaves on purpose hands their army over for good, and a side with no players left loses. Afterwards everyone returns to the lobby and can play again.
 
 ### Ranked matchmaking
 
