@@ -35,6 +35,12 @@
 #harvest strong{font:600 17px Inter;color:#ffda87}
 .frontier #arena .troop .purchase{gap:6px;font-size:clamp(10px,.82vw,14px);min-height:21px}
 .frontier #arena .troop .purchase .short{color:#ff9b80}
+#roster .recruit-eta{
+  position:absolute;bottom:2px;right:2px;z-index:2;pointer-events:none;
+  padding:1px 3px;font:700 10px/1.25 Inter;font-variant-numeric:tabular-nums;
+  color:#c6ffda;background:#071d18f5;border:1px solid #749c78;box-shadow:0 1px 4px #0009
+}
+#roster .skill-pips:not(:empty)+.recruit-eta{bottom:17px}
 .frontier #arena .troop[aria-pressed=true] .purchase span{color:#ffe8aa}
 .frontier #arena #sites [data-assign]{min-width:102px}
 .frontier #arena #sites [data-assign=lumber]{color:#d3f9af;border-color:#abd277}

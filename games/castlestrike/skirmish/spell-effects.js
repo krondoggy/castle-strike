@@ -152,6 +152,22 @@ export function paintCast(c,spell,age,scale,project,reduced=false,compact=false)
     if(id==='drummer'||unit.role==='siege'||unit.hero)for(let j=1;j<=3;j++)arc(p,size*t*j,.5);
   }
   switch(id){
+    case 'colossus':
+      beam(p,q,3,.35);burst(q,14,2.45);arc(q,2.8*t,.48);arc(q,2.1*t,.48);break;
+    case 'mammoth':
+      for(const d of [-1,1])path([at(p,0,d*.66),at(q,0,d*1.3*t),at(q,-side*1.45*t,d*1.75*t)],.19);
+      foes.forEach(a=>burst(a,6,1.15));break;
+    case 'titan':
+      for(let j=0;j<3;j++)arc(p,(1+j*.6)*t,.55,-u*4+j*2,4);
+      foes.forEach(a=>{slash(a,-1.4,.8);beam(a,p,1,1.1);});break;
+    case 'worldtree':
+      friends.forEach(a=>{beam(p,a,1,1.6);dots(a,6,1.4);});
+      foes.forEach(a=>{for(const d of [-1,1])path([at(a,d*.64,.55),at(a,d*.22,-.65*t),at(a,d*.6,-1.5*t)],.13);});break;
+    case 'leviathan':
+      foes.forEach((a,i)=>{bolt(i?foes[i-1]:at(a,-side,-4),a);flare(a,.85);arc(a,1.3*t,.54);});break;
+    case 'archon':
+      beam(p,q,2,.92);
+      friends.forEach(a=>{beam(at(a,0,-4),a);ward(a);arc(at(a,0,-2*t),.88,.38);});break;
     case 'footman':arc(q,.28+1.1*t);burst(q,8,1.7);break;
     case 'archer':foes.forEach(a=>beam(p,a,foes.length===1?3:1,.54));break;
     case 'spearman':beam(p,at(q,side*1.25,0));foes.forEach(a=>slash(a,-1.12,.62));break;

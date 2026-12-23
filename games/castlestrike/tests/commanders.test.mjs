@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { resume, teams } from '../skirmish/lineup.js';
+import { pointOf } from '../skirmish/board.js';
+import { TROOPS, CARDS, FACTION } from '../skirmish/armies.js';
+import { LEGEND } from '../src/legends.js';
+import { AI_ORDERS, commandAI, commandStyle, personality, strategy } from '../skirmish/commanders.js';
+import { AI_TIERS } from '../skirmish/ai-tiers.js';
+import { lumberPrice } from '../skirmish/frontier.js';
+
+test('Personality stays with a commander across marches and reloads and varies by seat and seed',()=>{
+  const styles=new Set();
+  for(const seed of [11,12,13,14]){
+    const match=teams({frontier:true,seed,edge:3,difficulty:'hard'});
+    const side=s=>[3,4,5].map(i=>personality(s,i));
+    const stylesAtStart=side(match.state);
+    assert.equal(new Set(stylesAtStart).size,3);
+    styles.add(stylesAtStart[0]);
+    assert.ok(commandStyle(match.state,3).description);
+    match.update(120);
+    const restored=resume(match.serialize());
+    assert.deepEqual(side(restored.state),stylesAtStart);
+    for(const run of [match,restored])run.update(40);
+    assert.equal(match.serialize(),restored.serialize());
+  }
+  assert.deepEqual(styles,new Set(['aggressor','guardian','tactician','architect']));
+});
+
+// Let the real shop execute an isolated AI decision on an established base.
+// All human seats prevent a second buyer from acting in the same test.
+function camp({faction='alliance',seed=3,seat=3,tier=1,keep=2,gold=1500,army}={}){
+  const {edge,difficulty}=AI_TIERS[tier];
+  const g=teams({frontier:true,humans:[0,1,2,3,4,5],seed,edge,difficulty,
+    allies:[faction],opponentFaction:faction});
+  const s=g.state,m=s.muster,l=m.leaders[seat];
+  l.gold=gold;l.lumber=500;l.houses=4;l.keep=keep;
+  l.industry={gold:keep,lumber:keep};
+  const line=army||['footman','archer'];
+  line.forEach((id,j)=>l.slots[j+34]={id,rank:1});
+  const cutters=tier<=1&&line.length<4?1:3;
+  l.peasants=Array.from({length:18},(_,j)=>{
+    const job=j<cutters?'lumber':'gold';
+    return {site:job,job,distance:0,work:0};
+  });
+  function decide(remaining=200){
+    const orders=[];
+    commandAI(s,seat,(i,cmd)=>{
+      assert.equal(i,seat);
+      const result=g.command(cmd,i);
+      assert.ok(result.ok,cmd.type+' '+result.message);
+      orders.push(cmd);
+      return result;
+    },difficulty,remaining);
+    return orders.at(-1);
+  }
+  return {s,l,decide};
+}
+
+test('The four ally requests produce distinct paid reinforcements and lapse on schedule',()=>{
+  const expected={attack:'knight',guard:'priest',siege:'ballista',counter:'spearman'};
+  for(const id of Object.keys(AI_ORDERS)){
+    const {s,l,decide}=camp({seat:1,tier:0});
+    const initial=strategy(s,1);
+    // The request can refer to the other captain's last wave.
+    s.muster.leaders[3].lastMarch={wave:1,troops:[{id:'raider',rank:1}]};
+    l.request={id,until:40};
+    assert.equal(strategy(s,1).id,id);
+    const next=decide();
+    assert.equal(next.id,expected[id]);
+    assert.equal(l.gold,1500-CARDS[next.id].cost);
+    assert.equal(l.lumber,500-lumberPrice(next.id));
+    s.muster.tick=40;
+    assert.deepEqual(strategy(s,1),initial);
+  }
+  const {l,decide}=camp({keep:1,seat:1,tier:0});
+  l.request={id:'siege',until:40};
+  assert.equal(decide().type,'keep');
+  assert.equal(decide().id,'ballista');
+});
+
+test('The Warlord staggers fresh recruits when scouts report splash damage',()=>{
+  function file(tier){
+    const {s,l,decide}=camp({tier,faction:'grove',army:['oak','dryad','druid']});
+    s.muster.leaders[0].lastMarch={wave:1,troops:[{id:'graveengine',rank:1}]};
+    const order=decide();
+    assert.equal(order.id,'briarshot');
+    return Math.abs(pointOf(order.slot,l.slots[order.slot]).z);
+  }
+  assert.ok(file(2)>file(1));
+});
+
+test('The Tyrant can answer a teammate’s dangerous wave without peeking at camp',()=>{
+  for(const tier of [2,3]){
+    const {s,decide}=camp({tier});
+    s.muster.leaders[1].lastMarch={wave:2,troops:[{id:'raider',rank:1}]};
+    s.muster.leaders[1].slots[4]={id:'grunt',rank:1};
+    assert.equal(decide().id,tier===2?'ballista':'spearman');
+  }
+});
+
+test('The Conqueror budgets around cargo that will arrive before the march',()=>{
+  for(const near of [true,false]){
+    const {l,decide}=camp({tier:4,gold:100});
+    if(near)for(const p of l.peasants)Object.assign(p,{distance:1,work:30});
+    assert.equal(decide(100).type,'tradition');
+    assert.equal(l.gold,100);
+    assert.equal(decide(50)?.id,near?undefined:'footman');
+  }
+});
+
+test('The Emperor aims the battery at the less defended side of a castle',()=>{
+  for(const weak of [-1,1]){
+    const {s,l,decide}=camp({tier:5});
+    for(const b of s.structures)if(b.team==='player'&&b.kind==='tower'&&Math.sign(b.z)===weak)b.hp/=2;
+    const order=decide();
+    assert.equal(order.id,'ballista');
+    assert.equal(Math.sign(pointOf(order.slot,l.slots[order.slot]).z),weak);
+  }
+});
+
+test('Each commander buys its own legendary engine and excludes it from Academy training',()=>{
+  for(const faction of FACTION){
+    const {l,decide}=camp({faction,keep:3,tier:0,army:TROOPS[faction].map(d=>d.id)});
+    const legend=LEGEND[faction],order=decide();
+    assert.equal(order.id,legend.id);
+    assert.equal(l.gold,1500-legend.cost);
+    assert.equal(l.lumber,500-lumberPrice(legend.id));
+    assert.ok(l.heroTalents);
+    for(let j=0;j<5;j++){
+      l.gold=2000;l.lumber=500;
+      const next=decide();
+      assert.notEqual(next?.id,legend.id);
+      if(next?.type==='upgrade')assert.notEqual(next.slot,order.slot);
+    }
+    assert.equal(l.slots.filter(p=>p?.id===legend.id).length,1);
+  }
+});

@@ -1,11 +1,17 @@
 import * as THREE from '../vendor/three.module.js';
-import { animateUnit, createUnitModel } from './unit-models.js';
+import { animateUnit, createUnitModel, setHeroStage } from './unit-models.js';
 import { wingRate } from './unit-animation.js';
 
 // Small orthographic views of the same articulated meshes. The guide doesn't
 // allocate another WebGL context, and Canvas-only devices use the same poses.
 // Geometry is non-indexed. Cache all three vertex colors for painted gradients.
 const view=new THREE.Matrix4(), transform=new THREE.Matrix4();
+// One cached recoil per direction, regardless of the number or strength of
+// incoming hits. Never interrupt the launch frame of an active attack.
+const reactions={
+  front:{front:1,side:0},back:{front:-1,side:0},
+  left:{front:0,side:-1},right:{front:0,side:1},
+};
 const displayColors=new WeakMap();
 function srgb(geometry){
   if(!displayColors.has(geometry)){
@@ -109,42 +115,64 @@ export function miniature(canvas,detailed=false){
 
 // Cache small, quantized frames for the non-WebGL battlefield only. Project
 // the left and right teams with their own cloth, then mirror the screen pose.
-export function canvasFigures(compact=false){
+export function canvasFigures(compact=false,livery){
   const poses=new Map(),models=new Map(),limit=360;
   const temp=document.createElement('canvas');
   temp.width=144;temp.height=120;
   const paint=miniature(temp);
+  let hero,paintHero;
   return (ctx,spec,unit,p,scale,time,reduced)=>{
     const id=spec.model,team=unit.team,m=unit.motion;
     const moving=m.walk>.35&&!reduced,attacking=Number.isFinite(m.attack);
     const flyer=spec.role==='flying',camp=unit.rosterId==='plan';
     // Bias the origin toward the back for long swings. Wings need extra
     // vertical room during a dive. Undo both offsets when stamping the pose.
-    const density=flyer?14.5:17,origin=flyer?78:60,baseline=flyer?78:88;
+    const density=spec.legendary?14:flyer?14.5:17,origin=flyer?78:60,baseline=flyer?78:88;
     const rate=flyer?wingRate[id]:2.58;
     const frames=flyer?rate*5/Math.PI:moving?14:6;
-    const step=attacking?Math.round(m.attack*12):reduced?0:Math.floor(time*frames)%10;
-    const key=id+team+(attacking?'a':moving?'w':'i')+step;
+    const actor=id+team;
+    if(!models.has(actor))models.set(actor,createUnitModel(id,team,compact));
+    const model=models.get(actor);
+    const stage=unit.heroStage||1,advanced=stage>1||spec.legendary;
+    const guard=!reduced&&model.userData.hasShield&&(m.guard>.4||m.hit>.37&&m.impact?.front>.45);
+    const charge=!reduced&&m.charge>.65&&(moving||attacking);
+    let reaction='';
+    if(!reduced&&!guard&&!attacking&&!moving&&m.hit>.36&&m.impact&&!m.impact.blocked){
+      const {front,side}=m.impact;
+      reaction=Math.abs(side)>.7?(side>0?'right':'left'):(front>0?'front':'back');
+    }
+    const step=attacking?Math.round(m.attack*12):reduced||reaction||guard&&!moving?0:Math.floor(time*frames)%10;
+    const dye=livery?.uniform(unit);
+    const key=actor+stage+(attacking?'a':moving?'w':'i')+step+(guard?'g':'')+(charge?'c':'')+reaction+(dye?.id??'');
+    const left=advanced?84:origin,bottom=spec.legendary?102:advanced?118:baseline;
     let sprite=poses.get(key);
     if(!sprite){
-      if(!models.has(id+team))models.set(id+team,createUnitModel(id,team,compact));
-      const model=models.get(id+team),phase=step*Math.PI/5;
+      setHeroStage(model,stage);
+        livery?.dressFighter(model,dye);
+      if(advanced&&!hero){
+        hero=document.createElement('canvas');
+        hero.width=176;hero.height=156;
+        paintHero=miniature(hero);
+      }
+      const phase=step*Math.PI/5;
       Object.assign(model.userData,{stridePhase:phase,wheelAngle:phase,phase:0,walkBlend:moving?1:0});
       model.rotation.y=1.045;
-      animateUnit(model,{motion:{walk:moving?1:0,speed:0,delta:0,spawn:1,hit:0,death:0,attack:attacking?step/12:Infinity}},phase/rate);
+      animateUnit(model,{motion:{walk:moving?1:0,speed:0,delta:0,spawn:1,death:0,attack:attacking?step/12:Infinity,
+        hit:reaction?.77:0,impact:reactions[reaction],guard:guard?1:0,charge:charge?1:0}},phase/rate);
       if(flyer)model.position.y-=3;
-      paint(model,.473,density,baseline,origin);
+      const surface=advanced?hero:temp;
+      (advanced?paintHero:paint)(model,.473,density,bottom,left);
       sprite=document.createElement('canvas');
-      sprite.width=temp.width;sprite.height=temp.height;
-      sprite.getContext('2d').drawImage(temp,0,0);
+      sprite.width=surface.width;sprite.height=surface.height;
+      sprite.getContext('2d').drawImage(surface,0,0);
       if(poses.size>=limit)poses.delete(poses.keys().next().value);
       poses.set(key,sprite);
     }
-    const k=scale/density*(camp?(flyer?.52:.72):1);
+    const k=scale/density*(camp?(spec.legendary?.51:flyer?.52:.72):1);
     ctx.save();
     ctx.translate(p.x,p.y-(flyer&&!camp?scale*1.63:0));
     if(Math.sin(unit.heading??(team==='enemy'?-1:1))<0)ctx.scale(-1,1);
-    ctx.drawImage(sprite,-origin*k,-baseline*k,temp.width*k,temp.height*k);
+    ctx.drawImage(sprite,-left*k,-bottom*k,sprite.width*k,sprite.height*k);
     ctx.restore();
   };
 }

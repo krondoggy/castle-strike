@@ -1,3 +1,5 @@
+import { rageBonus } from './traditions.js';
+
 // Per-recruit paths. Values in each pair describe the actual combat bonuses.
 // The same definitions drive the choice screen, deployment and the guide.
 const path=(name,traits)=>({name,...traits});
@@ -97,9 +99,12 @@ export function modifyHits(packets,nearby,lookup,units){
   const end=packets.length;
   for(let i=0;i<end;i++){
     const p=packets[i];
-    if(!p.main||!p.attack?.unitId)continue;
+    if(!p.attack?.unitId)continue;
     const {target:t,source}=p;
-    const path=veteran(p.attack.unitId,source.branch||lookup(source.id)?.branch);
+    const snapshot=source.branch?null:lookup(source.id);
+    if(source.tradition==='rage'||snapshot?.rage)p.damage*=1+rageBonus((p.attack.attackNumber||1)-1);
+    if(!p.main)continue;
+    const path=veteran(p.attack.unitId,source.branch||snapshot?.branch);
     if(!path)continue;
     if(t.kind&&path.siege)p.damage*=1+path.siege/100;
     if(units[t.unitId]?.role==='flying'&&path.air)p.damage*=1+path.air/100;

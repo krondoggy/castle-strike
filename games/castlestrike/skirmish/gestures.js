@@ -1,8 +1,59 @@
 import { EXPANSION } from '../src/recruits.js';
+import { legendCast } from '../src/legend-motion.js';
 // In seconds relative to the release tick. The pose sits on the existing
 // articulated rig, so walking, recoil and turns keep their simulation clock.
 const { PI, sin, max, min }=Math;
 const ease=v=>{v=min(1,max(0,v));return v*v*(3-2*v);};
+
+// A shared skeleton can carry a book, a staff or two drumsticks. Pose the
+// equipment as well as the body, with every release still at t = 0.
+function channel(l,id,w,k,a,spin){
+  const b=l.body;
+  switch(id){
+    case 'druid': case 'sylva': case 'moth': {
+      // Gather low, then open both hands in a rising arc.
+      const reach=id==='moth'?1.28:id==='sylva'?.96:.71;
+      b.position.y+=id==='moth'?.45*a:.23*k-.14*w;
+      b.rotation.x+=.29*w-.19*k;
+      l.armL.rotation.z-=reach*k;
+      l.armR.rotation.z+=reach*k;
+      l.armL.rotation.x-=.55*w+reach*k;
+      l.armR.rotation.x-=.66*a;
+      l.handR.rotation.x+=.78*a;
+      l.head.rotation.x+=.21*w-.38*k;
+      return;
+    }
+    case 'stormseer': case 'rune': case 'rain':
+      // Draw a bolt overhead, then bring the focus down sharply.
+      l.armR.rotation.x-=1.88*w+.42*k;
+      l.armL.rotation.x-=1.07*k;
+      l.armL.rotation.z-=(id==='rain'?1.06:.54)*a;
+      l.handR.rotation.x+=1.28*w+.38*k;
+      b.rotation.x+=(id==='rune'?.24:.43)*k-.28*w;
+      b.rotation.y+=.44*w-.37*k;
+      b.position.y+=id==='rune'?.36*w:-.14*k;
+      return;
+    case 'abbess': case 'censor':
+      // Bow toward the book, then hold the blessing or point at the foe.
+      l.head.rotation.x+=.55*w-.18*k;
+      l.elbowL.rotation.x-=.68*w;
+      l.handL.rotation.x+=.57*w;
+      l.armL.rotation.x-=id==='abbess'?.48*a:1.35*k;
+      l.armR.rotation.x-=1.03*a;
+      l.handR.rotation.x+=.74*a;
+      b.rotation.y-=id==='censor'?.48*k:.13*a;
+      return;
+    case 'drummer': {
+      const roll=.64*sin(4*PI*spin)*a;
+      l.armL.rotation.x-=.83*a+roll;
+      l.armR.rotation.x-=.83*a-roll;
+      l.handL.rotation.x+=1.14*a;
+      l.handR.rotation.x+=1.14*a;
+      b.rotation.y+=.26*roll;
+    }
+  }
+}
+
 export function specialPose(model,t){
   if(t<-.4||t>.64)return;
   const {limbs:l,model:id}=model.userData;
@@ -11,6 +62,7 @@ export function specialPose(model,t){
   const k=release*(1-ease((t-.04)/.52));
   const a=sin(PI*(t+.4)/1.04)**2,spin=ease((t+.22)/.56);
   const b=l.body||l.horse;
+  if(model.userData.legendary)return legendCast(l,id,w,k,a,spin);
   // The glow and cloth outlast the drive, then fade into the underlying pose.
   if(l.spark){
     const glow=a+.82*w+k;
@@ -32,10 +84,8 @@ export function specialPose(model,t){
     }else if(l.horse&&!l.armR){
       l.horse.rotation.x-=w*lift;l.horse.position.y+=a*lift;
       l.beast.position.z+=k*.59;l.beast.rotation.x+=k*.44;
-    }else if(d.role==='support'||d.role==='magic'){
-      l.armL.rotation.x-=a*(1+lift);l.armR.rotation.x-=w*1.85+k;
-      b.position.y+=w*lift;b.rotation.y+=k*lift;
-      if(l.head)l.head.rotation.x+=.28*(k-w);
+    }else if(d.role==='support'||d.role==='magic'||id==='sylva'){
+      channel(l,id,w,k,a,spin);
     }else{
       b.rotation.y+=power*(w*.64-k*.71);b.position.z+=power*k*lift;
       l.armR.rotation.x+=w*.68-k*(1+lift);l.armL.rotation.x-=a*lift;

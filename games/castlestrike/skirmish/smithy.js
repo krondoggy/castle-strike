@@ -183,6 +183,10 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     $('skill-tab').textContent=$('skill-tab').disabled?'Academy (III)':'Academy';
     $('army-tab').textContent='Armory';
     active=(leader.slots[selected()]||leader.slots.find(Boolean)||TROOPS[leader.faction][0]).id;
+    if(CARDS[active].legendary){
+      if(!tab)skills=false;
+      active=leader.slots.find(p=>p&&!CARDS[p.id].legendary)?.id||TROOPS[leader.faction][0].id;
+    }
     $('forge-note').textContent='';
     render();show(panel);content.scrollTop=0;
   }

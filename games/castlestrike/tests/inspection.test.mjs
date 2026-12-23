@@ -69,10 +69,10 @@ test('Clicking a slot uses the right commander, promotion, pack or shield and hi
   const game=teams({faction:'alliance',allies:['horde','grove']}),s=game.state;
   assert.equal(board(s,23),null);
   act(game,'recruit',{id:'footman',slot:23});
-  act(game,'recruit',{id:'archer',slot:19});
-  assert.equal(board(s,19).stats.shield,70);
-  act(game,'upgrade',{slot:19});
-  assert.equal(board(s,19).stats.maxHp,271);
+  act(game,'recruit',{id:'archer',slot:21});
+  assert.equal(board(s,21).stats.shield,70);
+  act(game,'upgrade',{slot:21});
+  assert.equal(board(s,21).stats.maxHp,271);
   const ally=s.muster.leaders[1];
   ally.slots[0]={id:'grunt',rank:1};
   ally.slots[1]={id:'grunt',rank:1};

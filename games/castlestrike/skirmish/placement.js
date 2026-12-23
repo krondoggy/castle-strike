@@ -1,4 +1,4 @@
-import { canSwap, depthScale, distance, fits, openSlot, pointAt, pointOf, radius, YARD_WIDTH, YARD_DEPTH } from './board.js';
+import { canSwap, centerOf, depthScale, distance, fits, openSlot, pointAt, pointOf, radius, FILES, RANKS, YARD_WIDTH, YARD_DEPTH } from './board.js';
 import { placementHint } from './armies.js';
 import { portrait } from './cards.js';
 
@@ -34,52 +34,88 @@ function nearest(slots,p,except=-1,select=false,models=false){
   }
   return hit;
 }
-export function bindPlacement(board,{slots,recruit,selected,choose,move,blocked}){
+// Resolve the same order for preview and release. A slot is only an order
+// identifier, so a snap target may already be occupied by an off-grid troop
+// stored elsewhere. Always test actual footprints, including for swaps.
+export function placementTarget(army,x,y,from,recruit,snap,carrying=false,models=false,tradition){
+  const id=from!==null?army[from]?.id:recruit;
+  const raw=pointAt(x,y,id);
+  if(!id)return {hit:nearest(army,raw,-1,true,models)};
+  // Use the pointer coordinates before the free-placement rounding and
+  // edge clamping. Exact grid boundaries belong to the next square.
+  const cell=(fraction,n)=>Math.min(n-1,Math.floor(fraction*n));
+  const point=snap?centerOf(cell(y,FILES)*RANKS+cell(x,RANKS)):raw;
+  const except=carrying?from:-1;
+  let hit=nearest(army,point,except);
+  // A direct tap on a previously free-placed unit still targets that unit.
+  if(snap&&from!==null){
+    const direct=nearest(army,raw,except);
+    if(direct>=0)hit=direct;
+  }
+  if(from===hit)return {hit};
+  const swap=from!==null&&hit>=0;
+  if(carrying&&!swap){
+    const start=pointOf(from,army[from]);
+    if(start.x===point.x&&start.z===point.z)return null;
+  }
+  const to=swap?hit:openSlot(army,point,from??-1);
+  const ok=swap?canSwap(army,from,hit):to>=0&&fits(army,point,from,id);
+  let state=!ok?'blocked':swap?'swap':'clear';
+  if(ok&&!swap){
+    const plan=from===null?army:army.slice();
+    if(from!==null)plan[from]=null;
+    state=placementHint(plan,to,id,point,tradition)||state;
+  }
+  return {id,point,from,hit,to,swap,carrying,state,snap:snap&&!swap};
+}
+
+export function bindPlacement(board,{slots,recruit,selected,choose,move,blocked,snap=()=>false,tradition=()=>undefined}){
   const ghost=document.createElement('span');
+  ghost.setAttribute('aria-hidden','true');
   ghost.className='marker';ghost.hidden=true;board.append(ghost);
   let drag=null;
   const models=()=>board.id==='board'&&!board.classList.contains('tokens');
-  function clear(){
-    drag=null;
+  function hidePreview(){
     ghost.hidden=true;
     board.classList.remove('dragging');
   }
-  function intent(e){
-    const rect=board.getBoundingClientRect();
+  function clear(){
+    drag=null;
+    hidePreview();
+  }
+  function intent(e,rect=board.getBoundingClientRect()){
     const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
     if(x<0||x>1||y<0||y>1||!rect.width||!rect.height)return null;
-    const army=slots();
-    if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>3)drag.moved=true;
+    if(drag&&!drag.moved){
+      // A little finger drift should inspect a troop, not move it.
+      drag.moved=Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>(e.pointerType==='touch'?8:3);
+      if(!drag.moved&&drag.source>=0&&(selected()===null||selected()===drag.source))return {hit:drag.source};
+    }
     const carrying=drag?.moved&&drag.source>=0;
     const from=carrying?drag.source:selected();
-    const id=from!==null?army[from]?.id:recruit();
-    const point=pointAt(x,y,id);
-    const hit=nearest(army,point,carrying?from:-1,!id,models());
-    if(!id||from===hit)return {hit};
-    const swap=from!==null&&hit>=0;
-    const to=swap?hit:openSlot(army,point,from??-1);
-    const ok=swap?canSwap(army,from,hit):to>=0&&fits(army,point,from,id);
-    let state=!ok?'blocked':swap?'swap':'clear';
-    if(ok&&!swap){
-      const plan=from===null?army:army.slice();
-      if(from!==null)plan[from]=null;
-      state=placementHint(plan,to,id,point)||state;
-    }
-    return {id,point,from,hit,to,swap,carrying,state};
+    return placementTarget(slots(),x,y,from,recruit(),snap(),carrying,models(),tradition());
   }
   function preview(e){
     if(drag&&e.pointerId!==drag.id)return;
-    const action=intent(e);
-    if(!action?.id){ghost.hidden=true;return;}
+    const rect=board.getBoundingClientRect(),action=intent(e,rect);
+    if(!action?.id){hidePreview();return;}
     const {id,point,hit,swap,carrying,state}=action;
-    locateMarker(ghost,swap?pointOf(hit,slots()[hit]):point,id);
+    const target=swap?pointOf(hit,slots()[hit]):point;
+    locateMarker(ghost,target,id);
     ghost.hidden=false;
-    ghost.dataset.state=state;
+    ghost.classList.toggle('snapped',action.snap);
+    ghost.classList.toggle('touch',e.pointerType==='touch');
+    ghost.classList.toggle('near-top',target.z<0&&rect.height*(target.z/YARD_DEPTH+.5)<62);
+    if(ghost.dataset.state!==state)ghost.dataset.state=state;
     if(ghost.dataset.id!==id){
       ghost.innerHTML=portrait(id)+'<b></b>';
       ghost.dataset.id=id;
+      // Express one grid square relative to the troop's projected footprint.
+      ghost.style.setProperty('--yard-x',YARD_WIDTH*depthScale/(2*radius(id)));
+      ghost.style.setProperty('--yard-z',YARD_DEPTH/(2*radius(id)));
     }
-    ghost.lastChild.textContent=state==='blocked'?'×':swap?'⇄':state==='clear'?'':'✦';
+    const symbol=state==='blocked'?'×':swap?'⇄':state==='clear'?(e.pointerType==='touch'?'✓':''):'✦';
+    if(ghost.lastChild.textContent!==symbol)ghost.lastChild.textContent=symbol;
     board.classList.toggle('dragging',!!carrying);
   }
   function drop(e){
@@ -94,7 +130,7 @@ export function bindPlacement(board,{slots,recruit,selected,choose,move,blocked}
     else choose(to,e.shiftKey,point);
   }
   board.onpointerdown=e=>{
-    if(e.button!==0||drag)return;
+    if(e.button!==0||drag||!e.isPrimary)return;
     const r=board.getBoundingClientRect();
     const p=pointAt((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
     const source=recruit()?-1:nearest(slots(),p,-1,selected()===null,models());
@@ -103,7 +139,7 @@ export function bindPlacement(board,{slots,recruit,selected,choose,move,blocked}
     if(e.pointerType==='touch')preview(e);
   };
   board.onpointermove=preview;
-  board.onpointerleave=()=>{ghost.hidden=true;};
+  board.onpointerleave=hidePreview;
   board.onlostpointercapture=board.onpointercancel=e=>{if(e.pointerId===drag?.id)clear();};
   board.onpointerup=e=>{if(e.pointerId===drag?.id)drop(e);};
   return {clear,preview,drop,get hint(){return ghost.hidden?'':ghost.dataset.state;}};
@@ -156,12 +192,17 @@ export function formationHistory(){
   function record(cmd,oldPoint,swapped,prep){
     const {slot,to,type}=cmd;
     let inverse;
-    if(type==='move')inverse={type,slot:to,to:slot,point:swapped?undefined:oldPoint};
+    // A formation snapshot lasts until the first manual positional edit.
+    if(type==='formation'){
+      reset();
+      inverse={type,id:cmd.id==='apply'?'restore':'apply'};
+    }else if(type==='move')inverse={type,slot:to,to:slot,point:swapped?undefined:oldPoint};
     else if(type==='recruit'&&prep)inverse={type:'sell',slot};
     else{
       if(['recruit','sell','start','upgrade'].includes(type))reset();
       return;
     }
+    if(past.at(-1)?.redo.type==='formation')reset();
     future.length=0;
     past.push({undo:inverse,redo:cmd});
     if(past.length>64)past.shift();

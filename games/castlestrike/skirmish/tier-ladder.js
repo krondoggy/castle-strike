@@ -10,9 +10,12 @@ const CROWN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 
 
 export function chosenTier(top){
   let saved=NaN;
-  try{saved=Number(localStorage.getItem(KEY));}catch{}
+  try{
+    const tier=localStorage.getItem(KEY);
+    if(tier!==null)saved=Number(tier);
+  }catch{}
   const reach=unlockedTier(top);
-  return Number.isInteger(saved)&&saved>=0&&saved<=reach&&localStorage.getItem(KEY)!==null?saved:reach;
+  return Number.isInteger(saved)&&saved>=0&&saved<=reach?saved:reach;
 }
 export function chooseTier(tier){
   try{localStorage.setItem(KEY,String(tier));}catch{}

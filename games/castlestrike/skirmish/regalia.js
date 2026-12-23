@@ -1,6 +1,16 @@
 import * as THREE from '../vendor/three.module.js';
 import { part, bake } from '../src/model-parts.js';
 import { UNIT_MAP } from '../src/data.js';
+import { animateUnit, createUnitModel, setHeroStage } from '../src/unit-models.js';
+import { miniature } from '../src/figure-view.js';
+
+// The atlas is rendered from the actual rigs in tests/legend-gallery.mjs.
+const portraits=['colossus','mammoth','titan','worldtree','leviathan','archon'];
+export function legendPortrait(id){
+  const n=portraits.indexOf(id);
+  if(n<0)return '';
+  return '<i class="art legend" aria-hidden="true" data-legend="'+id+'" style="background-position:'+(n%3)*50+'% '+Math.floor(n/3)*100+'%"></i>';
+}
 
 // Add trim to the animated limb itself. Share the upgraded geometry across
 // troops, leaving the original mesh and the number of draw calls unchanged.
@@ -81,7 +91,8 @@ function fitted(base,key,name,rank,branch,faction,compact){
   return result;
 }
 
-export function equip(root,{rank=1,branch=0}={}){
+export function equip(root,{rank=1,branch=0,heroStage=1}={}){
+  setHeroStage(root,heroStage);
   const d=root.userData,key=rank*3+branch;
   if(d.gear===key)return;
   d.gear=key;
@@ -93,4 +104,19 @@ export function equip(root,{rank=1,branch=0}={}){
     const base=limb.userData.plain??=limb.geometry;
     limb.geometry=rank>=2?fitted(base,key,name,rank,branch,UNIT_MAP[d.model].faction,d.compact):base;
   }
+}
+
+// Use the combat rig in its neutral stance, including promotions. Fit the
+// actual projected bounds instead of cropping the rider or the high crowns.
+export function paintHero(canvas,id,heroStage=1,{team='player',rank=1,branch=0}={}){
+  const figure=createUnitModel(id,team);
+  equip(figure,{heroStage,rank,branch});
+  figure.userData.phase=.35;
+  animateUnit(figure,{motion:{walk:0,speed:0,delta:0,spawn:1,death:0,attack:Infinity,hit:0}},.3,true);
+  const riding=figure.userData.type==='mounted';
+  if(riding)figure.userData.limbs.beast.rotation.x+=.36;
+  figure.rotation.set(riding?.267:.2,riding?.217:id==='paladin'?.137:.399,0,'XYZ');
+  const {min,max}=new THREE.Box3().setFromObject(figure,true);
+  const scale=.95*Math.min(canvas.width/(max.x-min.x),canvas.height/(max.y-min.y));
+  miniature(canvas,true)(figure,0,scale,canvas.height/2+scale*(max.y+min.y)/2,canvas.width/2-scale*(max.x+min.x)/2);
 }

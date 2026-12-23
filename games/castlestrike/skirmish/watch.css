@@ -1,3 +1,5 @@
+@import './reports.css';
+
 /* The watch sits between the two castles, including during formation edits.
    Its shield counts waves and the smaller engraved clock tracks match time. */
 #arena .time{

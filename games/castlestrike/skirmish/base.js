@@ -31,8 +31,9 @@ export function initBase({show,order,match,openForge,workforce}){
   function renderKeep(reason){
     const {keep,faction}=leader();
     panel.dataset.house=faction;
-    if(keepArt.dataset.level!==String(keep)){
-      paintKeep(keepArt,keep,COLORS[0]);
+    if(keepArt.dataset.level!==String(keep)||keepArt.dataset.faction!==faction){
+      paintKeep(keepArt,keep,COLORS[0],workforce?faction:undefined);
+      keepArt.dataset.faction=faction;
       keepArt.dataset.level=keep;
     }
     $('keep-house').textContent=ARMIES[faction].name;
@@ -49,7 +50,7 @@ export function initBase({show,order,match,openForge,workforce}){
         price(KEEP_COST[tier-1],lumberCost(tier-1));
       return '<section class="'+(available?'built':tier===keep+1?'next':'locked')+'" data-building="'+key+'">'+
         '<header>'+level+title+action+'</header>'+
-        '<p>'+(key==='armory'?'Army damage, health &amp; speed':'3 new skills per unit')+'</p>'+
+        '<p>'+(key==='armory'?(workforce?'Army upgrades &amp; one tradition':'Army damage, health &amp; speed'):'3 new skills per unit')+'</p>'+
         '<div class="unlocks">'+recruits.map(d=>'<span>'+portrait(d.id)+d.name+'</span>').join('')+'</div></section>';
     }).join('');
     refreshWallet();
@@ -85,16 +86,18 @@ export function initBase({show,order,match,openForge,workforce}){
       if(wallet!==key){wallet=key;refreshWallet();}
     }
     if(workforce)$('keep-page').classList.toggle('ready',canBuy);
-    const key=keep+'-'+canBuy;
+    const choosing=!!workforce&&keep>=2&&!leader().tradition;
+    const key=keep+'-'+canBuy+'-'+choosing;
     if(last===key)return;
     last=key;
-    $('keep').textContent=keepName(keep)+(cost?' ↑':'');
-    $('keep').classList.toggle('ready',canBuy);
-    $('keep').dataset.hint=cost?'Upgrade to '+keepName(keep+1)+' for '+cost+' gold'+(wood?' and '+wood+' lumber':'')+' (K)':'Keep fully upgraded (K)';
+    $('keep').textContent=keepName(keep)+(choosing?' ✦':cost?' ↑':'');
+    $('keep').classList.toggle('ready',canBuy||choosing);
+    $('keep').dataset.hint=choosing?'Choose a tradition at the Keep (K).':cost?'Upgrade to '+keepName(keep+1)+' for '+cost+' gold'+(wood?' and '+wood+' lumber':'')+' (K)':'Keep fully upgraded (K)';
     const hall=site('hall');
     hall.innerHTML=(workforce?townIcon('hall'):'')+'<span>'+keepName(keep)+(workforce?'':'<small>'+(cost?'Upgrade · '+cost+'g':'Fully built')+'</small>')+'</span>';
-    if(workforce)hall.dataset.hint='Hire peasants, build houses and upgrade the keep (K).';
-    hall.classList.toggle('ready',canBuy);
+    if(workforce)hall.dataset.hint=choosing?'Choose a tradition at the Keep (K).':'Hire peasants, build houses and upgrade the keep (K).';
+    hall.classList.toggle('ready',canBuy||choosing);
+    hall.classList.toggle('choice-ready',choosing);
     for(const b of buildings){
       const active=keep>=b.tier,node=site(b.key);
       node.classList.toggle('unbuilt',!active);

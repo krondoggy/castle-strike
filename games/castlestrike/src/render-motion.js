@@ -1,4 +1,4 @@
-import { UNIT_MAP } from './data.js';
+import { ABILITY_RULES, UNIT_MAP } from './data.js';
 
 // The simulation advances at 10 Hz. Render one step behind it so each display
 // frame can interpolate two known positions without predicting combat outcomes.
@@ -14,6 +14,49 @@ const snapshot = unit => ({ ...unit });
 export const isPreview = unit => unit.rosterId === 'plan' || unit.id?.startsWith('preview:');
 const heading = unit => Number.isFinite(unit.heading) ? unit.heading : unit.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
 const contactHeight = unit => unit?.flying || UNIT_MAP[unit?.unitId]?.role === 'flying' ? 5.5 : 1.5;
+
+// A ward timing out and the tiny ticks of ongoing poison aren't blows.
+// Read the actual loss so armor, promotions and shields affect the reaction.
+function observeHit(record, unit, tick) {
+  const old = record.displayed;
+  record.displayed = unit;
+  if (!old) return;
+  const hurt = Math.max(0, old.hp - unit.hp);
+  const struck = unit.hitFlash > 0 && unit.hitFlash >= (old.hitFlash || 0);
+  const absorbed = struck ? Math.max(0, (old.shield || 0) - (unit.shield || 0)) : 0;
+  if (hurt + absorbed < 2) return;
+  record.hitAt = tick;
+  record.impact = {
+    at:tick, front:1, side:0, blocked:absorbed > 0 && !hurt,
+    force:.58 + ease((hurt + absorbed) / Math.max(1, (unit.maxHp || old.hp) * .22)),
+  };
+}
+
+// In local space the rig faces +Z and carries its shield on the left.
+// Sample the incoming direction just once at contact, even if the attacker
+// turns, moves or dies during the defender's recovery.
+function incoming(effect, source, target, remaining) {
+  if (!target?.motion || !source || target.hp <= 0 || source === target) return;
+  const hit = target.motion.impact;
+  const impact = effect.phase === 'impact';
+  if (impact) {
+    if (!hit || hit.directed || Math.abs(hit.at - effect.startedAt) > .05) return;
+  } else if (remaining > .18 || target.stunTime > 0 ||
+      !(effect.phase === 'windup' && effect.semanticKind === 'melee' ||
+        effect.phase === 'release' && (effect.semanticKind === 'arrow' || effect.semanticKind === 'bolt'))) return;
+  const dx = source.x - target.x, dz = source.z - target.z;
+  const length = Math.hypot(dx, dz);
+  if (!length) return;
+  const sin = Math.sin(target.heading), cos = Math.cos(target.heading);
+  const front = (dx * sin + dz * cos) / length;
+  if (impact) {
+    hit.front = front;
+    hit.side = (dx * cos - dz * sin) / length;
+    hit.directed = true;
+  } else if (front > 0) {
+    target.motion.guard = Math.max(target.motion.guard || 0, ease(front) * ease(1 - remaining / .18));
+  }
+}
 
 /** Presentation-only snapshots: never retain a mutable simulation unit. */
 export class BattleMotion {
@@ -67,7 +110,6 @@ export class BattleMotion {
         this.units.set(source.id, record);
       } else if (tick > record.tick + 1e-6 || preparation) {
         if ((source.attacks || 0) > (record.current.attacks || 0)) record.attackAt = tick - SIMULATION_STEP;
-        if (source.hp < record.current.hp || (source.hitFlash || 0) > (record.current.hitFlash || 0) + .1) record.hitAt = tick;
         record.previous = record.current; record.previousTick = record.tick;
         record.current = snapshot(source); record.tick = tick;
       }
@@ -113,6 +155,7 @@ export class BattleMotion {
       // Match ability gestures to the frame where combat actually emits the
       // effect. Use only the displayed copy, never the simulation unit.
       const actor = displayed.get(effect.sourceId);
+      if (effect.phase !== 'ability') incoming(effect, actor, displayed.get(effect.targetId), effect.maxLife - elapsed);
       if (effect.phase === 'ability' && actor?.motion && actor.hp > 0 && !actor.stunTime) {
         const kind = effect.semanticKind;
         const special = (kind === 'heal' && ['priest', 'paladin'].includes(actor.unitId))
@@ -144,7 +187,12 @@ export class BattleMotion {
     record.facing=angleBetween(record.facing,aim,1-Math.exp(-response*delta));
     const turn=Math.sin(aim-record.facing);
     const attackDuration = Math.max(.4, Math.min(.72, (b.attackSpeed || 1.2) * .65));
-    const discrete = this.authoritative && this.time + 1e-8 < record.tick ? a : source;
+    const waiting = this.authoritative && this.time + 1e-8 < record.tick;
+    const discrete = waiting ? a : source;
+    // The next tick can contain a second blow before the display reaches
+    // the first. Advance the reaction only when its health change is visible.
+    const shown = waiting ? a : b;
+    if (record.displayed !== shown) observeHit(record, shown, waiting ? record.previousTick : record.tick);
     const pose = this.time + 1e-8 < record.tick ? (b.attackPose || a.attackPose) : b.attackPose;
     let attack = (this.time - record.attackAt) / attackDuration;
     if (this.authoritative) {
@@ -156,6 +204,10 @@ export class BattleMotion {
           : .44 + (this.time - pose.releaseAt) / Math.max(.001, pose.recoveryAt - pose.releaseAt) * .56;
       }
     }
+    const hit = this.time + 1e-8 >= record.hitAt ? clamp01(1 - (this.time - record.hitAt) / .26) : 0;
+    // Keep the first charge pose through contact, when the engine consumes it.
+    const runUp = discrete.chargeDistance > 0 && (!discrete.chargeUsed || (discrete.attacks === 1 && attack >= .44 && attack < 1))
+      ? ABILITY_RULES[UNIT_MAP[discrete.unitId]?.abilityId]?.minDistance : 0;
     return {
       ...source, hp: source.action === 'dead' ? 0 : discrete.hp,
       shield: discrete.shield, poisonTime: discrete.poisonTime, curseTime: discrete.curseTime,
@@ -167,7 +219,8 @@ export class BattleMotion {
         delta, distance, turn, walk: this.ended ? 0 : lerp(a.action === 'walk' ? 1 : 0, b.action === 'walk' ? 1 : 0, alpha),
         speed: span > 1e-6 && !teleported ? Math.hypot(b.x - a.x, b.z - a.z) / span : b.speed || 2,
         attack,
-        hit: Math.max(0, 1 - Math.max(0, this.time - record.hitAt) / .24) * (this.time >= record.hitAt ? 1 : 0),
+        hit, impact:hit ? record.impact : undefined,
+        charge:runUp && !discrete.stunTime ? ease(discrete.chargeDistance / runUp) : 0,
         death: record.deathAt === null ? 0 : clamp01((this.time - record.deathAt) / .72),
         spawn: ease((this.time - record.bornAt) / .22),
       },

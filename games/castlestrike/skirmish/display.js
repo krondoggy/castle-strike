@@ -6,6 +6,17 @@ import { createUnitModel, animateUnit } from '../src/unit-models.js';
 import { miniature } from '../src/figure-view.js';
 import { ease, lerp } from '../src/render-motion.js';
 
+// Allow a complete turn through the longest swing, the tips of both tusks
+// and the high halo. Keep a single lens throughout the attack.
+export const legendFrames={
+  colossus:{height:5.3,width:6.52,baseline:.859,angle:.57},
+  mammoth:{height:6.93,width:9.41,baseline:.858,angle:.752},
+  titan:{height:7.84,width:12.19,baseline:.871,angle:.362},
+  worldtree:{height:6.72,width:7.59,baseline:.862,angle:.356},
+  leviathan:{height:8.77,width:9.72,baseline:.668,angle:.645},
+  archon:{height:7.55,width:10.23,baseline:.91,angle:.306},
+};
+
 // A separate clock lets players inspect the game rig while the match is paused.
 export function createDisplay(dialog,canvas,buttons,listen){
   let draw,playCue=false,lesson=0,promoted=false;
@@ -36,15 +47,16 @@ export function createDisplay(dialog,canvas,buttons,listen){
     }
     if(flying)figure.position.y-=2.64;
     // Leave room for the whole cast, including a raised staff or wingtip.
-    const pitch=flying&&card.id!=='seraph'?.394:siege||type==='spider'?.354:.205;
+    const frame=legendFrames[card.id];
+    const pitch=flying&&card.id!=='seraph'?.394:!frame&&siege||type==='spider'?.354:.205;
     const {caster,rig:model,heavy}=figure.userData;
     const tall=action==='attack'||special;
-    const framing=flying?(tall?8:7.38):riding?(tall?5.98:5.38):
+    const framing=frame?frame.height:flying?(tall?8:7.38):riding?(tall?5.98:5.38):
       siege?(card.id==='ballista'?3.91:card.id==='coil'?4.56:5.61):
       type==='spider'?4.19:type==='ghost'?(card.id==='reaper'&&tall?5.91:4.93):
       caster?(tall?5.24:4.36)+(promoted?.4:0):
       model==='headhunter'&&tall?5.29:model==='ghoul'?3.78:4.39;
-    const baseline=flying?.68:siege?.83:type==='spider'?.72:heavy?.829:.888;
+    const baseline=frame?frame.baseline:flying?.68:siege?.83:type==='spider'?.72:heavy?.829:.888;
     const aspect=canvas.clientWidth/Math.max(canvas.clientHeight,1);
     const width=Math.max(320,Math.round(aspect*canvas.height));
     if(canvas.width!==width||!draw){
@@ -56,8 +68,11 @@ export function createDisplay(dialog,canvas,buttons,listen){
       type==='beast'?5.9:caster||heavy?6.26:model==='paladin'?5.24:4.64;
     // On narrow touch screens the taller units can use more of the stage
     // when seen head-on. Keep space for wings throughout the turn.
-    const span=flying||type==='spider'?reach:reach*(.76+.24*Math.abs(Math.sin(angle)));
-    scale=Math.min(canvas.height/framing,width/span)/baseScale*(special?.88:1);
+    const stage=figure.userData.heroStage;
+    const span=frame?frame.width:flying||type==='spider'?reach:reach*(.76+.24*Math.abs(Math.sin(angle)));
+    const room=stage===3?1.12:stage===2?.55:0;
+    const minimum=stage===3&&riding?6.95:room?5+room:0;
+    scale=Math.min(canvas.height/(framing+room),width/Math.max(span,minimum))/baseScale*(special?.88:1);
     if(transition){
       // Blend articulated poses and framing, keeping drag rotation live.
       const remaining=1-ease(elapsed/.18);
@@ -73,8 +88,8 @@ export function createDisplay(dialog,canvas,buttons,listen){
     if(special&&phase>=0&&phase<.86){
       const source={x:width*.5,y:canvas.height*.55},d=Math.sin(angle)<0?-1:1;
       const target={x:source.x+d*width*.28,y:source.y+canvas.height*.09};
-      const style=LESSONS[card.id][lesson-1]?.style;
-      const aid=lesson?style==='ward'||style==='heal':['priest','shaman','paladin','rain','druid','abbess','seraph','drummer','vigil'].includes(card.id);
+      const style=LESSONS[card.id]?.[lesson-1]?.style;
+      const aid=lesson?style==='ward'||style==='heal':['priest','shaman','paladin','rain','druid','abbess','seraph','drummer','vigil','worldtree','archon'].includes(card.id);
       paintCast(canvas.getContext('2d'),{unitId:card.id,tier:lesson,lesson,style,source,
         targets:aid?[]:[target],allies:aid?[source]:[]},phase,Math.min(width*.098,canvas.height*.14),p=>p);
     }
@@ -118,7 +133,8 @@ export function createDisplay(dialog,canvas,buttons,listen){
     const {type,rig}=figure.userData;
     const spread=type==='flying'&&d.id!=='seraph';
     figure.userData.phase=spread?1.94:.4;
-    angle=type==='mounted'||type==='beast'||type==='siege'?.839:
+    angle=d.legendary?legendFrames[d.id].angle:d.hero&&type==='mounted'?.21:
+      type==='mounted'||type==='beast'||type==='siege'?.839:
       rig==='archer'?-.595:spread?.52:
       d.id==='reaper'?.56:figure.userData.caster?.32:.468;
     canvas.parentElement.dataset.type=figure.userData.type;

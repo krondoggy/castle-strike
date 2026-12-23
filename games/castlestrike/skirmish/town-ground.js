@@ -8,10 +8,77 @@ export const stalls=[[-161,17.8],[-154.6,16.9]];
 export const lamps=[[-191,-10.9],[-187,11.9],[-169,9.4],[-168,-8.5],[-151,-5],[-151,5],[-137,-4],[-137,4]];
 const tau=Math.PI*2;
 const left=ESTATE_X-ESTATE_WIDTH/2,top=-ESTATE_DEPTH/2;
+// Both the dirt tracks and their later stone surfaces follow these curves.
+// The north road serves the mine, cottages and Armory. The south road runs
+// past the sawmill, farm and market to the Academy.
+const lanes=[
+  {curve:[-187,-10,-172,-9,-154,-10],width:2.1,rows:2,keep:2},
+  {curve:[-154,-10,-151,-7,-145,-12],width:2.6,rows:3,keep:2},
+  {curve:[farm.x,15,-172,11,-154,12],width:2.5,rows:3,keep:3},
+  {curve:[-154,12,-148,11,-141,13],width:2.6,rows:3,keep:3},
+  {curve:[-159,12,-157,6,-159,2],width:3,rows:3,keep:3},
+  {curve:[-207,-10,-186,-6.6,-163,-2.5],width:6.5,rows:7,keep:2},
+  {curve:[-207,13,-186,8.58,-163,2.5],width:6.5,rows:7,keep:3},
+];
 let tile;
-export function stampTown(c,z){
+export function stampTown(c,z,keep=1){
   if(!tile)tile=paintTown();
   c.drawImage(tile,left,top+z,ESTATE_WIDTH,ESTATE_DEPTH);
+  if(keep>=2)c.drawImage(paving(keep),pavement.x,pavement.z+z,pavement.width,pavement.height);
+}
+
+// The painted town stays in the shared world texture. Lay just the paving
+// over it on promotion, so a new road doesn't re-upload the entire valley.
+export const pavement={x:-212,z:-16,width:72,height:36};
+const courses=[];
+export function paving(keep){
+  if(courses[keep])return courses[keep];
+  const {x,z,width,height}=pavement;
+  const art=document.createElement('canvas');
+  art.width=width*10;art.height=height*10;
+  const c=art.getContext('2d');
+  c.scale(10,10);c.translate(-x,-z);
+  c.lineCap='round';
+  let seed=915;
+  const random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+  const stones=['#948779','#a69886','#ac9d8b','#9d9081','#857b71'];
+  function pave(x,z,cx,cz,ex,ez,rows){
+    const wide=rows===7,breadth=rows*.84;
+    c.beginPath();c.moveTo(x,z);c.quadraticCurveTo(cx,cz,ex,ez);
+    c.strokeStyle='#514239';c.lineWidth=breadth+.23;c.stroke();
+    const count=Math.round(Math.hypot(ex-x,ez-z)/1.19);
+    for(let j=0;j<rows;j++){
+      const curb=wide&&(j===0||j===rows-1);
+      for(let k=0;k<count;k++){
+        const f=(k+.25+(j%2)*.5)/count,u=1-f;
+        const dx=u*(cx-x)+f*(ex-cx),dz=u*(cz-z)+f*(ez-cz);
+        const w=Math.hypot(dx,dz)*2/count;
+        c.save();
+        c.translate(x*u*u+2*cx*u*f+ex*f*f,z*u*u+2*cz*u*f+ez*f*f);
+        c.rotate(Math.atan2(dz,dx));
+        c.translate(0,(j-(rows-1)*.5)*.84);
+        c.rotate((random()-.5)*.076);
+        const h=.75-random()*.08;
+        c.fillStyle=curb?k%4?'#c4a781':'#86735b':stones[Math.floor(random()*stones.length)];
+        c.beginPath();c.roundRect(-w*.47,-h*.5,w*.94,h,.12);c.fill();
+        c.fillStyle='#fff2c584';c.fillRect(-w*.38,-h*.5,w*.76,.11);
+        c.fillStyle='#3f342e91';c.fillRect(-w*.38,h*.5-.12,w*.76,.12);
+        if(curb&&k%4===0){
+          c.rotate(Math.PI/4);c.fillStyle='#f3cd70';c.fillRect(-.14,-.14,.28,.28);
+        }
+        c.restore();
+      }
+    }
+  }
+  // Paint the same northern courses in both tiers, down to the stone tint.
+  for(let level=2;level<=keep;level++)for(const lane of lanes){
+    if(lane.keep===level)pave(...lane.curve,lane.rows);
+  }
+  c.globalCompositeOperation='destination-out';c.fillStyle='#000';
+  for(const [site,r] of [[estate.hall,8],[estate.armory,5.75],[estate.academy,5.75],[well,2.55]]){
+    c.beginPath();c.arc(site.x,site.z,r,0,tau);c.fill();
+  }
+  return courses[keep]=art;
 }
 
 function paintTown(){
@@ -55,16 +122,12 @@ function paintTown(){
       dot(px,pz,.15+random()*.65,.15+random()*.22,j%3?'#ffe7b544':'#623f3057',a);
     }
   }
-  road(-187,-10,-172,-9,-154,-10,2.1);
-  road(-154,-10,-151,-7,-145,-12,2.6);
-  road(farm.x,15,-172,11,-154,12,2.5);
-  road(-154,12,-148,11,-141,13,2.6);
-  road(-159,12,-157,6,-159,2,3);
-  for(const [x,z] of [[-207,-10],[-207,13]]){
-    const d=Math.sign(z);
-    road(x,z,-186,z*.66,-163,2.5*d,6.5);
+  for(const {curve,width,rows} of lanes){
+    road(...curve,width);
+    if(rows!==7)continue;
+    const [x,z,cx,cz,ex,ez]=curve;
     for(const offset of [-1.42,1.42])for(const [w,color,shift] of [[.36,'#70412568',0],[.14,'#ffda9fba',.24]]){
-      c.beginPath();c.moveTo(x,z+offset+shift);c.quadraticCurveTo(-186,z*.66+offset+shift,-163,2.5*d+offset+shift);
+      c.beginPath();c.moveTo(x,z+offset+shift);c.quadraticCurveTo(cx,cz+offset+shift,ex,ez+offset+shift);
       c.strokeStyle=color;c.lineWidth=w;c.stroke();
     }
   }

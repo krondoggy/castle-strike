@@ -168,12 +168,12 @@ test('Immediate hires gather during the countdown and lose refund eligibility on
   assert.deepEqual(purse(early),[300,100]);
   assert.equal(early.command({type:'refundPeasant'}).ok,false);
   g.update(.1);
-  assert.deepEqual(purse(g),[225,107]);
+  assert.deepEqual(purse(g),[225,112]);
   assert.equal(g.state.wave,0);
   assert.equal(g.command({type:'refundPeasant'}).ok,false);
   const saved=resume(g.serialize());
   assert.equal(saved.command({type:'refundPeasant'}).ok,false);
-  assert.deepEqual(purse(saved),[225,107]);
+  assert.deepEqual(purse(saved),[225,112]);
 });
 
 test('The first wave ends refunds even for a new hire still on the road',()=>{
@@ -202,13 +202,13 @@ test('Peasants finish the current delivery before switching jobs, even after rel
   const saved=resume(g.serialize());
   for(const match of [saved,g]){
     match.update(.1);
-    assert.deepEqual(purse(match),[138,80]);
-    assert.deepEqual(captain(match).delivery,{tick:199,gold:8,lumber:0});
+    assert.deepEqual(purse(match),[150,80]);
+    assert.deepEqual(captain(match).delivery,{tick:199,gold:20,lumber:0});
     assert.deepEqual(captain(match).peasants[0],{site:'lumber',job:'lumber',distance:0,work:0,delivered:true});
-    assert.equal(match.state.stats.goldEarned,8);
-    assert.equal(match.state.muster.ledger.rows[0].earned,8);
-    match.update(21.5);assert.deepEqual(purse(match),[138,80]);
-    match.update(.1);assert.deepEqual(purse(match),[138,87]);
+    assert.equal(match.state.stats.goldEarned,20);
+    assert.equal(match.state.muster.ledger.rows[0].earned,20);
+    match.update(21.5);assert.deepEqual(purse(match),[150,80]);
+    match.update(.1);assert.deepEqual(purse(match),[150,92]);
   }
   assert.equal(saved.serialize(),g.serialize());
 });
@@ -219,7 +219,7 @@ test('Mid-battle hires start a full trip of their own and cannot be refunded',()
   order(g,'hire',{job:'gold'});
   assert.equal(g.command({type:'refundPeasant'}).ok,false);
   g.update((tripTicks('gold',0)-1)/10);assert.deepEqual(purse(g),[130,80]);
-  g.update(.1);assert.deepEqual(purse(g),[138,80]);
+  g.update(.1);assert.deepEqual(purse(g),[150,80]);
 });
 
 function legacyCrew(l){
@@ -305,7 +305,7 @@ test('Saves from the original timed harvest retain progress without granting an 
   assert.deepEqual(purse(saved),purse(g));
   assert.ok(captain(saved).peasants.every(loaded));
   saved.update(.2);assert.deepEqual(purse(saved),[205,80]);
-  saved.update(.1);assert.deepEqual(purse(saved),[229,87]);
+  saved.update(.1);assert.deepEqual(purse(saved),[265,92]);
 });
 
 test('Worker caps, single-resource crews and malformed saves',()=>{
@@ -321,9 +321,9 @@ test('Worker caps, single-resource crews and malformed saves',()=>{
   g.update(10);
   assert.deepEqual(purse(g),[gold,30]);
   g.update(11.6);
-  assert.deepEqual(purse(g),[gold,100]);
+  assert.deepEqual(purse(g),[gold,150]);
   order(g,'assign',{job:'gold'});
-  assert.equal(earnings(g.state,0),4);
+  assert.equal(earnings(g.state,0),10);
   for(const change of [l=>l.startingCrew=-1,l=>l.lumber=-1,l=>l.peasants.push(...l.peasants),l=>l.peasants[0].job='mine',
     l=>l.peasants[0].distance=-1,l=>l.peasants[0].distance=50000,l=>l.peasants[0].work=30,
     l=>l.peasants[0].site='ore',l=>l.peasants[4].delivered='yes',l=>l.delivery.tick=999,
@@ -356,13 +356,14 @@ test('All five AI commanders expand independently and continue to deploy on the 
   g.update(34.9);
   assert.equal(s.wave,1);
   for(const l of s.muster.leaders.slice(1)){
-    assert.equal(l.peasants.length,2);
+    assert.equal(l.peasants.length,3);
     assert.equal(l.slots.filter(Boolean).length,1);
   }
   for(let i=0;i<6;i++)g.update(45);
   assert.equal(s.wave,8);
   for(const l of s.muster.leaders.slice(1)){
-    assert.ok(l.peasants.length>=3&&l.peasants.length<=5);
+    assert.equal(l.peasants.length,6);
+    assert.ok(l.slots.filter(Boolean).length>=4);
     assert.ok(l.sent>1&&l.gold>=0&&l.lumber>=0);
     assert.deepEqual(l.mines,[0,0]);
   }

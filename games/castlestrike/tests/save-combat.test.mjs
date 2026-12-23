@@ -156,6 +156,38 @@ test('a sustained 180-unit battle fits comfortably below a 5 MiB UTF-16 storage 
   assert.deepEqual(restored.state, s, 'Records expire at the same 25-second boundaries after loading');
 });
 
+test('400 regenerating troops retain the whole 25-second report within the save budget', () => {
+  const rules = {
+    teamLimit: 200, allowMirrorFactions: true,
+    setup(s) { s.enemyFaction = s.faction; s.enemyRoster = []; },
+    validate() {},
+    attach({ spawn, teamLimit }) {
+      return { command() {
+        for (const team of ['player', 'enemy']) {
+          for (let i = 0; i < teamLimit; i++) spawn(i % 2 ? 'ghoul' : 'skeleton', team, 0, 0);
+        }
+      } };
+    },
+  };
+  const g = createGame({ faction: 'undead' }, rules), s = g.state;
+  g.command();
+  s.time = 25;
+  for (let tick = 0; tick <= 250; tick++) {
+    for (const { id, unitId, team, maxHp } of s.units) {
+      const amount = maxHp * .0035 * .1;
+      s.telemetry.events.push({ time: tick / 10, kind: 'healing', sourceId: id, targetId: id, unitId, team, amount });
+      s.telemetry.summary[team].healing += amount;
+    }
+  }
+  const encoded = g.serialize();
+  assert.equal(s.telemetry.events.length, 100400);
+  assert.ok(encoded.length * 2 < 5 * 1024 * 1024);
+  assert.equal(restoreGame(encoded, rules).serialize(), encoded);
+  const corrupt = JSON.parse(encoded);
+  corrupt.telemetry.events.amounts.pop();
+  assert.throws(() => restoreGame(corrupt, rules));
+});
+
 test('compact telemetry rejects corrupt binary tables and remains compatible with plain v3 report arrays', () => {
   const g = flightFixture(); g.update(1);
   const plain = JSON.stringify(g.state);

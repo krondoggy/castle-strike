@@ -4,7 +4,9 @@
 
 Choose 1v1, 2v2 or 3v3. Defend four towers and a shared castle. One commander per side marches every 35 seconds, so your army deploys every 35, 70 or 105 seconds. Each new match opens with a short briefing before the clock starts.
 
-Start with one house, 10 population spaces and no workers. Hire miners and woodcutters to fund your army. Build more houses to make room for peasants and troops. Frontier is the only public mode. Older links open Frontier and leave previous Skirmish saves untouched.
+In **vs AI → Custom battle**, choose any mix of friendly and enemy factions, including mirror matches. Leave slots on **Auto** for a surprise. The briefing offers three openings. **Manual** starts with one house, 10 population spaces and no workers. **Economy** hires a miner and a woodcutter and recruits one frontliner. **Vanguard** hires a miner and recruits a frontliner and a ranged troop. Both presets use the normal treasury and population limits.
+
+Build more houses to make room for peasants and troops. Frontier is the only public mode. Older links open Frontier and leave previous Skirmish saves untouched.
 
 Under **Battle effects**, **Graphics** defaults to **Auto**. It adjusts 3D resolution and detail to the display and recent frame times. Choose **Performance** for lighter rendering or **High** for more detail. All three modes follow the display refresh rate during play. The game remembers the selection in this browser.
 

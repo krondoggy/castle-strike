@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, restoreGame } from '../src/engine.js';
 import { FACTION, TROOPS, placementHint, unlock } from '../skirmish/armies.js';
+import { CAPACITY } from '../skirmish/board.js';
 import { teams, resume, factionsFor } from '../skirmish/lineup.js';
 import { castSpecial } from '../skirmish/specials.js';
 
@@ -48,13 +49,14 @@ test('Each roster unlocks four, four and two troops, and Classic stays independe
 });
 
 test('Formation highlights use the opening march distances for Wild Bloom and Last Vow',()=>{
-  const slots=Array(48).fill(null);
-  slots[17]={id:'oak',rank:1};
-  assert.equal(placementHint(slots,15,'druid'),'bloom');
-  assert.equal(placementHint(slots,14,'druid'),'');
-  slots[17]={id:'vigil',rank:1};
-  assert.equal(placementHint(slots,16,'templar'),'vow');
-  assert.equal(placementHint(slots,15,'templar'),'');
+  const slots=Array(CAPACITY).fill(null);
+  // Three ranks back and one file over is between the 5m and 6m radii.
+  slots[49]={id:'oak',rank:1};
+  assert.equal(placementHint(slots,36,'druid'),'bloom');
+  assert.equal(placementHint(slots,45,'druid'),'');
+  slots[49]={id:'vigil',rank:1};
+  assert.equal(placementHint(slots,46,'templar'),'vow');
+  assert.equal(placementHint(slots,36,'templar'),'');
 });
 
 function cast(id,friends,foes){
@@ -90,17 +92,17 @@ test('Conduction reaches a fourth foe once and never repeats an existing hit or 
 
 test('Last Vow shields the two most injured nearby survivors and expires after five seconds',()=>{
   const g=teams({faction:'oath'}),s=g.state;
-  for(const slot of [23,17,29,22,0])s.muster.leaders[0].slots[slot]={id:'vigil',rank:1};
+  for(const slot of [49,39,59,48,0])s.muster.leaders[0].slots[slot]={id:'vigil',rank:1};
   assert.ok(g.command({type:'start'}).ok);
   const troop=slot=>s.units.find(u=>u.commander===0&&u.slot===slot);
-  const u=troop(23);
+  const u=troop(49);
   u.hp=1;
   u.poisons=[{sourceId:null,unitId:'headhunter',team:'enemy',amount:100,expiresAt:1}];
-  for(const slot of [0,17,22,29])troop(slot).hp=slot+5;
+  for(const slot of [0,39,48,59])troop(slot).hp=slot+5;
   g.update(.1);
-  assert.deepEqual([0,17,22,29].map(slot=>troop(slot).shield),[0,50,50,0]);
+  assert.deepEqual([0,39,48,59].map(slot=>troop(slot).shield),[0,50,50,0]);
   const copy=resume(g.serialize());
   g.update(5.1);copy.update(5.1);
-  assert.equal(troop(17).shield,0);
+  assert.equal(troop(39).shield,0);
   assert.equal(g.serialize(),copy.serialize());
 });

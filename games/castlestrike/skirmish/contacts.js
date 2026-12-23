@@ -1,4 +1,5 @@
 import { CARDS } from './armies.js';
+import { damageStage } from '../src/castle-model.js';
 
 export function material(id) {
   if (id === 'skeleton' || id === 'frostwyrm') return 'bone';
@@ -30,10 +31,11 @@ export class Contacts {
     this.previous = new Map();
   }
   read(frame, time, events) {
+    this.rage=[];
     this.pending.push(...events);
     const actors = new Map(frame.structures.map(u => [u.id,u]));
     for (const u of frame.units) if (u.rosterId !== 'plan') actors.set(u.id,u);
-    const sounds = [], hits = [], current = new Set(), sources = new Map();
+    const sounds = [], hits = [], current = new Set(), sources = new Map(), blasts = [];
     for (const fx of frame.effects) {
       current.add(fx.id);
       if (this.seen.has(fx.id)) continue;
@@ -52,21 +54,41 @@ export class Contacts {
       const cue = {kind,x,z,phase:fx.phase,effectType:fx.semanticKind,unitId:fx.unitId,
         surface,heavy,armored:CARDS[id]?.armorType === 'heavy',air:CARDS[id]?.role === 'flying'};
       sounds.push(cue);
-      if (incoming && fx.targetId) sources.set(fx.targetId,actors.get(fx.sourceId));
-      if (kind === 'impact' || incoming && (shield || surface === 'stone' || surface === 'timber' || cue.armored)) hits.push(cue);
+      const attacker=actors.get(fx.sourceId)||this.previous.get(fx.sourceId);
+      if(attacker?.tradition==='rage'&&attacker.attacks>1&&(kind==='hit'||fx.phase==='release')){
+        const {x,z,id,unitId,team}=attacker;
+        this.rage.push({id:'rage',at:time,source:{x,z,id,unitId,team},targets:[]});
+      }
+      const source = incoming && attacker;
+      if (source && fx.targetId) sources.set(fx.targetId,{source,melee:kind==='hit',heavy});
+      const blast = incoming && (fx.semanticKind==='siege'||fx.semanticKind==='meteor');
+      if (blast && fx.radius) blasts.push({x,z,radius:fx.radius});
+      if (blast || incoming && (shield || surface === 'stone' || surface === 'timber' || cue.armored)) {
+        hits.push({...cue, radius:fx.radius, angle:source?Math.atan2(z-source.z,x-source.x):0});
+      }
     }
     this.seen = current;
 
     function wound(u, fatal) {
-      const source = sources.get(u.id);
+      // Splash victims are knocked away from the blast, even when the
+      // projectile's original shooter is no longer on the battlefield.
+      const direct=sources.get(u.id);
+      const blast=blasts.find(p=>(u.x-p.x)**2+(u.z-p.z)**2<=p.radius**2);
+      const source=blast&&(blast.x!==u.x||blast.z!==u.z)?blast:direct?.source;
       const angle = source ? Math.atan2(u.z-source.z,u.x-source.x) : u.team === 'player' ? Math.PI : 0;
-      hits.push({kind:fatal?'death':'wound',surface:material(u.unitId),x:u.x,z:u.z,angle,
+      hits.push({kind:fatal?'death':'wound',surface:material(u.unitId),x:u.x,z:u.z,angle,team:u.team,unitId:u.unitId,
+        targetId:u.id,melee:!!direct?.melee,blast:!!blast,powerful:!!direct?.heavy,
         air:CARDS[u.unitId]?.role === 'flying',heavy:CARDS[u.unitId]?.hp >= 600});
     }
     for (const [id,u] of actors) {
       const prev = this.previous.get(id);
       // Small continuous poison/burn ticks and blocked blows do not spurt.
       if (u.unitId && u.hp > 0 && prev?.hp - u.hp >= 2 && material(u.unitId) !== 'timber') wound(u,false);
+      if(u.kind && prev && u.hp>0 && damageStage(u)>damageStage(prev)){
+        const castle=u.kind==='castle',dir=u.team==='player'?1:-1;
+        hits.push({kind:'breach',surface:'stone',team:u.team,x:u.x+(castle?dir*3.34:0),
+          z:u.z+(castle?(damageStage(u)===1?3.37:-3.31):0),y:castle?5:3.7});
+      }
     }
     this.previous = actors;
     this.pending = this.pending.filter(e => {

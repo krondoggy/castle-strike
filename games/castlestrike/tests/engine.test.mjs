@@ -356,6 +356,32 @@ test('equal seed and commands give identical combat regardless of frame chunks',
   assert.deepEqual(a.state, b.state);
 });
 
+test('both sides can fill their own live limit and resume at capacity', () => {
+  for (const limit of [90, 200]) {
+    const rules = {
+      ...(limit === 90 ? {} : { teamLimit: limit }),
+      setup() {}, validate() {},
+      attach({ state, spawn, teamLimit }) {
+        assert.equal(teamLimit, limit);
+        return { command: team => spawn((team === 'player' ? state.roster : state.enemyRoster)[0].unitId, team, 0, 0) };
+      },
+    };
+    const game = createGame({}, rules);
+    for (const team of ['player', 'enemy']) {
+      for (let i = 0; i < limit; i++) assert.ok(game.command(team));
+      assert.equal(game.command(team), null);
+    }
+    const saved = game.serialize();
+    const restored = restoreGame(saved, rules);
+    assert.equal(restored.state.units.length, 2 * limit);
+    assert.equal(restored.command('player'), null);
+    if (limit === 200) assert.throws(() => restoreGame(saved), 'Classic retains its own limit');
+    const overflow = JSON.parse(saved);
+    overflow.units[limit] = { ...overflow.units[0], id: overflow.units[limit].id };
+    assert.throws(() => restoreGame(overflow, rules), 'A side cannot borrow a slot from the other side');
+  }
+});
+
 test('AI purchases and upgrades are paid from its visible economy, with no hidden income', () => {
   const g = createGame({ seed: 93 }); g.start(); advance(g, 170);
   const e = g.state.enemy;

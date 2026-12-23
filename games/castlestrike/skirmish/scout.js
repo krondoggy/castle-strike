@@ -1,9 +1,12 @@
-import { ARMIES, CARDS, unlock } from './armies.js';
+import { counterFor, responseTo, summarizeMarch, threatOrder } from './matchups.js';
+export { counterFor, responseTo } from './matchups.js';
+import { ARMIES, CARDS } from './armies.js';
 import { NAMES, COLORS, teamSize, timeToTurn } from './lineup.js';
 import { portrait } from './cards.js';
 import { typeIcon } from '../src/unit-types.js';
 import { lumberPrice, spendableGold, population, populationLimit, populationMessage } from './frontier.js';
 import { LESSONS } from './specials.js';
+import { tradition } from './traditions.js';
 
 const $=id=>document.getElementById(id);
 
@@ -11,48 +14,7 @@ export function sightings(s,i){
   if(!Number.isInteger(i)||i<3||i>=3+teamSize(s))return null;
   const leader=s.muster.leaders[i],report=leader.lastMarch;
   if(!report)return null;
-  const counts=new Map();
-  for(const {id,rank,tier} of report.troops){
-    const group=counts.get(id)||{id,count:0,ranks:[0,0,0]};
-    // Only a deployed tier is public. Camp purchases belong to a future wave.
-    if(tier)group.tier=Math.max(tier,group.tier||0);
-    group.count++;group.ranks[rank-1]++;counts.set(id,group);
-  }
-  return {wave:report.wave,total:report.troops.length,faction:leader.faction,
-    groups:[...counts.values()].sort((a,b)=>b.count-a.count)};
-}
-
-// Each lesson adds roughly half a recruit's weight per copy. Flyers still
-// demand an immediate answer if no one in the player's formation can hit air.
-function threatOrder(groups,leader){
-  const airCover=leader.slots?.some(p=>p&&CARDS[p.id].canHitAir);
-  const priority=g=>!airCover&&CARDS[g.id].role==='flying'?1:0;
-  const weight=g=>(g.count||1)*(1+(g.tier||0)*.5)+(g.ranks?.[1]||0)*.3+(g.ranks?.[2]||0)*.6;
-  return [...groups].sort((a,b)=>priority(b)-priority(a)||weight(b)-weight(a)||(b.tier||0)-(a.tier||0));
-}
-
-export function responseTo(report,leader){
-  if(!report?.total)return null;
-  const answers={
-    alliance:['archer','spearman','gryphon','knight','mage','footman','priest'],
-    horde:['headhunter','raider','wyvern','raider','shaman','raider','shaman'],
-    undead:['cryptfiend','skeleton','frostwyrm','ghoul','banshee','skeleton','necromancer'],
-    grove:['dryad','oak','owl','nightcat','moth','nightcat','druid'],
-    storm:['harpoon','golem','roc','ram','stormseer','crag','stormseer'],
-    oath:['quarrel','iselle','seraph','crusader','censor','vigil','templar'],
-  };
-  const needs=[d=>d.role==='flying',d=>d.role==='cavalry',d=>d.role==='siege',
-    d=>d.role==='support'||d.role==='magic',d=>d.armorType==='heavy',d=>d.range>4,()=>true];
-  const hasHero=leader.slots?.some(p=>p&&CARDS[p.id].hero);
-  for(const threat of threatOrder(report.groups,leader)){
-    const enemy=CARDS[threat.id];
-    for(const [i,id] of answers[leader.faction].entries()){
-      const answer=CARDS[id];
-      if(unlock(answer)>leader.keep||answer.hero&&hasHero)continue;
-      if(enemy.role==='flying'&&!answer.canHitAir)continue;
-      if(needs[i](enemy))return {id,against:threat.id};
-    }
-  }
+  return summarizeMarch(report,leader.faction);
 }
 
 export function offerBlocker(leader,id,frontier){
@@ -68,63 +30,83 @@ export function initScout({match,show,inspect,edit,choose}){
   const reason=document.createElement('div');
   reason.id='intel-shortfall';
   pick.setAttribute('aria-describedby',reason.id);
+  $('intel-tip').setAttribute('aria-live','polite');
   $('intel-tip').after(reason);
-  let current=3,seen,offer=null;
+  let current=3,seen,offer=null,target=null;
   function countdown(s){
-    const text=NAMES[current]+' deploys in '+Math.ceil(timeToTurn(s,current))+'s';
-    if($('last-march').textContent!==text)$('last-march').textContent=text;
+    for(const button of $('commanders').children){
+      const timer=button.lastElementChild;
+      const text='Next in '+Math.ceil(timeToTurn(s,+button.dataset.chief))+'s';
+      if(timer.textContent!==text)timer.textContent=text;
+    }
   }
   function updateOffer(s){
     const problem=offerBlocker(s.muster.leaders[0],offer,s.muster.frontier);
     if(reason.textContent!==problem)reason.textContent=problem;
     if(pick.disabled!==!!problem)pick.disabled=!!problem;
   }
-  function select(i){
+  function recommend(s,against){
+    const d=CARDS[counterFor(against,s.muster.leaders[0])];
+    for(const b of list.querySelectorAll('[data-against]')){
+      b.setAttribute('aria-pressed',b.dataset.against===against);
+    }
+    $('intel-tip').innerHTML='<b>Against '+CARDS[against].name+', try '+typeIcon(d.role)+d.name+'.</b> '+d.text;
+    pick.hidden=false;
+    const wood=s.muster.frontier?lumberPrice(d.id):0;
+    pick.innerHTML='<span>Select '+d.name+'</span><small>'+d.cost+' gold'+(wood?' · '+wood+' lumber':'')+'</small>';
+    offer=d.id;
+    updateOffer(s);
+  }
+  function select(i,preferred){
     current=i;
-    const s=match(),report=sightings(s,i);
+    const s=match(),report=sightings(s,i),leader=s.muster.leaders[0];
     seen=report?.wave;
-    offer=null;
+    offer=target=null;
     reason.textContent='';
     for(const [j,b] of Array.from($('commanders').children).entries()){
       b.setAttribute('aria-pressed',j+3===i);
     }
     pick.hidden=true;
     panel.dataset.house=s.faction;
+    countdown(s);
     if(!report){
-      countdown(s);
+      $('last-march').textContent='No march sighted yet.';
       list.innerHTML='';
       $('intel-tip').textContent='Scouts will report the troops that leave the castle.';
       return;
     }
     const {faction,total,groups,wave}=report;
+    const seenChoice=tradition(faction,s.muster.leaders[i].lastMarch.tradition);
     panel.dataset.house=faction;
     $('last-march').innerHTML='<i class="crest '+faction+'"></i><b>'+ARMIES[faction].name+
-      '</b> · Wave '+wave+' · '+total+(total===1?' troop':' troops');
-    list.innerHTML=groups.map(({id,ranks,count,tier=0})=>{
-      const d=CARDS[id],counter=CARDS[d.counter];
-      const levels=ranks.map((n,j)=>n?n+' × rank '+(j+1):'').filter(Boolean).join(' · ');
+      '</b> · Wave '+wave+' · '+total+(total===1?' troop':' troops')+
+      (seenChoice?'<span class="seen-tradition" data-hint="'+seenChoice.text+'">'+seenChoice.name+'</span>':'');
+    list.innerHTML=threatOrder(groups,leader).map(({id,ranks,count,tier=0})=>{
+      const d=CARDS[id],counter=CARDS[counterFor(id,leader)];
+      const levels='Rank '+ranks.map((n,j)=>n?['I','II','III'][j]+' ×'+n:'').filter(Boolean).join(' · ');
       const latest=tier?'<small class="lesson">Academy '+['','I','II','III'][tier]+' · '+LESSONS[id][tier-1].name+'</small>':'';
-      return '<button data-sighting="'+id+'" data-tier="'+tier+'"><div>'+portrait(id)+typeIcon(d.role)+'</div><span><b>'+d.name+
-        ' × '+count+'</b><small>'+d.job+' · '+levels+'</small>'+latest+'</span><span>Weak to<br><strong>'+counter.name+
-        '</strong><small>'+typeIcon(counter.role)+counter.job+'</small></span><i aria-hidden="true">›</i></button>';
+      return '<div class="sighting"><button data-sighting="'+id+'" data-tier="'+tier+'" aria-haspopup="dialog"><div>'+portrait(id)+typeIcon(d.role)+'</div><span><b>'+d.name+
+        ' × '+count+'</b><small>'+d.job+' · '+levels+'</small>'+latest+'</span><i aria-hidden="true">›</i></button>'+
+        '<button data-against="'+id+'" aria-label="Try '+counter.name+' against '+d.name+'" aria-controls="intel-tip responses">'+
+        '<small>Counter</small><strong>'+typeIcon(counter.role)+counter.name+'</strong></button></div>';
     }).join('');
-    const choice=responseTo(report,s.muster.leaders[0]);
-    if(!choice){$('intel-tip').textContent='No troops deployed on this turn.';return;}
-    const d=CARDS[choice.id];
-    $('intel-tip').innerHTML='<b>Against '+CARDS[choice.against].name+', try '+typeIcon(d.role)+d.name+'.</b> '+d.text;
-    pick.hidden=false;
-    const wood=s.muster.frontier?lumberPrice(d.id):0;
-    pick.textContent='Select '+d.name+' · '+d.cost+'g'+(wood?' '+wood+' lumber':'');
-    offer=d.id;
-    updateOffer(s);
-    pick.onclick=()=>{panel.close();choose(choice.id);};
+    if(!total){$('intel-tip').textContent='No troops deployed on this turn.';return;}
+    if(groups.some(g=>g.id===preferred))target=preferred;
+    recommend(s,target||responseTo(report,leader).against);
   }
+  pick.onclick=()=>{panel.close();choose(offer);};
   $('commanders').onclick=e=>{
-    const b=e.target.closest('[data-chief]');if(b)select(+b.dataset.chief);
+    const b=e.target.closest('[data-chief]');
+    if(b){select(+b.dataset.chief);list.scrollTop=0;}
   };
   $('intel-list').onclick=e=>{
     const b=e.target.closest('[data-sighting]');
     if(b)inspect(current,b.dataset.sighting,Number(b.dataset.tier));
+    const counter=e.target.closest('[data-against]');
+    if(counter){
+      target=counter.dataset.against;
+      recommend(match(),target);
+    }
   };
   $('return-board').onclick=()=>{panel.close();edit();};
   $('scout').onclick=()=>{
@@ -135,24 +117,28 @@ export function initScout({match,show,inspect,edit,choose}){
       button.dataset.chief=3+j;
       button.style.setProperty('--color',COLORS[3+j]);
       button.textContent=name;
+      button.append(document.createElement('small'));
       return button;
     }));
     select(3+Math.max(0,s.wave-1)%size);
-    show(panel);panel.scrollTop=0;
+    show(panel);panel.scrollTop=list.scrollTop=0;
   };
   return function refresh(){
     if(!panel.open)return;
     const s=match();
     if(seen!==s.muster.leaders[current].lastMarch?.wave){
-      const focus=document.activeElement,unit=focus?.dataset.sighting;
+      const focus=document.activeElement,unit=focus?.dataset.sighting,against=focus?.dataset.against;
       const top=panel.scrollTop,offset=list.scrollTop;
-      select(current);
-      if(unit||focus===pick){
-        const target=unit?list.querySelector('[data-sighting="'+unit+'"]'):!pick.hidden&&!pick.disabled&&pick;
-        (target||$('commanders').children[current-3]).focus({preventScroll:true});
+      select(current,target);
+      if(unit||against||focus===pick){
+        const next=unit?list.querySelector('[data-sighting="'+unit+'"]'):
+          against?list.querySelector('[data-against="'+against+'"]'):!pick.hidden&&!pick.disabled&&pick;
+        (next||$('commanders').children[current-3]).focus({preventScroll:true});
       }
       panel.scrollTop=top;list.scrollTop=offset;
-    }else if(!seen)countdown(s);
-    else if(offer)updateOffer(s);
+    }else{
+      countdown(s);
+      if(offer)updateOffer(s);
+    }
   };
 }

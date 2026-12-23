@@ -5,15 +5,16 @@ import { estate, estates, direction, ESTATE_WIDTH, ESTATE_DEPTH, ESTATE_X } from
 import { MAX_CREW, workerPose } from './frontier.js';
 import { teamSize } from './lineup.js';
 import { lamps, stampTown } from './town-ground.js';
-import { market, windmill, orchard } from './town-props.js';
+import { market, windmill, orchard, guildFrontage } from './town-props.js';
 import { miniature } from '../src/figure-view.js';
 import { settlement } from './settlement.js';
+import { guilds, cottage, worker, tool, smithy, smith, anvil, strike, hammerAngle, forgeTime } from './town-craft.js';
 
 const wood='#764024',bark='#553223',cut='#ecbb76',gold='#f5be45';
 const noise=i=>{const n=Math.sin(i*72.11+33)*21475;return n-Math.floor(n);};
 export const village={x:-173,z:-16};
 // Extend the back row past the Keep, leaving the foreground clear of its spires.
-const plots=[
+export const plots=[
   [0,2.75,-.07],[-7,2.5,.15],[7,2.4,-.17],[.6,-3.1,.05],[-6.6,-3.4,.09],[7.5,-3.6,-.11],
   [-13.8,2.2,.08],[14.2,-4.48,-.1],[-13.5,-3.6,-.05],[20.9,-3.42,.09],
 ];
@@ -131,44 +132,6 @@ function terrain(){
   });
 }
 
-function cottage(distant=false){
-  const p=[],stone='#887769',plaster='#efd292';
-  part(p,'box',stone,0,.28,0,5,.62,4.1);
-  part(p,'box',plaster,0,1.58,0,4.63,2.16,3.86);
-  // On the valley map ten rows of roof tiles and all the window frames
-  // resolve to a few pixels. Preserve the ridge, chimney and bright gable.
-  if(distant){
-    for(const d of [-1,1])part(p,'box',d>0?'#984128':'#bc5931',d*1.36,3.78,0,3.63,.4,4.72,0,0,-d*.66);
-    part(p,'box',plaster,0,3.17,0,2.48,1.33,3.76);
-    part(p,'box',stone,1.39,4.14,-.9,.82,2.57,.83);
-    part(p,'box',wood,0,1.29,1.96,1,1.79,.16);
-    return bakedMesh(p);
-  }
-  part(p,'box',bark,0,2.6,0,4.9,.26,4.12);
-  // Plaster gable, four courses of clay tiles, dark timber verge boards.
-  for(let j=0;j<6;j++)part(p,'box',plaster,0,2.84+j*.31,0,4.66-j*.8,.32,3.8);
-  for(const d of [-1,1]){
-    for(let j=0;j<4;j++){
-      part(p,'box',j%2?'#984128':'#bc5931',d*(.34+j*.69),4.62-j*.54,0,1.04,.22,4.72,0,0,-d*.66);
-    }
-    part(p,'box',bark,d*1.39,3.78,2.35,3.69,.25,.24,0,0,-d*.66);
-    for(const x of [.75,2.28])part(p,'box',wood,d*x,1.57,1.96,.24,2.26,.23);
-    part(p,'box',bark,d*1.51,1.68,1.97,1.02,1.25,.14);
-    part(p,'box','#ffcd4f',d*1.51,1.7,2.06,.75,.94,.1);
-    part(p,'box',wood,d*1.51,1.7,2.13,.12,.97,.1);
-    part(p,'box',wood,d*1.51,1.7,2.13,.81,.12,.1);
-  }
-  part(p,'box','#ea8847',0,4.9,0,.39,.32,4.95);
-  part(p,'box',bark,0,3.41,1.97,.96,.96,.19,0,0,.785);
-  part(p,'box',gold,0,3.41,2.08,.59,.59,.15,0,0,.785);
-  part(p,'arch',bark,0,1.35,2.04,1.24,2.06,.31);
-  part(p,'arch',wood,0,1.23,2.18,.93,1.74,.18);
-  part(p,'box',stone,0,.19,2.38,1.72,.4,.78);
-  part(p,'box',stone,1.39,4.14,-.9,.82,2.57,.83);
-  part(p,'box','#563e36',1.39,5.42,-.9,1.1,.37,1.1);
-  return bakedMesh(p);
-}
-
 // Cottages and unused orchard plots each take one draw per visible village.
 function buildVillage(house,garden=false){
   const row=new THREE.InstancedMesh(house.geometry,house.material,plots.length);
@@ -188,7 +151,7 @@ function buildVillage(house,garden=false){
 }
 
 // Outboard of the last worker track, between the lamps and the fence.
-const workshops=[
+export const workshops=[
   {job:'gold',x:estate.mine0.x+13.7,z:estate.mine0.z-1.5},
   {job:'lumber',x:estate.mine1.x+17.7,z:estate.mine1.z+5.6},
 ];
@@ -325,25 +288,6 @@ function sawmill(rank){
   return [bakedMesh(p),rotor];
 }
 
-function peasant(tint){
-  const p=[];
-  const leather='#573026';
-  part(p,'facet',tint,0,.91,0,.89,.85,.73);
-  part(p,'box',leather,0,.75,0,.76,.16,.69);
-  part(p,'box',gold,0,.75,.36,.18,.16,.08);
-  part(p,'box','#e6a56b',0,1.45,.06,.56,.53,.54);
-  part(p,'box',leather,0,1.36,-.15,.62,.51,.33);
-  part(p,'box','#9d5029',0,1.27,.24,.49,.21,.33);
-  // A wide straw brim and a ribbon in the commander's colour stay visible
-  // from above, even when the pack covers the back of the tunic.
-  part(p,'facet','#ffce72',0,1.73,.06,1.22,.11,1.22,.1);
-  part(p,'facet',tint,0,1.85,.07,.84,.16,.84,.1);
-  part(p,'cone','#df9037',0,2.1,.09,.86,.44,.86,.1);
-  part(p,'box',wood,0,1,-.44,.79,.69,.41);
-  part(p,'box',cut,0,1.28,-.44,.85,.11,.47);
-  return bakedMesh(p);
-}
-
 function equipment(){
   const boot=[],arm=[],ore=[],logs=[];
   part(boot,'box','#473337',0,-.21,0,.27,.48,.28);
@@ -365,12 +309,14 @@ function pose(p,i,s){
   return workerPose(p,i,partial);
 }
 
-// Five shared draws per district at most, including both kinds of cargo.
-// Keep the original joints and gait, but never attach a model per worker.
+// A handful of reusable batches per estate, independent of crew size.
+// The two tool batches are submitted only during actual harvest strokes.
 function workforce(base,tint,gear){
   const crew=new THREE.Group();
   base.add(crew);
-  const [bodies,legs,arms,ore,logs]=[peasant(tint),...gear].map((part,i)=>{
+  const basic=worker('alliance',tint),{pick,axe}=craft('alliance');
+  const outfits=new Map([['alliance',basic.geometry]]);
+  const [bodies,legs,arms,ore,logs,picks,axes]=[basic,...gear,pick,axe].map((part,i)=>{
     const batch=new THREE.InstancedMesh(part.geometry,part.material,MAX_CREW*(i===1||i===2?2:1));
     batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     batch.receiveShadow=true;
@@ -388,26 +334,37 @@ function workforce(base,tint,gear){
     joint.makeRotationX(angle).setPosition(x,y,0).premultiply(root.matrix);
     batch.setMatrixAt(batch.count++,joint);
   }
-  return (field,s,workers,scale)=>{
+  return (field,s,workers,scale,faction)=>{
     const x0=field.center.x*base.scale.x,z0=field.center.z-base.position.z;
     const dx=field.width*.5+3,dz=field.viewHeight/scale*.8+7;
     crew.visible=workers.length>0&&scale>2.7&&x0+dx>=ESTATE_X-ESTATE_WIDTH/2&&
       x0-dx<=estate.hall.x&&Math.abs(z0)<dz+22;
     if(!crew.visible)return;
+    if(!outfits.has(faction))outfits.set(faction,worker(faction,tint).geometry);
+    bodies.geometry=outfits.get(faction);
+    const style=craft(faction);
+    picks.geometry=style.pick.geometry;
+    axes.geometry=style.axe.geometry;
+    const pace=guilds[faction].pace,still=field.reducedMotion||s.status==='preparation';
     for(const batch of crew.children)batch.count=0;
     for(let j=0;j<workers.length;j++){
       const {x,z,mining,working,returning,heading}=pose(workers[j],j,s);
       if(Math.abs(x-x0)>dx||Math.abs(z-z0)>dz)continue;
-      const step=s.status==='preparation'?0:Math.sin(s.time*(working?5:11)+j*1.65);
-      const stride=working?0:step*.56;
+      const step=still?0:Math.sin(s.time*pace*(returning?10:11.6)+j*1.65);
+      const stride=working?0:step*(returning?.43:.55);
+      const raise=working&&!still?strike(s.time*pace*(mining?1.42:1.12)+j*.357):0;
       root.position.set(x,working?.03:.1*Math.abs(step),z);
-      root.rotation.set(working?.29+step*.25:.06,heading,0,'YXZ');
+      root.rotation.set(working?.32-.34*raise:returning?.16:.055,heading,0,'YXZ');
       root.updateMatrix();
       bodies.setMatrixAt(bodies.count++,root.matrix);
       limb(legs,-.2,.58,stride);
       limb(legs,.2,.58,-stride);
-      limb(arms,-.42,1.22,working?-1.1+step*.65:-stride);
-      limb(arms,.42,1.22,working?-.98+step*.6:stride);
+      limb(arms,-.42,1.22,working?-.69-.46*raise:-stride);
+      limb(arms,.45,1.22,working?-.99-1.74*raise:stride);
+      if(working){
+        const item=mining?picks:axes;
+        item.setMatrixAt(item.count++,joint);
+      }
       if(returning){
         const load=mining?ore:logs;
         load.setMatrixAt(load.count++,joint.multiplyMatrices(root.matrix,cargo));
@@ -430,6 +387,7 @@ function harvestFrame(field,s){
 export function lightTown(field,leader,scale){
   const c=field.ink,t=field.reducedMotion?0:field.clock;
   const still=field.reducedMotion||field.quality==='low'||scale<6;
+  const {light}=guilds[leader.faction??'alliance'];
   function glow(x,z,y,size,color,alpha){
     field.glow(x,z,y,color,size*scale,alpha);
   }
@@ -444,11 +402,11 @@ export function lightTown(field,leader,scale){
     }
   }
   for(const [x,z] of lamps){
-    glow(x,z,3.2,1.95,'#ff9224',.6+.09*Math.sin(4*t+x));
+    glow(x,z,3.2,1.95,light,.6+.09*Math.sin(4*t+x));
     if(!still)glow(x,z,0,3.1,'#fa8422',.2);
   }
   for(const d of [-1,1]){
-    glow(estate.hall.x+d*2.22,5.4,3.95,1.72,'#ff9526',still?.59:.59+.06*Math.sin(7*t+d));
+    glow(estate.hall.x+d*2.22,5.4,3.95,1.72,light,still?.59:.59+.06*Math.sin(7*t+d));
     const x=estate.mine0.x+(d<0?-3.3:2.7),z=estate.mine0.z+3+(d<0?1.4:0);
     glow(x,z,1.48,1.84,'#ff7319',.31+.09*Math.sin(5*t));
     if(leader.keep>=2){
@@ -460,9 +418,23 @@ export function lightTown(field,leader,scale){
   for(let j=0;j<Math.min(3,leader.houses);j++){
     const [dx,dz]=plots[j],x=village.x+dx,z=village.z+dz;
     smoke(x+1.4,z-.9,5.51*(1+.16*Math.sin(j*4.85)));
-    for(const d of [-1,1])glow(x+d*1.53,z+2,1.67,1.15,'#ff9e28',.45);
+    for(const d of [-1,1])glow(x+d*1.53,z+2,1.67,1.15,light,.45);
   }
   if(still)return;
+  if(leader.keep>=2){
+    const time=field.renderedState?harvestFrame(field,field.renderedState).time:t;
+    const {x,y,z}=anvil,age=forgeTime(time)%1;
+    glow(x,z,y,1.63,'#ff6b23',.19+.55*Math.exp(-age*12));
+    if(age<.52){
+      c.fillStyle='#ffbd57';
+      c.globalAlpha=1-age/.52;
+      for(let j=0;j<7;j++){
+        const p=field.project(x+(noise(j+15)-.5)*age*8,z+(noise(j+38)-.5)*age*4,
+          y+(4+noise(j)*6)*age-14*age*age);
+        c.fillRect(p.x,p.y,scale*.15,scale*.1);
+      }
+    }
+  }
   for(let j=0;j<9;j++){
     const a=(j*.37+t*.43)%1;
     const p=field.project(-200+noise(j)*7+a*.55,-1+noise(j+57)*3.2);
@@ -480,9 +452,20 @@ function addTunnels(base,mine){
   });
 }
 
+// Cache each design once and switch geometry in place on a rematch.
+const templates=new Map();
+function craft(faction){
+  if(!templates.has(faction))templates.set(faction,{
+    house:cottage(faction),smallHouse:cottage(faction,true),smith:smithy(faction),
+    pick:tool(faction,true),axe:tool(faction,false),frontage:guildFrontage(faction),
+  });
+  return templates.get(faction);
+}
+
 export function homesteads(scene,shaft,colors){
-  const scenery=terrain(),mine=shaft(),house=cottage(),gear=equipment();
-  const garden=orchard(),mill=windmill(),smallHouse=cottage(true);
+  const scenery=terrain(),mine=shaft(),gear=equipment();
+  const initial=craft('alliance');
+  const garden=orchard(),mill=windmill();
   const frustum=new THREE.Frustum(),clip=new THREE.Matrix4();
   // Bake a rank only on first sight. Each visible site draws its stationary
   // frame and a single moving assembly, sharing geometry across all camps.
@@ -490,7 +473,9 @@ export function homesteads(scene,shaft,colors){
   const districts=estates.map((camp,i)=>{
     const base=new THREE.Group();
     base.position.z=camp.z;base.scale.x=direction(i);scene.add(base);
-    const houses=buildVillage(house),trees=buildVillage(garden,true),sails=mill.clone();
+    const artisan=initial.smith.clone(),frontage=initial.frontage.clone();
+    artisan.position.set(smith.x,0,smith.z);
+    const houses=buildVillage(initial.house),trees=buildVillage(garden,true),sails=mill.clone();
     base.updateMatrix();
     const tiles=scenery.map(({mesh,distant})=>{
       const tile=mesh.clone();
@@ -501,20 +486,20 @@ export function homesteads(scene,shaft,colors){
       bounds.min.z-=bounds.max.y*76/136;
       return {tile,bounds,distant};
     });
-    base.add(houses,trees,sails);
+    base.add(houses,trees,sails,artisan,frontage);
     const wheels=addTunnels(base,mine);
     const sites=workshops.map(({job,x,z})=>{
       const root=new THREE.Group();
       root.position.set(x,0,z);base.add(root);
       return {root,job,rank:0};
     });
-    return {base,tiles,houses,trees,sails,wheels,sites,crew:workforce(base,colors[i],gear)};
+    return {base,tiles,houses,trees,sails,artisan,frontage,wheels,sites,crew:workforce(base,colors[i],gear)};
   });
   return (field,s)=>{
     s=harvestFrame(field,s);
     const scale=field.viewWidth/field.width,camera=field.camera;
     if(camera)frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    for(const [i,{base,tiles,houses,trees,sails,crew,wheels,sites}] of districts.entries()){
+    for(const [i,{base,tiles,houses,trees,sails,artisan,frontage,crew,wheels,sites}] of districts.entries()){
       const visible=i%3<teamSize(s)&&Math.abs(field.center.x-direction(i)*ESTATE_X)<field.width*.53+66 &&
         Math.abs(field.center.z-base.position.z)<field.viewHeight/scale*.8+ESTATE_DEPTH/2+12;
       if(visible!==base.visible)field.sun.shadow.needsUpdate=true;
@@ -528,6 +513,9 @@ export function homesteads(scene,shaft,colors){
         tile.visible=shown;
       }
       const l=s.muster.leaders[i];
+      const faction=l.faction??'alliance',style=craft(faction);
+      frontage.geometry=style.frontage.geometry;
+      const {house,smallHouse}=style;
       const count=l.houses??1;
       const model=scale<3.2||field.overview&&scale<4.75?smallHouse:house;
       if(houses.count!==count||houses.geometry!==model.geometry){
@@ -536,9 +524,16 @@ export function homesteads(scene,shaft,colors){
         trees.count=plots.length-count;
         field.sun.shadow.needsUpdate=true;
       }
-      sails.rotation.z=.71-(field.reducedMotion?0:s.time*.48);
+      const time=field.reducedMotion||s.status==='preparation'?0:s.time;
+      artisan.visible=l.keep>=2&&scale>3.2;
+      if(artisan.visible){
+        artisan.geometry=style.smith.geometry;
+        for(let j=0;j<2;j++)artisan.children[j].geometry=style.smith.children[j].geometry;
+        artisan.children[1].rotation.x=hammerAngle(time);
+      }
+      sails.rotation.z=.71-time*.48;
       const moving=s.status!=='preparation'&&l.peasants.some(p=>p.site==='gold');
-      for(const wheel of wheels)wheel.rotation.z=moving?s.time*1.4:0;
+      for(const wheel of wheels)wheel.rotation.z=moving?time*1.4:0;
       for(const site of sites){
         const {job,root}=site,rank=l.industry?.[job];
         const shown=Number.isInteger(rank)&&rank>0&&rank<=3&&
@@ -553,41 +548,52 @@ export function homesteads(scene,shaft,colors){
           site.rank=rank;
         }
         const mechanism=root.children[1];
-        if(job==='gold')mechanism.position.y=2.25+(moving ? .42*Math.sin(s.time*1.7) : 0);
-        else mechanism.rotation.z=s.status!=='preparation'&&l.peasants.some(p=>p.site===job)?s.time*.83:0;
+        if(job==='gold')mechanism.position.y=2.25+(moving ? .42*Math.sin(time*1.7) : 0);
+        else mechanism.rotation.z=s.status!=='preparation'&&l.peasants.some(p=>p.site===job)?time*.83:0;
       }
-      crew(field,s,l.peasants,scale);
+      crew(field,s,l.peasants,scale,faction);
     }
   };
 }
 
+let gearForCanvas;
 // Rasterize each static layer just once with the same software painter as
 // the combat units. A purchase only replaces its own layer in the drawing.
 export function paintHomesteads(field,s,colors,shaft){
   s=harvestFrame(field,s);
   const c=field.ctx,k=field.viewWidth/field.width;
   const sprites=field.townSprites??=new Map();
-  function draw(key,x,z,w,h,model){
-    if(!sprites.has(key)){
+  const rosters=field.townRosters??=[];
+  function draw(key,x,z,w,h,model,cache=sprites){
+    if(!cache.has(key)){
       const art=document.createElement('canvas');
       art.width=w*10;art.height=h*10;
       miniature(art)(model(),Math.asin(.75),10,art.height/2);
-      sprites.set(key,art);
+      cache.set(key,art);
     }
-    c.drawImage(sprites.get(key),x-w/2,z-h/1.5,w,h/.75);
+    c.drawImage(cache.get(key),x-w/2,z-h/1.5,w,h/.75);
   }
   for(const [i,camp] of estates.entries()){
     if(i%3>=teamSize(s)||Math.abs(field.center.x-camp.x)>field.width*.5+ESTATE_WIDTH/2+6||
         Math.abs(field.center.z-camp.z)>field.viewHeight/k*.75+ESTATE_DEPTH/2+8)continue;
     const l=s.muster.leaders[i],origin=field.project(0,camp.z);
+    const faction=l.faction??'alliance';
+    // A new commander replaces the previous seat's tinted keep and poses.
+    if(rosters[i]?.faction!==faction)rosters[i]={faction,art:new Map()};
+    const {art}=rosters[i];
     c.save();c.translate(origin.x,origin.y);c.scale(k*direction(i),k*.75);
-    stampTown(c,0);
+    stampTown(c,0,l.keep);
     draw('terrain',-186,0,116,64,()=>{
       const group=new THREE.Group();
       group.position.x=186;
       for(const {mesh,distant} of terrain())if(!distant)group.add(mesh);
       const sails=windmill();sails.rotation.z=.71;group.add(sails);
       addTunnels(group,shaft());
+      return group;
+    });
+    draw('frontage-'+faction,-186,0,70,52,()=>{
+      const group=new THREE.Group().add(craft(faction).frontage.clone());
+      group.position.x=186;
       return group;
     });
     for(const {job,x,z} of workshops){
@@ -597,22 +603,54 @@ export function paintHomesteads(field,s,colors,shaft){
     }
     for(let j=plots.length-1;j>=0;j--){
       const x=village.x+plots[j][0],z=village.z+plots[j][1];
-      if(j<l.houses)draw('house',x,z,7,12,cottage);
+      if(j<l.houses)draw('house-'+faction,x,z,7,14,()=>craft(faction).house);
       else draw('orchard',x,z,7,12,orchard);
     }
     // Paint the standard in front of the last row of cottages at Keep III.
-    draw('keep'+i+'-'+l.keep,estate.hall.x+7,0,36,42,()=>{
+    draw('keep'+l.keep,estate.hall.x+7,0,36,42,()=>{
       const group=new THREE.Group();
       group.position.x=-estate.hall.x-7;
       group.scale.x=direction(i);
-      settlement(group,{x:camp.x,z:0},colors[i],estate)(l.keep,0);
+      settlement(group,{x:camp.x,z:0},colors[i],estate)(l.keep,0,faction);
       return group;
-    });
-    l.peasants.forEach((p,j)=>{
-      const {x,z,mining,returning}=pose(p,j,s);
-      c.fillStyle=colors[i];c.fillRect(x-.54,z-1.62,1.08,2.04);
-      c.fillStyle='#edbf70';c.beginPath();c.moveTo(x-1,z-1.6);c.lineTo(x,z-3.2);c.lineTo(x+1,z-1.6);c.fill();
-      if(returning){c.fillStyle=mining?gold:'#b6ed72';c.fillRect(x-1.25,z-1.4,1,1.25);}
+    },art);
+    if(k>3.2&&l.keep>=2){
+      const angle=Math.round(hammerAngle(field.reducedMotion?0:s.time)*5)/5;
+      draw('smith-'+faction+angle,smith.x,smith.z,8,9,()=>{
+        const artisan=craft(faction).smith.clone();
+        artisan.children[1].rotation.x=angle;
+        return artisan;
+      });
+    }
+    // Reuse a few rasterized poses of the same rig instead of rebuilding
+    // each of the hundred workers on every Canvas frame.
+    if(k>2.7)l.peasants.forEach((p,j)=>{
+      const {x,z,mining,working,returning}=pose(p,j,s);
+      const job=mining?'gold':'lumber',pace=guilds[faction].pace;
+      const phase=field.reducedMotion?0:working?Math.round(4*strike(s.time*pace*(mining?1.42:1.12)+j*.357)):
+        Math.round(2*Math.sin(s.time*pace*(returning?10:11.6)+j*1.65));
+      const action=working?'work':returning?'haul':'walk';
+      draw((action==='walk'?'':job)+action+phase,x,z,7,9,()=>{
+        const [boot,arm,ore,logs]=gearForCanvas??=equipment();
+        const rig=worker(faction,colors[i]);
+        rig.scale.setScalar(1.4);
+        const raise=working?phase/4:0,stride=working?0:phase*.25;
+        rig.rotation.set(working?.32-.34*raise:returning?.16:.055,returning?1.3:-1.3,0,'YXZ');
+        for(const d of [-1,1]){
+          const foot=boot.clone(),hand=arm.clone();
+          foot.position.set(.2*d,.58,0);
+          foot.rotation.x=-stride*d;
+          hand.position.set(d*.43,1.22,0);
+          hand.rotation.x=working?(d<0?-.69-.46*raise:-.99-1.74*raise):stride*d;
+          if(working&&d>0)hand.add((mining?craft(faction).pick:craft(faction).axe).clone());
+          rig.add(foot,hand);
+        }
+        if(returning){
+          const load=(mining?ore:logs).clone();
+          load.position.y=-.23;load.scale.setScalar(1.32);rig.add(load);
+        }
+        return rig;
+      },art);
     });
     c.restore();
   }

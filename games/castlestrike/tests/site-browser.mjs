@@ -70,6 +70,9 @@ try{
     assert.equal(await page.isVisible('#ally2'),size===3);
     assert.match(await page.textContent('#new'),new RegExp(size+'v'+size));
   }
+  // Keep the same rival through resume and the six rematches. Auto can
+  // legitimately load a new Keep and two building sites into the shadow map.
+  await page.selectOption('#foe1','horde');
   await page.click('#new');
   await page.click('#briefing[open] #begin');
   await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
@@ -125,9 +128,16 @@ try{
     await client.send('HeapProfiler.collectGarbage');
     const sample=await page.evaluate(()=>{
       const f=castleStrike.battlefield;
-      return {canvases:document.querySelectorAll('canvas').length,flags:f.flags.length,
+      const campModels=[];
+      for(const camp of f.camps)camp.traverseVisible(mesh=>{
+        if(mesh.isMesh&&mesh.castShadow)campModels.push(mesh.geometry.id);
+      });
+      return {rival:castleStrike.state.enemyFaction,campModels,
+        canvases:document.querySelectorAll('canvas').length,flags:f.flags.length,
         listeners:f.listeners.length,...f.renderer.info.memory};
     });
+    assert.equal(sample.rival,'horde');
+    assert.ok(sample.campModels.length>0,'identical rematches must reuse the visible camp models');
     const {usedSize}=await client.send('Runtime.getHeapUsage');
     snapshots.push({...sample,heapMiB:Math.round(usedSize/1048576*10)/10});
     if(i===0)continue;
@@ -186,6 +196,12 @@ async function checkTouchAudio(page){
     },null,{timeout:4000});
   };
   await hearPreview();
+  assert.ok(await page.evaluate(()=>castleStrike.audio.score.voices.size>0));
+  await page.locator('#music-volume').fill('0');
+  assert.equal(await page.textContent('#music-percent'),'Off');
+  assert.equal(await page.evaluate(()=>castleStrike.audio.score.voices.size),0);
+  assert.ok(await page.evaluate(()=>castleStrike.audio.enabled));
+  await page.locator('#music-volume').fill('35');
   assert.equal(await page.evaluate(()=>navigator.audioSession.type),'playback');
   await page.evaluate(async()=>{
     const audio=castleStrike.audio;
@@ -201,6 +217,7 @@ async function checkTouchAudio(page){
   await page.waitForFunction(()=>castleStrike.audio.context.state==='running',null,{timeout:4000});
   await page.tap('#menu .preferences');
   await hearPreview();
+  assert.ok(await page.evaluate(()=>castleStrike.audio.score.voices.size>0));
   await page.tap('#effects-panel .gold');
   await page.tap('#menu .sound');
   await page.waitForFunction(()=>castleStrike.audio.context.state==='suspended');
@@ -211,5 +228,5 @@ async function checkTouchAudio(page){
   await page.tap('#menu .sound');
   await page.waitForFunction(()=>castleStrike.audio.context.state==='running');
   assert.equal(await page.evaluate(()=>gate.contexts),1);
-  console.log('Touch sound, rejected gesture retry, interrupted playback and mute passed.');
+  console.log('Touch sound, live score, independent music volume, interrupted playback and mute passed.');
 }

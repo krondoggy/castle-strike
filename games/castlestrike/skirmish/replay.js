@@ -1,0 +1,99 @@
+import {teams,resume} from './lineup.js';
+import {FACTION} from './armies.js';
+import {EDGE_THINK} from './ai-tiers.js';
+import {perspective,takeBattleCues,takePerspectiveCasts} from './perspective.js';
+
+const KEY='frontier-last-replay-v1';
+const MAX_TICKS=1000000;
+const other=i=>i<3?i+3:i-3;
+const ending=s=>s.structures.map(t=>Math.round(t.hp*100)).join(',');
+// A replay is a seed, configuration and accepted human orders. Never copy
+// rolling telemetry or player identifiers into the local archive.
+export function recording(match){
+  const s=match.state,m=s.muster;
+  if(!m.frontier||!m.timedStart||m.practice||m.logTruncated||!m.tick)return null;
+  const east=match.seat===3,explicit=match.online||m.campaign!==undefined||m.humans.length>1;
+  const setup={frontier:true,teamSize:m.teamSize,difficulty:s.difficulty,seed:m.seed,
+    faction:east?s.enemyFaction:s.faction,allies:m.picks,humans:m.humans,edge:m.edge||0,
+    ...(explicit?{opponentFaction:east?s.faction:s.enemyFaction}:{rivals:m.rivals||[]})};
+  const log=m.log.map(c=>east?{...c,commander:other(c.commander??0)}:{...c});
+  return {version:1,setup,log,east,ticks:m.tick,ending:ending(s),outcome:s.status};
+}
+export function validRecording(r){
+  const o=r?.setup;
+  const picks=(list,n)=>Array.isArray(list)&&list.length<=n&&list.every(f=>f===''||FACTION.includes(f));
+  if(!o||r.version!==1||o.frontier!==true||typeof r.east!=='boolean'||!FACTION.includes(o.faction)||
+     !Number.isInteger(r.ticks)||r.ticks<1||r.ticks>MAX_TICKS||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff||
+     ![1,2,3].includes(o.teamSize)||!['easy','normal','hard'].includes(o.difficulty)||
+     !Number.isInteger(o.edge)||!EDGE_THINK[o.edge]||!picks(o.allies,2)||
+     !(o.opponentFaction===undefined?picks(o.rivals,3):FACTION.includes(o.opponentFaction))||
+     !Array.isArray(o.humans)||o.humans.length>6||!o.humans.includes(0)||r.east&&!o.humans.includes(3)||
+     new Set(o.humans).size!==o.humans.length||!o.humans.every(i=>Number.isInteger(i)&&i>=0&&i<6&&i%3<o.teamSize)||
+     !Array.isArray(r.log)||r.log.length>25000||typeof r.ending!=='string'||!/^\d+(,\d+){9}$/.test(r.ending))return false;
+  let tick=0;
+  for(const c of r.log){
+    if(!c||typeof c.type!=='string'||!Number.isInteger(c.tick)||c.tick<tick||c.tick>r.ticks||
+      !o.humans.includes(c.commander??0))return false;
+    tick=c.tick;
+  }
+  return true;
+}
+export function storeReplay(r,storage){
+  if(!validRecording(r))return false;
+  try{(storage??localStorage).setItem(KEY,JSON.stringify(r));return true;}catch{return false;}
+}
+export function lastReplay(storage){
+  try{
+    const data=JSON.parse((storage??localStorage).getItem(KEY));
+    if(validRecording(data))return data;
+  }catch{}
+  return null;
+}
+
+export function playback(r){
+  const fail=()=>{throw Error('The recorded orders no longer match this version of the game.');};
+  if(!validRecording(r))fail();
+  let game=teams(r.setup),pos=0,view;
+  const seat=r.east?3:0;
+  const tick=()=>game.state.muster.tick;
+  const orders=()=>{
+    while(r.log[pos]?.tick===tick()){
+      const cmd=r.log[pos++];
+      if(!game.command(cmd,cmd.commander??0).ok)fail();
+    }
+  };
+  orders();
+  view=perspective(game.state,seat);
+  // Keep a few recent checkpoints only for rewinding. Discard transient
+  // presentation cues on long seeks. They must never fire a second time.
+  const checkpoints=[];
+  let bytes=0;
+  function remember(){
+    if(!tick()||tick()%1200||checkpoints.some(c=>c.tick===tick())||tick()===r.ticks)return;
+    const json=game.serialize();
+    checkpoints.push({tick:tick(),pos,json});bytes+=json.length;
+    while(checkpoints.length>6||bytes>3000000)bytes-=checkpoints.shift().json.length;
+  }
+  function advance(target,deadline=Infinity){
+    if(!Number.isFinite(target))fail();
+    target=Math.max(0,Math.min(r.ticks,Math.floor(target)));
+    const saved=checkpoints.reduce((best,c)=>c.tick<=target&&c.tick>(best?.tick||0)?c:best,null);
+    if(target<tick()||saved&&saved.tick>tick()){
+      game=saved?resume(saved.json):teams(r.setup);pos=saved?.pos||0;orders();
+    }
+    while(tick()<target){
+      const next=Math.min(target,r.log[pos]?.tick??Infinity,tick()+10,tick()+1200-tick()%1200);
+      game.update((next-tick())/10);
+      if(tick()!==next)fail();
+      orders();
+      game.drainAudioEvents();
+      if(tick()<target){takeBattleCues(game.state);takePerspectiveCasts(game.state);}
+      remember();
+      if(deadline!==Infinity&&performance.now()>=deadline)break;
+    }
+    view=perspective(game.state,seat);
+    if(tick()===r.ticks&&ending(view)!==r.ending)fail();
+    return view;
+  }
+  return {advance,get state(){return view;},get tick(){return tick();},duration:r.ticks};
+}

@@ -3,18 +3,20 @@ import * as THREE from '../vendor/three.module.js';
 import { UNIT_MAP, SPELLS } from './data.js';
 import { createUnitModel, setUnitDetail, animateUnit, geometry } from './unit-models.js';
 import { createWorld, makeCastle, animateFlags } from './world-model.js';
+import { damageStage, showDamage } from './castle-model.js';
 import { BattleMotion, ease, bridgeHeight, isPreview } from './render-motion.js';
-import { createCombatEffect, updateCombatEffect, disposeCombatEffect, StatusMarkers, drawFallbackStatuses, effectKind, syncInstances } from './combat-effects.js';
+import { createCombatEffect, updateCombatEffect, disposeCombatEffect, StatusMarkers, drawFallbackStatuses, effectKind, syncInstances, MAX_EFFECTS } from './combat-effects.js';
 
 const UNIT = new Map(Object.entries(UNIT_MAP));
 const TEAM = { player: '#62bfe2', enemy: '#e76759' };
-const MAX_VISIBLE = 512;
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
 /** A read-only view of the simulation. Its camera, selection and animations are
  * entirely local; no gameplay state is ever changed by the renderer. */
 export class Battlefield {
-  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover, reserveGround, bridgeZ = 9.3, paintTerrain = true, budget = null } = {}) {
+  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover, reserveGround, bridgeZ = 9.3, paintTerrain = true, livery, budget = null, maxVisible = 512 } = {}) {
+    this.livery = livery;
+    this.maxVisible = maxVisible;
     this.budget = budget;
     this.bridgeZ = bridgeZ;
     this.groundHeight = (x, z) => bridgeHeight(x, z, bridgeZ);
@@ -65,7 +67,7 @@ export class Battlefield {
       this.unitGroup = new THREE.Group(); this.scene.add(this.unitGroup);
       this.effectGroup = new THREE.Group(); this.scene.add(this.effectGroup);
       this._makeDecorations(); this._makeHealthBars(); this._makeGrid();
-      this.statusMarkers = new StatusMarkers(this.scene, MAX_VISIBLE);
+      this.statusMarkers = new StatusMarkers(this.scene, this.maxVisible);
       this.canvas = canvas; container.appendChild(canvas);
       this._bind(); this.resize();
     } catch (error) {
@@ -73,7 +75,7 @@ export class Battlefield {
       this.renderer?.dispose(); this.renderer = null; this.fallback = true;
       this.canvas = document.createElement('canvas'); this.canvas.className = 'battlefield-canvas';
       this.canvas.style.cssText = canvas.style.cssText; this.canvas.setAttribute('aria-label', 'Castle Strike illustrated battlefield');
-      this.paintFigure = canvasFigures(!!this.budget);
+      this.paintFigure = canvasFigures(!!this.budget,livery);
       this.fortSprites = new Map();
       this.ctx = this.canvas.getContext('2d'); container.appendChild(this.canvas); this._bind(); this.resize();
     }
@@ -86,10 +88,10 @@ export class Battlefield {
     this.selectionRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#fff0a1', transparent: true, opacity: .95, side: THREE.DoubleSide, depthWrite: false }));
     this.selectionRing.visible = false; this.scene.add(this.selectionRing);
     const teamGeometry = new THREE.RingGeometry(.61, .73, 16); teamGeometry.rotateX(-Math.PI / 2);
-    this.teamRings = new THREE.InstancedMesh(teamGeometry, new THREE.MeshBasicMaterial({ transparent: true, opacity: .75, depthWrite: false }), MAX_VISIBLE);
+    this.teamRings = new THREE.InstancedMesh(teamGeometry, new THREE.MeshBasicMaterial({ transparent: true, opacity: .75, depthWrite: false }), this.maxVisible);
     this.teamRings.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.teamRings.frustumCulled = false; this.teamRings.count = 0; this.scene.add(this.teamRings);
     const blob = new THREE.CircleGeometry(.88, 16); blob.rotateX(-Math.PI / 2);
-    this.blobs = new THREE.InstancedMesh(blob, new THREE.MeshBasicMaterial({ color: '#203923', transparent: true, opacity: .16, depthWrite: false }), MAX_VISIBLE);
+    this.blobs = new THREE.InstancedMesh(blob, new THREE.MeshBasicMaterial({ color: '#203923', transparent: true, opacity: .16, depthWrite: false }), this.maxVisible);
     this.blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.blobs.frustumCulled = false; this.blobs.count = 0; this.scene.add(this.blobs);
     this.targetMarker = new THREE.Group(); this.targetMarker.visible = false; this.scene.add(this.targetMarker);
     this.targetFill = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: '#ffcd85', transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide }));
@@ -105,8 +107,8 @@ export class Battlefield {
 
   _makeHealthBars() {
     const geo = new THREE.PlaneGeometry(1, 1);
-    this.barBack = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#18382c', transparent: true, opacity: .94, depthTest: false }), MAX_VISIBLE + 10);
-    this.barFill = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ depthTest: false, transparent: true }), MAX_VISIBLE + 10);
+    this.barBack = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#18382c', transparent: true, opacity: .94, depthTest: false }), this.maxVisible + 10);
+    this.barFill = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ depthTest: false, transparent: true }), this.maxVisible + 10);
     for (const mesh of [this.barBack, this.barFill]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.renderOrder = 8; mesh.count = 0; this.scene.add(mesh);
     }
@@ -343,12 +345,12 @@ export class Battlefield {
         }
       }
       if (state.status !== 'preparation') result.push(...(state.units || []));
-      return result.slice(0, MAX_VISIBLE);
+      return result.slice(0, this.maxVisible);
     }
-    return (state.units || []).slice(0, MAX_VISIBLE);
+    return (state.units || []).slice(0, this.maxVisible);
   }
 
-  _syncStructures(state) {
+  _syncStructures(state, newMatch=false) {
     const seen = new Set();
     for (const structure of state.structures || []) {
       seen.add(structure.id);
@@ -360,11 +362,10 @@ export class Battlefield {
         this.sun.shadow.needsUpdate = true;
       }
       object.userData.structure = structure;
-      const alive = structure.hp > 0;
-      if (object.scale.y !== (alive ? 1 : .14)) this.sun.shadow.needsUpdate = true;
-      for (const flag of object.userData.flags) flag.visible = alive;
-      object.scale.y = alive ? 1 : .14;
-      object.position.y = alive ? 0 : -.3;
+      if (showDamage(object, damageStage(structure), this.time, !newMatch && !this.reducedMotion)) {
+        this.sun.shadow.needsUpdate = true;
+      }
+      this.livery?.dressCastle(object,this.livery.fort(structure.team));
     }
     for (const [id, object] of this.structures) if (!seen.has(id)) {
       this.scene.remove(object);
@@ -392,7 +393,7 @@ export class Battlefield {
 
   _syncUnits(visible) {
     const seen = new Set(); let bars = 0, rings = 0;
-    for (const unit of visible.slice(0, MAX_VISIBLE)) {
+    for (const unit of visible.slice(0, this.maxVisible)) {
       const spec = UNIT.get(unit.unitId); if (!spec) continue;
       seen.add(unit.id); let object = this.units.get(unit.id);
       if (object && (object.userData.model !== spec.model || object.userData.team !== unit.team)) { this.unitGroup.remove(object); this.units.delete(unit.id); object = null; }
@@ -402,18 +403,20 @@ export class Battlefield {
         this.units.set(unit.id, object); this.unitGroup.add(object);
       } else setUnitDetail(object, this.compactUnits ?? false);
       object.userData.unit = unit;
+      this._equipUnit?.(object,unit);
       object.position.x = unit.x; object.position.z = unit.z;
       object.rotation.y = Number.isFinite(unit.heading) ? unit.heading : unit.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
-      animateUnit(object, unit, this.time);
+      animateUnit(object, unit, this.time, this.reducedMotion);
       // The bridge crown is low enough to leave ranged projectiles unobstructed.
-      const ground = this.groundHeight(unit.x, unit.z); object.position.y += ground;
+      const ground = this.groundHeight(unit.x, unit.z); object.position.y += ground + (unit.motion?.lift||0);
       if (unit.action === 'dead' || unit.hp <= 0) continue;
-      const d = this.dummy; d.rotation.set(0, 0, 0); d.position.set(unit.x, .045 + ground, unit.z); d.scale.setScalar(unit.hero ? 1.35 : 1); d.updateMatrix();
+      const engine=spec.legendary&&!isPreview(unit);
+      const d = this.dummy; d.rotation.set(0, 0, 0); d.position.set(unit.x, .045 + ground, unit.z); d.scale.setScalar(engine?1.73:unit.hero ? 1.35 : 1); d.updateMatrix();
       this.teamRings.setMatrixAt(rings, d.matrix); this.teamRings.setColorAt(rings, this.color.set(TEAM[unit.team] || TEAM.player));
-      d.position.y -= .01; d.scale.setScalar(object.userData.type === 'flying' ? 1.55 : 1.0); d.updateMatrix(); this.blobs.setMatrixAt(rings, d.matrix); rings++;
+      d.position.y -= .01; d.scale.setScalar(engine?1.985:object.userData.type === 'flying' ? 1.55 : 1.0); d.updateMatrix(); this.blobs.setMatrixAt(rings, d.matrix); rings++;
       const selected = this.selected === unit.id;
       if (!isPreview(unit) || selected || this.mode === 'formation') {
-        this._bar(bars++, unit.x, object.position.y + object.userData.height + .25, unit.z, unit.hero ? 1.65 : 1.2, clamp(unit.hp / unit.maxHp, 0, 1), unit.team);
+        this._bar(bars++, unit.x, object.position.y + object.userData.height + .25, unit.z, engine?2.38:unit.hero ? 1.65 : 1.2, clamp(unit.hp / unit.maxHp, 0, 1), unit.team);
       }
     }
     for (const [id, object] of this.units) if (!seen.has(id)) { this.unitGroup.remove(object); this.units.delete(id); }
@@ -426,7 +429,7 @@ export class Battlefield {
     this.statusMarkers.sync(this.units, this.camera, this.quality, this.groundHeight);
     const selected = this.units.get(this.selected);
     this.selectionRing.visible = !!selected && selected.userData.unit.hp > 0;
-    if (selected) { this.selectionRing.position.set(selected.position.x, .065 + this.groundHeight(selected.position.x, selected.position.z), selected.position.z); this.selectionRing.rotation.y = this.time * .65; this.selectionRing.scale.setScalar(selected.userData.unit.hero ? 1.45 : 1.12); }
+    if (selected) { this.selectionRing.position.set(selected.position.x, .065 + this.groundHeight(selected.position.x, selected.position.z), selected.position.z); this.selectionRing.rotation.y = this.time * .65; this.selectionRing.scale.setScalar(selected.userData.legendary&&!isPreview(selected.userData.unit)?1.92:selected.userData.unit.hero ? 1.45 : 1.12); }
   }
 
   _newEffect(effect) {
@@ -436,17 +439,21 @@ export class Battlefield {
 
   _syncEffects(effects) {
     const seen = new Set();
-    const budget = this.quality === 'low' ? 42 : 100;
+    const budget = this.quality === 'low' ? 42 : MAX_EFFECTS;
     // Prioritize visible contact over faint windups when a whole army fires.
     const visible = effects.filter(effect => effect.life > 0 && this._effectInView(effect));
     if (visible.length > budget) visible.sort((a,b) =>
       (a.phase === 'windup' ? 1 : 0) - (b.phase === 'windup' ? 1 : 0));
+    this.impactBatches?.begin();
     for (const effect of visible) {
       if (seen.size === budget) break;
-      seen.add(effect.id); let object = this.effects.get(effect.id);
+      seen.add(effect.id);
+      if (this.impactBatches?.add(effect,this.quality,this.time,this.reducedMotion,this.groundHeight)) continue;
+      let object = this.effects.get(effect.id);
       if (!object) { object = this._newEffect(effect); this.effects.set(effect.id,object); }
       updateCombatEffect(object,effect,this.time,this.reducedMotion,this.groundHeight);
     }
+    this.impactBatches?.finish();
     for (const [id,object] of this.effects) if (!seen.has(id)) {
       this.effectGroup.remove(object); disposeCombatEffect(object); this.effects.delete(id);
     }
@@ -473,7 +480,7 @@ export class Battlefield {
     this.onFrame?.(frame);
     if (this.fallback) { this._renderFallback(this.renderedState); this._refreshHover(); return; }
     if (this.contextLost) return;
-    this._syncStructures(this.renderedState); this._syncUnits(frame.units); this._syncEffects(frame.effects);
+    this._syncStructures(this.renderedState,newMatch); this._syncUnits(frame.units); this._syncEffects(frame.effects);
     this.world.animate(this.time, state.control || 0); animateFlags(this.flags, this.time);
     if (this.targeting) { this.targetEdge.material.opacity = .77 + Math.sin(this.time * 5) * .15; this.targetReticle.rotation.y = this.time * .4; }
     this.renderer.render(this.scene, this.camera);
@@ -482,8 +489,9 @@ export class Battlefield {
 
   _fallbackProject(x, z) { return { x: this.viewWidth / 2 + (x - this.center.x) / this.width * this.viewWidth, y: this.viewHeight * .52 + (z - this.center.z) / this.width * this.viewWidth * .75 }; }
 
-  _paintFort(ctx, team, castle, p, scale) {
-    const key = team + ':' + castle;
+  _paintFort(ctx, team, castle, p, scale, stage) {
+    const dye = this.livery?.fort(team);
+    const key = team + ':' + castle + ':' + stage + (dye?.id??'');
     const pixels = 24, baseline = castle ? 360 : 192;
     if (!this.fortSprites.has(key)) {
       const sprite = document.createElement('canvas');
@@ -491,6 +499,8 @@ export class Battlefield {
       sprite.height = baseline + (castle ? 120 : 48);
       const model = makeCastle(team, !castle);
       model.rotation.y = team === 'player' ? Math.PI / 2 : -Math.PI / 2;
+      showDamage(model, stage, 0, false);
+      this.livery?.dressCastle(model,dye);
       // The software painter consumes triangle lists. Only the cloth is indexed.
       for (const group of model.userData.flags) {
         const mesh = group.userData.flag;
@@ -519,34 +529,34 @@ export class Battlefield {
       c.strokeStyle = '#d1d79b88';
       for (let row = 0; row < 6; row++) for (let col = 0; col < 5; col++) { const p = this._fallbackProject(-34.2 + col * 2.4, -9 + row * 3); c.strokeRect(p.x, p.y, 2.4 * s, 2.25 * s); }
     }
+    this._paintGroundEffects?.();
     for (const structure of state.structures || []) {
       const p = this._fallbackProject(structure.x, structure.z), castle = structure.kind === 'castle', size = castle ? 3.4 : 1.35;
       // Don't rasterize and cache forts that haven't entered the 2D view.
       const margin = (castle ? 20 : 10)*s + 8;
       if (p.x < -margin || p.x > w+margin || p.y < -margin || p.y > h+margin) continue;
-      if (structure.hp <= 0) {
-        c.fillStyle='#66685c';
-        for(let i=0;i<5;i++)c.fillRect(p.x+(i-2)*size*s*.5,p.y-(i%2+.3)*s,size*s*.6,(i%2+.7)*s);
-        continue;
-      }
-      this._paintFort(c, structure.team, castle, p, s);
+      this._paintFort(c, structure.team, castle, p, s, damageStage(structure));
+      if (structure.hp <= 0) continue;
       p.y += (castle ? 3.9 : 1.2) * s;
       c.fillStyle = '#172f26'; c.fillRect(p.x - size * s, p.y + 3, size * 2 * s, 3); c.fillStyle = TEAM[structure.team]; c.fillRect(p.x - size * s, p.y + 3, size * 2 * s * clamp(structure.hp / structure.maxHp, 0, 1), 3);
     }
     this.fallbackUnits = state.units;
     for (const unit of [...this.fallbackUnits].sort((a, b) => a.z - b.z)) {
-      const p = this._fallbackProject(unit.x, unit.z), spec = UNIT.get(unit.unitId), size = Math.max(3, s * .56);
+      const p = this._fallbackProject(unit.x, unit.z), spec = UNIT.get(unit.unitId), size = Math.max(3, s * .56)*(spec?.legendary?1.81:1);
       const margin = Math.max(6,s)*8 + 12;
       if (p.x < -margin || p.x > w+margin || p.y < -margin || p.y > h+margin) continue;
       const death = unit.motion?.death || 0;
+      if(unit.motion?.lift)p.y-=unit.motion.lift*s*.64;
       c.save(); c.globalAlpha = 1 - death;
-      if (death) { c.translate(p.x, p.y); c.rotate(-death * Math.PI / 2); c.translate(-p.x, -p.y); }
+      if (death && !this.reducedMotion) { c.translate(p.x, p.y); c.rotate(-death * Math.PI / 2); c.translate(-p.x, -p.y); }
       c.fillStyle = '#203b3180'; c.beginPath(); c.ellipse(p.x, p.y + 1, size * 1.2, size * .5, 0, 0, Math.PI * 2); c.fill();
-      if(spec)this.paintFigure(c,spec,unit,p,Math.max(6,s),this.time);
+      if(spec)this.paintFigure(c,spec,unit,p,Math.max(6,s),this.time,this.reducedMotion);
       if (this.selected === unit.id && unit.hp > 0) { c.strokeStyle = '#f3de91'; c.beginPath(); c.ellipse(p.x, p.y, size * 1.4, size * .7, 0, 0, Math.PI * 2); c.stroke(); }
-      if (unit.hp > 0) { c.fillStyle = '#1b3128'; c.fillRect(p.x - size, p.y - size * (spec?.role==='flying'?7.3:4.86), size * 2, 2); c.fillStyle = TEAM[unit.team]; c.fillRect(p.x - size, p.y - size * (spec?.role==='flying'?7.3:4.86), size * 2 * clamp(unit.hp / unit.maxHp, 0, 1), 2); }
+      const extra=unit.heroStage===3?.78:unit.heroStage===2?.38:0;
+      const y=spec?.legendary?p.y-6.21*Math.max(6,s):p.y-size*(spec?.role==='flying'?7.3:4.86)-extra*s*.64;
+      if (unit.hp > 0) { c.fillStyle = '#1b3128'; c.fillRect(p.x-size,y,size*2,2); c.fillStyle = TEAM[unit.team]; c.fillRect(p.x-size,y,size*2*clamp(unit.hp/unit.maxHp,0,1),2); }
       c.restore();
-      if (unit.hp > 0) drawFallbackStatuses(c, unit, p.x, p.y - size * (spec?.role==='flying'?7.3:4.86) - 10, this.quality);
+      if (unit.hp > 0) drawFallbackStatuses(c,unit,p.x,y-10,this.quality);
     }
     for (const effect of state.effects || []) {
       if(effect.phase==='windup')continue;
@@ -556,7 +566,7 @@ export class Battlefield {
       if(kind==='heal'||kind==='chain'){
         const end=this._fallbackProject(effect.tx,effect.tz);c.beginPath();c.moveTo(p.x,p.y-1.6*s);c.quadraticCurveTo((p.x+end.x)/2,Math.min(p.y,end.y)-3*s,end.x,end.y-1.6*s);c.stroke();c.beginPath();c.ellipse(end.x,end.y,.8*s,.6*s,0,0,Math.PI*2);c.stroke();
       }else{
-        c.beginPath(); c.arc(p.x, p.y - (projectile ? (kind==='meteor'?1+(1-progress)*13:1.5 + Math.sin(progress * Math.PI) * (kind==='siege'?4:1.15)) * s : 0), projectile ? Math.max(1.5, s * (kind==='siege'?.45:.2)) : ((effect.radius||1)*(.45+progress*.55)) * s, 0, Math.PI * 2); projectile ? c.fill() : c.stroke();
+        c.beginPath(); c.arc(p.x, p.y - (projectile ? (kind==='meteor'?1+(1-progress)*13:1.5 + 4*progress*(1-progress)*(kind==='siege'?4:1.15)) * s : 0), projectile ? Math.max(1.5, s * (kind==='siege'?.45:.2)) : ((effect.radius||1)*(.45+progress*.55)) * s, 0, Math.PI * 2); projectile ? c.fill() : c.stroke();
       }c.restore();
     }
     c.fillStyle = '#13291eb3'; c.fillRect(12, h - 32, 230, 22); c.fillStyle = '#d1dcb8'; c.font = '11px system-ui'; c.fillText('Illustrated mode · WebGL unavailable', 22, h - 17);

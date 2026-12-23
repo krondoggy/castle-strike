@@ -3,9 +3,9 @@ import { FACTION, teams } from './lineup.js';
 const DISCONNECT_MS = 60_000;
 const GAME_MS = 60 * 60_000;
 const fields = {
-  hire:['job'], assign:['job'], industry:['job'], house:[], keep:[], refundPeasant:[], dismissPeasant:[],
+  hire:['job'], assign:['job'], industry:['job'], house:[], keep:[], refundPeasant:[], dismissPeasant:['count'],
   recruit:['id','slot','point'], move:['slot','to','point'], sell:['slot'], upgrade:['slot','branch'],
-  skill:['id'], forge:['tech'],
+  skill:['id'], forge:['tech'], tradition:['id'], talent:['id','branch','capstone'], formation:['id'],
 };
 
 function check(ok, message, status = 400) {

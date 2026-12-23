@@ -54,9 +54,9 @@ async function readAction(req) {
 // Only game inputs can enter the replay. Identity, time and outcomes come from
 // the server. The same rules as single-player validate prices, slots and jobs.
 const fields = {
-  hire:['job'], assign:['job'], industry:['job'], house:[], keep:[], refundPeasant:[], dismissPeasant:[],
+  hire:['job'], assign:['job'], industry:['job'], house:[], keep:[], refundPeasant:[], dismissPeasant:['count'],
   recruit:['id','slot','point'], move:['slot','to','point'], sell:['slot'], upgrade:['slot','branch'],
-  skill:['id'], forge:['tech'],
+  skill:['id'], forge:['tech'], tradition:['id'], talent:['id','branch','capstone'], formation:['id'],
 };
 function validateOrder(cmd) {
   const valid = typeof cmd?.type === 'string' && Object.hasOwn(fields, cmd.type);
@@ -68,7 +68,7 @@ function validateOrder(cmd) {
   for (const key of ['id','job','tech']) {
     if (cmd[key] !== undefined) check(typeof cmd[key] === 'string' && cmd[key].length <= 40, 'Invalid order.');
   }
-  for (const key of ['slot','to','branch']) {
+  for (const key of ['slot','to','branch','capstone','count']) {
     if (cmd[key] !== undefined) check(Number.isInteger(cmd[key]), 'Invalid order.');
   }
 }

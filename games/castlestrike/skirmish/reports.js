@@ -6,6 +6,7 @@ import { SPECIALS, LESSONS } from './specials.js';
 import { ranges } from './ranges.js';
 import { portrait,frame } from './cards.js';
 import { typeIcon } from '../src/unit-types.js';
+import { HEROES, FORMS, heroPath, capstone } from './heroes.js';
 
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const stamp=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');
@@ -16,12 +17,15 @@ const reduced=(t,k)=>t.reduce((sum,r)=>sum+r[k],0);
 export function serviceSheet(focus){
   const {id,stats:p,record:r,rank,branch,live}=focus,d=CARDS[id],path=veteran(id,branch);
   const sequence=focus.tier==null?'':'<section class="cast-record"><h3>Abilities used</h3>'+
-    [SPECIALS[id],...LESSONS[id].slice(0,focus.tier)].map((move,i)=>
-      '<div><span>'+['Base','I','II','III'][i]+'</span><b>'+move.name+'</b><span>'+fmt(r?.casts?.[i]||0)+'</span></div>').join('')+'</section>';
-  const legend=ranges(id,p.range).map(r=>'<span style="--ring:'+r.color+'">'+r.name+' · '+r.radius+'m</span>').join('');
+    [SPECIALS[id],...(LESSONS[id]||[]).slice(0,focus.tier)].map((move,i)=>
+      '<div><span>'+['Base','I','II','III'][i]+'</span><b>'+move.name+'</b><span>'+fmt(r?.casts?.[i]||0)+'</span></div>').join('')+
+    (focus.heroStage===3?'<div><span>Ult.</span><b>'+HEROES[id].name+'</b><span>'+fmt(r?.ultimates||0)+'</span></div>':'')+'</section>';
+  const hero=focus.heroStage?[FORMS[focus.heroStage],heroPath(id,focus.heroTalents)?.name,
+    focus.heroStage===3&&capstone(id,focus.heroTalents)?.name].filter(Boolean).join(' · '):'';
+  const legend=ranges(id,p.range,focus.tradition).map(r=>'<span style="--ring:'+r.color+'">'+r.name+' · '+r.radius+'m</span>').join('');
   return '<header>'+face(id)+'<div><small>'+typeIcon(d.role)+d.job+' · Rank '+rank+'</small><h2 id="service-name">'+(path?.name||d.name)+'</h2>'+
     '<p>'+(live?'This fighter · '+NAMES[focus.commander]:'Recruit history · '+(r?.marches||0)+(r?.marches===1?' march':' marches'))+'</p></div></header>'+
-    '<div class="ring-key">'+legend+'</div>'+
+    (hero?'<p class="path-note">'+hero+'</p>':'')+'<div class="ring-key">'+legend+'</div>'+
     '<div class="honor-stats">'+tally('Kills',r?.kills||0)+tally('Damage dealt',r?.damage||0)+tally('Healing',r?.healing||0)+
       tally('Damage taken',r?.taken||0)+tally('Shield blocked',r?.blocked||0)+tally('Absorbed',r?r.taken+r.blocked:0)+'</div>'+
     sequence+(path?'<p class="path-note">'+benefits(path).join(' · ')+'</p>':'')+
@@ -73,6 +77,28 @@ function battleHistory(s){
     chart+'<div class="history-time"><span>'+stamp(s.muster.ledger.since)+'</span><span>'+s.wave+' waves</span><span>'+stamp(s.time)+'</span></div>'+
     (falls.length?'<ol>'+falls.map(e=>'<li><time>'+stamp(e.time)+'</time> · '+(e.team==='player'?'West':'East')+' '+e.kind+' fell · Wave '+e.wave+'</li>').join('')+'</ol>':'')+'</section>';
 }
+// Aggregate the same service records used for honors, including recruits
+// dismissed during the match. The final report is stable while expanded.
+function troopBreakdown(row,i){
+  const troops=Object.entries(row.units).sort((a,b)=>impact(b[1])-impact(a[1]));
+  if(!troops.length)return '';
+  const total=impact(row);
+  const share=r=>total?Math.round(100*impact(r)/total):0;
+  const [id,top]=troops[0];
+  const lead=total?'<span>'+CARDS[id].name+' · '+share(top)+'% of points</span>':'';
+  const columns=['K / L','Damage','Healed','Absorbed'];
+  const records=troops.map(([id,r])=>{
+    const values=[r.kills+' / '+r.losses,fmt(r.damage),fmt(r.healing),fmt(r.taken+r.blocked)];
+    return '<tr><th scope="row"><div>'+portrait(id)+'<b>'+CARDS[id].name+'</b>'+
+      '<small>'+fmt(impact(r))+' pts</small></div></th>'+
+      values.map((value,j)=>'<td data-label="'+columns[j]+'">'+value+'</td>').join('')+'</tr>';
+  }).join('');
+  return '<details class="troop-breakdown"><summary>Troop breakdown <span class="sr-only">for '+NAMES[i]+'</span> '+lead+'</summary>'+
+    '<table aria-label="Troop records for '+NAMES[i]+'"><thead><tr><th scope="col">Troop</th>'+
+    columns.map(label=>'<th scope="col">'+label+'</th>').join('')+
+    '</tr></thead><tbody>'+records+'</tbody></table></details>';
+}
+
 const cell=(label,html)=>'<span data-label="'+label+'">'+html+'</span>';
 export function scoreboard(s,final){
   const {rows,since}=s.muster.ledger;
@@ -92,7 +118,7 @@ export function scoreboard(s,final){
         cell('K / L',r.kills+' / '+r.losses)+cell('Damage','<b>'+fmt(r.damage)+'</b><i class="damage-strip" style="width:'+100*r.damage/max+'%"></i>')+
         cell('Healed',fmt(r.healing))+cell('Absorbed',fmt(r.blocked+r.taken))+
         cell('Army',a?fmt(a.value)+'g':'-')+cell('Income',a?'+'+a.income+'g'+(s.muster.frontier?'<br>+'+a.lumber+'L':''):'-')+cell('Upgrades',upgrades)+
-        (final?cell('Dmg / 100g',r.spent?fmt(100*r.damage/r.spent):'—'):'')+'</div>';
+        (final?cell('Dmg / 100g',r.spent?fmt(100*r.damage/r.spent):'—')+troopBreakdown(r,i):'')+'</div>';
     }).join('');
     const casts=side.reduce((sum,r)=>sum+(r.casts?.slice(1).reduce((n,v)=>n+v,0)||0),0);
     return '<section class="host"><h3>'+name+' castle <small>'+fmt(reduced(side,'damage'))+' damage · '+reduced(side,'kills')+(reduced(side,'kills')===1?' kill':' kills')+

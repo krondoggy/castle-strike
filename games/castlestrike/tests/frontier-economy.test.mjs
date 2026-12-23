@@ -34,12 +34,12 @@ test('Empty keeps earn nothing until a paid hire delivers, including after reloa
   const saved=resume(g.serialize()),leader=player(saved);
   order(saved,'hire','gold');
   assert.equal(leader.gold,225);
-  assert.equal(perMinute(leader,'gold'),24);
+  assert.equal(perMinute(leader,'gold'),60);
   assert.equal(perMinute(leader,'lumber'),0);
   saved.update(19.8);
   assert.equal(leader.gold,225);
   saved.update(.1);
-  assert.equal(leader.gold,233);
+  assert.equal(leader.gold,245);
   assert.equal(leader.lumber,100);
   assert.equal(leader.peasants.length,1);
 });
@@ -55,7 +55,7 @@ test('The first 75 gold stays available for a worker even after troop and buildi
   }
   order(g,'hire','lumber');
   assert.equal(l.gold,35);
-  assert.equal(perMinute(l,'lumber'),19);
+  assert.equal(perMinute(l,'lumber'),33);
   order(g,'refundPeasant');
   assert.equal(l.gold,110);
   rejected(g,'industry','lumber');
@@ -64,17 +64,17 @@ test('The first 75 gold stays available for a worker even after troop and buildi
   assert.equal(l.peasants.length,1);
   assert.equal(l.gold,35);
   const exact=game();
-  fund(exact,175,100);
+  fund(exact,145,100);
   order(exact,'industry','gold');
   order(exact,'hire','gold');
   assert.equal(player(exact).gold,0);
   exact.update(19.9);
-  assert.equal(player(exact).gold,10);
+  assert.equal(player(exact).gold,23);
 });
 
 test('Mine, sawmill and keep purchases charge both currencies, one site rank per keep tier',()=>{
   const g=game(),l=player(g);
-  const prices={gold:[[100,50],[180,100],[270,160]],lumber:[[60,30],[100,60],[145,95]]};
+  const prices={gold:[[70,30],[180,100],[270,160]],lumber:[[50,25],[100,60],[145,95]]};
   const keeps=[[320,50],[540,100]];
   let gold=2500,lumber=1200;
   fund(g,gold,lumber);
@@ -86,7 +86,7 @@ test('Mine, sawmill and keep purchases charge both currencies, one site rank per
       gold-=gCost;lumber-=wCost;
       assert.deepEqual([g.state.gold,l.gold,l.lumber],[gold,gold,lumber]);
       assert.equal(l.industry[job],i+1);
-      assert.equal(loadSize(l,job),(job==='gold'?8:7)+2*(i+1));
+      assert.equal(loadSize(l,job),(job==='gold'?20:12)+3*(i+1));
       rejected(g,'industry',job);
     }
     if(i<2){
@@ -107,8 +107,8 @@ test('Invalid site orders and insufficient resources leave the wallet and comman
   const g=game();
   for(const job of ['ore','constructor',null,undefined])rejected(g,'industry',job);
   order(g,'hire','gold');
-  fund(g,99,50);rejected(g,'industry','gold');
-  fund(g,100,49);rejected(g,'industry','gold');
+  fund(g,69,30);rejected(g,'industry','gold');
+  fund(g,70,29);rejected(g,'industry','gold');
   fund(g,320,49);rejected(g,'keep');
   fund(g,320,50);order(g,'keep');
   fund(g,540,99);rejected(g,'keep');
@@ -122,22 +122,22 @@ test('Invalid site orders and insufficient resources leave the wallet and comman
 
 test('Site upgrades count at deposit, including loads already on the road, and change sustained rates',()=>{
   const g=game(),l=player(g);
-  fund(g,310,100);
+  fund(g,270,100);
   order(g,'hire','gold');order(g,'hire','lumber');
   g.update(19.8);
   order(g,'industry','gold');order(g,'industry','lumber');
-  assert.deepEqual([l.gold,l.lumber],[0,20]);
+  assert.deepEqual([l.gold,l.lumber],[0,45]);
   assert.deepEqual(forecast(l,1),{gold:0,lumber:0});
-  assert.deepEqual(forecast(l,2),{gold:10,lumber:0});
+  assert.deepEqual(forecast(l,2),{gold:23,lumber:0});
   g.update(.1);
-  assert.deepEqual(l.delivery,{tick:199,gold:10,lumber:0});
+  assert.deepEqual(l.delivery,{tick:199,gold:23,lumber:0});
   g.update(1.7);
-  assert.deepEqual(l.delivery,{tick:216,gold:0,lumber:9});
-  assert.deepEqual([l.gold,l.lumber],[10,29]);
-  assert.equal(earnings(g.state,0),Math.round(10*100/tripTicks('gold',0)));
-  assert.equal(output(l,'lumber'),Math.round(9*100/tripTicks('lumber',1)));
-  assert.equal(perMinute(l,'gold'),Math.round(10*600/tripTicks('gold',0)));
-  assert.equal(perMinute(l,'lumber'),Math.round(9*600/tripTicks('lumber',1)));
+  assert.deepEqual(l.delivery,{tick:216,gold:0,lumber:15});
+  assert.deepEqual([l.gold,l.lumber],[23,60]);
+  assert.equal(earnings(g.state,0),Math.round(23*100/tripTicks('gold',0)));
+  assert.equal(output(l,'lumber'),Math.round(15*100/tripTicks('lumber',1)));
+  assert.equal(perMinute(l,'gold'),Math.round(23*600/tripTicks('gold',0)));
+  assert.equal(perMinute(l,'lumber'),Math.round(15*600/tripTicks('lumber',1)));
 });
 
 test('Forecast excludes the march tick and follows queued transfers for every subsequent load',()=>{

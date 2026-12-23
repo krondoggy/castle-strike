@@ -23,12 +23,13 @@ function gravel(scene){
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(184,FIELD.bridgeZ*2-.2),
     new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}));
   mesh.rotation.x=-Math.PI/2;mesh.position.y=-.096;mesh.renderOrder=-5;scene.add(mesh);
+  return mesh;
 }
 
 // A bronze compass inlaid in the crossing. Only acquired territory fills
 // the full ring, using the same threshold as the gold bonus.
 export function crossing(scene,world){
-  gravel(scene);
+  world.gravel=gravel(scene);
   world.ring.visible=false;
   const art=document.createElement('canvas');art.width=art.height=512;
   const c=art.getContext('2d');c.translate(256,256);
@@ -69,32 +70,102 @@ export function crossing(scene,world){
   };
 }
 
+// The exposed keep calls for aid. Twin beacon fires rise from its actual
+// gate sconces when its last tower falls. Smaller window lights below work
+// from the same castle offsets in WebGL and the illustrated fallback.
+function beacons(field,b,t,k,lean){
+  const c=field.ink;
+  const gust=field.weather.gust;
+  c.save();c.globalCompositeOperation='lighter';
+  for(const d of [-1,1]){
+    const x=b.x+d*1.82,z=b.z+5.11;
+    field.glow(x,z,.25,'#ff530d',k*5.6,.24);
+    field.glow(x,z,3.24,'#ff4a0a',k*3.45,.41);
+    for(let i=0;i<4;i++){
+      const a=(t*1.3+i/4)%1;
+      field.glow(x+.5*gust*a*a+.15*Math.sin(a*6+d),z,3.2+a*2.84,
+        i%2?'#ff6412':'#ffad17',k*(.75-.58*a),.87-.56*a);
+    }
+    if(lean||field.reducedMotion)continue;
+    for(let i=0;i<18;i++){
+      const a=(t*(.31+.07*(i%3))+i/18)%1;
+      const p=field.project(x+Math.sin(i*18.7+a*7)*(.26+a*.82)+1.85*a*a*gust,z,3.6+a*(4.3+i%5));
+      c.fillStyle=i%2?'#ff651d':'#ffdf80';c.globalAlpha=.94*(1-a);
+      c.fillRect(p.x,p.y,k*.09,k*(.09+a*.14));
+    }
+  }
+  c.restore();
+}
+function windows(field,b,k,lean){
+  const light=field.weather.lamps;
+  const castle=b.kind==='castle';
+  if(light<.02||!castle&&b.hp<=b.maxHp*.25)return;
+  const c=field.ink;
+  c.save();c.globalCompositeOperation='lighter';
+  if(castle){
+    for(const d of [-1,1]){
+      if(!(field.siege&(b.team==='player'?1:2)))field.glow(b.x+d*1.82,b.z+5.11,3.1,'#ff8517',k*2.1,light*.64);
+      field.glow(b.x+d*.76,b.z+2.37,5.93,'#ffab34',k*1.45,light*.44);
+      if(!lean)field.glow(b.x+d*1.53,b.z+2.29,8.04,'#ff9923',k*.8,light*.47);
+    }
+    field.glow(b.x,b.z+.73,9.88,'#ff9a34',k*2.1,light*.42);
+  }else{
+    field.glow(b.x,b.z+.96,3.3,'#ffa634',k*1.23,light*.47);
+    if(!lean)for(const d of [-1,1])field.glow(b.x+d*.7,b.z+.7,3.3,'#ffa634',k*.8,light*.47);
+  }
+  c.restore();
+}
+
 export function drawSiege(field,structures,t,scale){
   if(scale<3)return;
-  const c=field.ink;
+  const c=field.ink,lean=field.quality==='low'||scale<7;
   c.save();
   for(const b of structures){
     const hp=b.hp/b.maxHp;
-    if(hp>.6||hp<=0||Math.abs(b.x-field.center.x)>field.width*.53+5)continue;
-    const tower=b.kind==='tower',y=tower?4.55:6.1;
-    const count=hp<.25?3:1;
+    if(Math.abs(b.x-field.center.x)>field.width*.53+8)continue;
+    const tower=b.kind==='tower',dir=b.team==='player'?1:-1;
+    if(field.weather&&hp>0){
+      windows(field,b,scale,lean);
+      if(!tower&&(field.siege&(dir===1?1:2)))beacons(field,b,t,scale,lean);
+    }
+    if(hp>.6)continue;
+    if(hp<=0){
+      field.glow(b.x,b.z,tower?.54:1.19,'#e84d0d',scale*(tower?.7:1.31),.32+.07*Math.sin(t*3));
+      continue;
+    }
+    const critical=hp<=.25,steps=lean?3:7;
+    const count=critical&&!tower?3:1;
     for(let j=0;j<count;j++){
-      const x=b.x+(tower?.68:2.54)*Math.cos(j*2.1+b.z);
-      const z=b.z+(tower?.86:2.18)*Math.sin(j*2.1+b.z);
-      for(let k=0;k<7;k++){
-        const a=(t*.48+k/7+j*.14)%1;
-        const p=field.project(x+a*1.6+Math.sin(k)*.36,z,y+1+a*4.6);
-        c.fillStyle='#302625';c.globalAlpha=.38*(1-a);
-        c.beginPath();c.arc(p.x,p.y,scale*(.39+a*.97),0,TAU);c.fill();
+      // Match the roof, exposed rear turret and breached gate in the model.
+      const x=b.x+(tower||j===2?0:dir*3.34);
+      const z=b.z+(tower?0:j===0?3.37:j===1?-3.31:4.86);
+      const y=tower?(critical?2.3:4.3):j===0?(critical?2.45:5):j===1?6.38:1.2;
+      for(let k=0;k<steps;k++){
+        const a=(t*.48+k/steps+j*.14)%1;
+        const p=field.project(x+a*1.2+a*a*2.1*(field.weather?.gust??.25)+Math.sin(k)*.36,z,y+1+a*4.6);
+        const r=scale*(.6+a*1.49);
+        c.globalAlpha=.59*(1-a);
+        c.drawImage(smokeSprite(),p.x-r,p.y-r,2*r,2*r);
       }
       c.globalCompositeOperation='lighter';
       field.glow(x,z,y,'#f85d15',scale*1.5,.63);
-      for(let k=0;k<7;k++){
-        const a=(t*1.28+k/7)%1;
+      for(let k=0;k<steps;k++){
+        const a=(t*1.28+k/steps)%1;
         field.glow(x+Math.cos(k)*.34+a*.17,z,y+a*1.9,'#ff871f',scale*(.45-a*.38),.82-a*.55);
       }
       c.globalCompositeOperation='source-over';
     }
   }
   c.restore();
+}
+
+let smoke;
+function smokeSprite(){
+  if(smoke)return smoke;
+  smoke=document.createElement('canvas');
+  smoke.width=smoke.height=64;
+  const c=smoke.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'#2b2222');g.addColorStop(.42,'#47393bbe');g.addColorStop(1,'#574a4600');
+  c.fillStyle=g;c.fillRect(0,0,64,64);
+  return smoke;
 }

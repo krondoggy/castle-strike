@@ -1,0 +1,136 @@
+/* The herald in the corner, the victory ribbon and the commander book
+   use the same portrait frame and experience bar. */
+:is(#commander-button,#mastery,#mastery-award) .m-portrait{
+  position:relative;display:block;aspect-ratio:1;flex:none;overflow:hidden;
+  border:2px solid;border-color:#efdf9a #946232 #75512b #d99b52;background:#191426;
+  box-shadow:0 0 0 1px #140b09,0 2px 6px #090509b3
+}
+.m-portrait .art{position:absolute;inset:0}
+.m-meter{display:block;height:6px;border:1px solid #6d5330;background:#100f18;box-shadow:0 0 0 1px #08070d}
+.m-meter>i{display:block;height:100%;background:linear-gradient(#acfff3,#2ccbc6 60%,#258692)}
+#menu #commander-button,#result #mastery-award button{
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;text-align:left;
+  background:linear-gradient(110deg,#172534ee,#0e0c17e8),var(--slate);
+  border:1px solid #9c7c47;border-radius:1px;box-shadow:0 1px 5px #09060c,inset 0 0 0 2px #110c07;
+  text-shadow:var(--chisel);color:#f0e7c7;padding:5px 12px 5px 5px
+}
+#menu #commander-button{
+  position:absolute;left:max(21px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));z-index:3;
+  min-height:0;font:650 12px/1.16 Inter,sans-serif
+}
+#menu #commander-button:hover,#result #mastery-award button:hover{border-color:#f7d081;filter:brightness(1.15)}
+#commander-button .m-portrait{width:44px}
+#commander-button b{font:800 14px var(--serif);color:#ffe2a1;display:block}
+#commander-button .m-meter{height:4px;margin-top:4px}
+#commander-button small{color:#ddd6cb}
+#result #mastery-award button{margin-top:9px;padding-block:7px;font:650 12px/1.35 Inter,sans-serif}
+#mastery-award .m-portrait{width:38px}
+#mastery-award button>span+span{flex:1}
+#mastery-award strong{color:#88f1e5}
+#mastery-award small{display:block;color:#ffdb89;font-size:11px}
+#mastery-award b{font:800 22px var(--serif);color:#ffdb89}
+#mastery-award .m-meter{margin:5px 0 2px}
+
+body dialog#mastery{width:min(675px,96vw);padding:23px;max-height:94dvh;overflow:auto;
+  font:600 13px/1.35 Inter,system-ui,sans-serif;text-align:left;scrollbar-width:thin;color:#e9e2d4}
+#mastery .close{position:absolute;right:22px;top:22px;z-index:1}
+#mastery header{display:flex;align-items:center;gap:18px;min-height:122px;padding:16px 56px 16px 20px;
+  background:linear-gradient(90deg,#0d0b13d9,#0c0d1bdb 35%,#0c09123d),var(--realms);
+  text-shadow:0 1px 3px #000,0 2px 4px #000;border:1px solid #a38751}
+#mastery header .m-portrait{width:86px}
+#mastery header>div{flex:1;min-width:0;max-width:285px}
+#mastery header small:first-child{text-transform:uppercase;letter-spacing:.13em;color:#ffdf99;font-weight:750}
+#mastery header h2{margin:1px 0 6px;line-height:1.14;font-size:25px}
+#mastery header .m-meter{height:8px;margin-bottom:5px}
+#mastery small{font-size:11px}
+#mastery nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0}
+body dialog#mastery button:not(.close){margin:0;min-width:0;min-height:36px;border-radius:0;padding:5px 7px;position:relative}
+body dialog#mastery button:not(.close)[aria-pressed=true]{border:1px solid #f4c36b;background:linear-gradient(#275590,#142a52);box-shadow:inset 0 0 0 2px #080d1c;color:#fff0b7}
+body dialog#mastery button:not(.close):disabled{opacity:.83;background:#14151c;border:1px solid #3c3837;color:#beb9ad}
+#mastery button b{font-weight:700}
+#mastery nav button{font:750 14px var(--serif)}
+#mastery p{margin:10px auto 13px;text-align:center;text-wrap:balance;color:#e2d9c5;font-size:12px}
+#mastery footer{position:static;display:block;text-align:center;font:600 11px/1.25 Inter,sans-serif;letter-spacing:normal;
+  text-transform:none;color:#b9ac94;margin-top:12px;padding-top:10px;border-top:1px solid #76634160}
+@media(min-height:470px){
+  body dialog#mastery[open]{display:flex;flex-direction:column;overflow:hidden}
+  #mastery :is(header,nav,footer){flex:none}
+  #mastery .m-pages{overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+}
+.m-stats{display:grid;grid-template-columns:repeat(4,1fr);background:linear-gradient(90deg,transparent,#bf903512,transparent);margin-bottom:14px}
+.m-stats span{text-align:center;color:#d9ceb7;font-size:12px;padding:4px 0}
+.m-stats span+span{border-left:1px solid #8e734240}
+.m-stats b{display:block;font:750 22px var(--serif);color:#f8d290}
+.m-houses,.m-honors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.m-houses article{background:linear-gradient(90deg,#0d0d15c9,#0b0d16ea),var(--realms);border:1px solid #9478499e;display:grid;
+  grid-template-columns:48px 1fr;gap:8px 11px;align-items:center;padding:12px 13px}
+#mastery .m-houses .crest{display:block;width:100%;height:auto;aspect-ratio:1}
+.m-houses article>div div{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
+.m-houses strong{font:800 15px var(--serif);color:#ffe097}
+.m-houses article b{font-size:11px}
+.m-houses .m-meter{margin:6px 0}
+.m-diamonds{display:flex;justify-content:center;gap:4px}
+.m-diamonds i{display:block;width:6px;height:6px;transform:rotate(45deg);border:1px solid #a38651;background:#110d14}
+.m-diamonds .won{background:#ffd77d;border-color:#ffe0a2;box-shadow:0 0 6px #f6be5b77}
+#mastery .m-honors button{font:600 13px Inter,sans-serif;text-align:left;display:flex;align-items:center;gap:10px;min-height:52px}
+.m-honors button i{font:normal 22px Georgia;color:#ffdd81}
+.m-honors button:disabled i{color:#83765e}
+#mastery .m-honors button small{display:block;margin-top:3px;font:500 11px/1.25 Inter,sans-serif;color:#d2cbbb}
+.m-faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+#mastery .m-faces button{display:flex;flex-direction:column;align-items:center;gap:4px;font:650 11px/1.16 Inter,sans-serif;overflow-wrap:anywhere}
+.m-faces .m-portrait{width:100%;max-width:67px}
+#mastery .m-faces small{font-size:10px;color:#efd297}
+.m-faces button:disabled .art{filter:grayscale(.8) brightness(.7)}
+.m-paints{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.m-paints article{background:linear-gradient(165deg,#38291d8c,#0b0e17);border:1px solid #785d40;padding:7px;min-width:0}
+.m-paints article>div{height:120px;display:grid;place-items:center;background:radial-gradient(ellipse,#8389b139,transparent 72%)}
+#mastery .m-paints h3{text-align:center;margin:0;font-size:15px}
+.m-paints article :is(canvas,svg){width:100%;max-width:142px;height:auto;filter:drop-shadow(0 4px 4px #0009)}
+.m-paints section{display:grid;gap:5px}
+#mastery .m-paints button{display:flex;gap:8px;align-items:center;font:600 12px Inter,sans-serif}
+.m-paints button i{width:12px;height:12px;background:linear-gradient(135deg,var(--cloth) 54%,var(--thread) 54%);border:1px solid var(--thread);transform:rotate(45deg);margin:0 2px}
+.m-paints small{margin-left:auto;color:#e3c188}
+@media(max-width:1040px),(max-height:805px){
+  #menu #commander-button{padding:3px 8px 3px 3px;left:12px;gap:6px}
+  #menu #commander-button b{font-size:12px}
+  #commander-button .m-portrait{width:34px}
+}
+@media(max-width:680px){
+  #menu #commander-button{top:max(9px,env(safe-area-inset-top));left:max(11px,env(safe-area-inset-left));height:36px}
+  #commander-button .m-portrait{width:28px}
+  #commander-button .m-meter{display:none}
+  #menu #commander-button b{font-size:10px}
+  #menu #commander-button small{font-size:9px}
+  body dialog#mastery{padding:15px;--frame-width:18px}
+  #mastery header{gap:9px;padding:10px 36px 10px 9px;min-height:89px}
+  #mastery header small{font-size:10px;letter-spacing:0}
+  #mastery header small:first-child{letter-spacing:.06em}
+  #mastery header .m-portrait{width:58px}
+  #mastery header h2{font-size:18px}
+  #mastery .close{right:14px;top:14px;width:31px;height:33px}
+  #mastery nav{gap:2px}
+  #mastery nav button{font-size:clamp(10px,2.85vw,13px)}
+  body dialog#mastery nav button:not(.close){padding:4px 1px}
+  #mastery .m-stats b{font-size:17px}
+  #mastery .m-stats span{font-size:10px}
+  .m-houses,.m-honors{grid-template-columns:1fr;gap:5px}
+  .m-houses article{grid-template-columns:36px 1fr;gap:2px 10px;padding:6px 9px}
+  .m-houses article>div{grid-area:1/2/3/3}
+  #mastery .m-houses strong{font-size:13px}
+  #mastery .m-houses small{font-size:10px}
+  .m-diamonds{gap:3px}
+  .m-diamonds i{width:4px;height:4px}
+  .m-faces{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .m-paints{grid-template-columns:1fr}
+  .m-paints article{display:grid;grid-template-columns:32% 1fr;align-items:center}
+  #mastery .m-paints h3{font-size:12px}
+  .m-paints article>div{height:auto}
+  .m-paints section{grid-area:1/2/3/3;padding-left:6px;gap:3px}
+  body dialog#mastery .m-paints button:not(.close){min-height:32px}
+}
+@media(max-width:350px){
+  #menu #commander-button{max-width:136px}
+  #menu #commander-button b{font-size:9px}
+  #mastery header h2{font-size:15px}
+  #mastery header .m-portrait{width:46px}
+}

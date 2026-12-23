@@ -4,6 +4,8 @@ import * as THREE from '../vendor/three.module.js';
 import { part as put, bake } from './model-parts.js';
 import { addMount, addFlyer, addCrawler, addSiege } from './unit-beasts.js';
 import { customFocus, dressUnit, figureMaterial, finishFor } from './unit-finish.js';
+import { heroLooks, heroFinish } from './hero-regalia.js';
+import { legendFigures, legendFinish } from './legend-figures.js';
 
 export { part, bake, bakedMesh, armyMaterial, geometry } from './model-parts.js';
 export { animateUnit } from './unit-animation.js';
@@ -288,19 +290,21 @@ function compactParts(parts,distant){
     .map(p=>simpleShapes[p.kind]?{...p,kind:simpleShapes[p.kind]}:p);
 }
 
-function buildTemplate(model,team,compact) {
+function buildTemplate(model,team,compact,stage) {
   const recruit=EXPANSION[model];
   const rig=recruit?.rig||model;
   const chunks=[],colors=palette(rig,team);
   colors.model=model;
   if(recruit)livery(recruit,colors);
-  function add(name,parent,x=0,y=0,z=0){
-    const parts=[];
+  function add(name,parent,x=0,y=0,z=0,parts=[]){
     chunks.push({name,parent,parts,offset:[x,y,z]});
     return parts;
   }
   let spec;
-  if(model==='nightcat'||model==='briarhide'){
+  if(Object.hasOwn(legendFigures,model)){
+    spec={type:model==='leviathan'?'flying':'siege',legendary:true,heavy:true,
+      ...legendFigures[model](add,colors.cloth,compact)};
+  }else if(model==='nightcat'||model==='briarhide'){
     addMount(rig,add,colors);
     spec={type:'beast',scale:model==='nightcat'?.96:1.22,height:2.75};
   }else if(['gryphon','frostwyrm','wyvern'].includes(rig))spec=addFlyer(rig,add,colors);
@@ -308,29 +312,64 @@ function buildTemplate(model,team,compact) {
   else if(rig==='cryptfiend')spec=addCrawler(add,colors);
   else spec=infantry(rig,add,colors);
   if(recruit)sculpt(recruit,chunks,colors,spec);
-  dressUnit(model,chunks,colors,spec);
-  const finish=finishFor(colors);
-  return {...spec,rig,chunks:chunks.map(({parts,...chunk})=>({...chunk,geometry:bake(compact?compactParts(parts,compact==='distant'):parts,finish)}))};
+  // Faction dressing may replace the shield mesh with a round buckler or
+  // a rectangular wall. Record its function before the silhouette changes.
+  spec.hasShield=chunks.some(c=>c.name==='handL'&&c.parts.some(p=>p.kind==='shield'));
+  if(!spec.legendary)dressUnit(model,chunks,colors,spec);
+  // Keep the base silhouette and its exact rig. A new crown, weapon or
+  // mantle follows its existing joint and never adds a separate draw call.
+  const evolved=stage>1?heroLooks[model]:null;
+  let original,changed;
+  if(evolved){
+    original=template(model,team,compact);
+    const pieces=Object.fromEntries(chunks.map(c=>[c.name,c.parts]));
+    changed=new Set();
+    const joint=name=>{changed.add(name);return pieces[name];};
+    evolved(joint,stage===3,compact);
+    spec.height+=stage===3?.78:.38;
+  }
+  const plain=spec.legendary?legendFinish:finishFor(colors),finish=evolved?heroFinish(plain):plain;
+  // Repeated boots, hocks and thighs have separate pivots but just one
+  // geometry each, allowing a single instance draw per group of joints.
+  const shared=spec.legendary?new Map():null;
+  return {...spec,rig,chunks:chunks.map(({parts,...chunk},i)=>{
+    if(original&&!changed.has(chunk.name))return original.chunks[i];
+    const geometry=shared?.get(parts)??bake(compact?compactParts(parts,compact==='distant'):parts,finish);
+    shared?.set(parts,geometry);
+    return {...chunk,geometry};
+  })};
 }
 
-function template(model,team,compact){
-  const key=model+':'+team+':'+compact;
-  if(!templates.has(key))templates.set(key,buildTemplate(model,team,compact));
+function template(model,team,compact,stage=1){
+  const key=model+':'+team+':'+compact+':'+stage;
+  if(!templates.has(key))templates.set(key,buildTemplate(model,team,compact,stage));
   return templates.get(key);
 }
 
 // All detail levels use exactly the same joints. Swap only the shared
 // geometry when zooming, preserving gait, pose and raycast identity.
-export function setUnitDetail(root,compact){
+function refit(root,compact,stage){
   const d=root.userData;
-  if(d.compact===compact)return;
-  for(const {name,geometry} of template(d.model,d.team,compact).chunks){
+  const design=template(d.model,d.team,compact,stage);
+  for(const {name,geometry} of design.chunks){
     const limb=d.limbs[name];
     limb.geometry=geometry;
     limb.userData.plain=geometry;
   }
   d.compact=compact;
+  d.heroStage=stage;
+  d.height=design.height;
   d.gear=undefined; // refit any promotions to the new base geometry
+}
+export function setUnitDetail(root,compact){
+  const d=root.userData;
+  if(d.compact!==compact)refit(root,compact,d.heroStage);
+}
+export function setHeroStage(root,stage=1){
+  const d=root.userData;
+  if(d.heroStage===stage)return;
+  if((stage!==2&&stage!==3)||!Object.hasOwn(heroLooks,d.model))stage=1;
+  if(d.heroStage!==stage)refit(root,d.compact,stage);
 }
 
 export function createUnitModel(model,team='player',compact=false){
@@ -346,6 +385,6 @@ export function createUnitModel(model,team='player',compact=false){
     limbs[name]=mesh;
   }
   root.scale.setScalar(scale);
-  root.userData={...spec,model,team,compact,baseScale:scale,limbs,joints:Object.values(limbs),phase:Math.random()*Math.PI*2};
+  root.userData={...spec,model,team,compact,heroStage:1,baseScale:scale,limbs,joints:Object.values(limbs),phase:Math.random()*Math.PI*2};
   return root;
 }

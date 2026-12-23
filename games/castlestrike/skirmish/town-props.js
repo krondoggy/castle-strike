@@ -1,5 +1,7 @@
 import { part, bakedMesh } from '../src/model-parts.js';
 import { farm, well, stalls } from './town-ground.js';
+import { estate } from './board.js';
+import { guilds } from './town-craft.js';
 
 const oak='#613a26',beam='#a36833',cream='#ffe6ab',stone='#b3a58b',iron='#39333c',gold='#ffbc3a';
 const box=(p,...args)=>part(p,'box',...args);
@@ -102,15 +104,12 @@ function waterWell(p){
   box(p,beam,x,2.51,z,3.47,.19,.19);
 }
 
-function stall(p,near,[x,z],index){
-  const cloth=index?'#288c8a':'#d0472c';
+function stall(p,near,[x,z]){
   box(p,oak,x,.57,z+.75,4.78,1.17,1.78);
   box(p,beam,x,1.22,z+.75,4.96,.22,1.98);
   for(const side of sides)box(p,oak,x+side*2.23,1.69,z,.21,3.5,.23);
   for(let j=-3;j<=3;j++){
-    const px=x+j*.765,color=j%2?cream:cloth;
-    for(const d of sides)box(p,color,px,3.46,z+d*.82,.771,.16,1.98,d*.5);
-    box(p,color,px,2.79,z+1.68,.774,.53,.18);
+    const px=x+j*.765;
     for(const d of sides)rock(near,['#ea4421','#ffa51e','#9bc23e'][Math.floor((j+3)/3)],px+d*.19,1.47,z+1.16+d*.28,.56);
   }
   for(const d of sides){
@@ -124,7 +123,7 @@ export function market(p,near){
   grain(p,near);
   spring(p,near);
   waterWell(p);
-  stalls.forEach((site,i)=>stall(p,near,site,i));
+  for(const site of stalls)stall(p,near,site);
   for(const [x,z,h] of [[-147,-20.7,5.1],[-150.2,-13.9,3.6],[-148,17.6,4],[-166,21.4,3.6],[-136,-20,4.7]]){
     tree(p,x,z,h,h>5||h===4);
   }
@@ -142,4 +141,36 @@ export function market(p,near){
       box(p,iron,x,2.82,z+1.34,.29,.82,.12);
     }
   }
+}
+
+// Keep the themed parts on one small mesh. The forests and cliff can then
+// use the same large buffers, regardless of how the six seats are filled.
+export function guildFrontage(faction){
+  const p=[],{roof,trim,light}=guilds[faction];
+  const emblem={alliance:'drum',horde:'fang',undead:'rock',grove:'leaf',storm:'bolt',oath:'shield'}[faction];
+  for(const [x,z] of stalls){
+    for(let j=-3;j<=3;j++){
+      const px=x+j*.765,color=j%2?roof:trim;
+      for(const d of sides)box(p,color,px,3.46,z+d*.82,.771,.16,1.98,d*.5);
+      box(p,color,px,2.79,z+1.68,.774,.53,.18);
+    }
+    part(p,'sash',roof,x,2.79,z+1.81,1.44,1.29,.13);
+    part(p,emblem,trim,x,2.67,z+1.94,.8,.86,.13);
+  }
+  const yard=estate.mine1;
+  for(const d of sides){
+    // The sawmill ridge, gable and loading beams frame the stacked logs.
+    const x=yard.x-1.65,z=yard.z+4.1;
+    box(p,roof,x+1.8*d,4.95,z,4.43,.25,3.98,0,0,-d*.56);
+    box(p,trim,x+1.8*d,4.95,z+2.22,4.43,.21,.14,0,0,-d*.56);
+    part(p,'sash',roof,x+2.74*d,3.23,z+1.55,.94,1.46,.13);
+    // Brace both mine portals without covering their moving winches.
+    for(const offset of [-3.3,2.7]){
+      const px=estate.mine0.x+offset,pz=estate.mine0.z+(offset>0?0:1.4);
+      box(p,roof,px+d*1.41,4.61,pz+1.34,3.06,.28,3.77,0,0,-d*.5);
+      box(p,trim,px+d*1.41,4.61,pz+3.25,3.2,.22,.18,0,0,-d*.5);
+      part(p,emblem,light,px+d*2.11,2.98,pz+3.16,.67,.68,.18);
+    }
+  }
+  return bakedMesh(p);
 }

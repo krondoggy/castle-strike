@@ -4,11 +4,12 @@ import { buildTacticalContext, chooseTacticalTarget, moveTactically, resolveBodi
 const CLASSIC_UNITS = Object.assign(Object.create(null), Object.fromEntries(UNITS.map(u=>[u.id,u])));
 const validFaction = (rules, id) => rules?.factions ? rules.factions.includes(id) : FACTIONS.some(f=>f.id===id);
 const STEP = 0.1;
-const MAX_UNITS = 180;
+const CLASSIC_TEAM_LIMIT = 90;
+const teamLimitFor = rules => rules?.teamLimit ?? CLASSIC_TEAM_LIMIT;
 const MAX_GOLD = 99999;
 const EPSILON = 1e-8;
 const TELEMETRY_WINDOW = 25;
-const TELEMETRY_RECORD_BYTES = 15;
+const telemetryRecordBytes = indexed => indexed ? 9 : 15;
 const TELEMETRY_KINDS = ['damage', 'healing', 'shielding'];
 const valid = n => typeof n === 'number' && Number.isFinite(n);
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -31,7 +32,7 @@ const combatDefaults = (u, time) => ({
 // Keep readable events in memory, but avoid repeating field names and actor IDs
 // tens of thousands of times in localStorage. Float64 amounts/times round-trip
 // exactly; this is encoding only, never sampling or a shorter reporting window.
-function packTelemetry(events) {
+function packTelemetry(events, largeBattle) {
   if (!events.length) return [];
   const times = [], sources = [], targets = [];
   const timeIds = new Map(), sourceIds = new Map(), targetIds = new Map();
@@ -39,40 +40,59 @@ function packTelemetry(events) {
     if (!map.has(key)) { map.set(key, values.length); values.push(value); }
     return map.get(key);
   };
-  const bytes = new Uint8Array(events.length * TELEMETRY_RECORD_BYTES), view = new DataView(bytes.buffer);
+  // Large armies can generate over 100,000 identical regeneration ticks.
+  // A 16-bit index saves six bytes per row. Require four uses per value on
+  // average to pay for writing the amount table itself as JSON.
+  const amounts = [], amountIds = new Map();
+  const maxAmounts = Math.min(65535, Math.floor(events.length / 4));
+  if (largeBattle) {
+    for (const { amount } of events) {
+      intern(amountIds, amounts, amount);
+      if (amounts.length > maxAmounts) break;
+    }
+  }
+  const indexed = largeBattle && amounts.length <= maxAmounts;
+  const recordBytes = telemetryRecordBytes(indexed);
+  const bytes = new Uint8Array(events.length * recordBytes), view = new DataView(bytes.buffer);
   events.forEach((event, index) => {
     const source = [event.sourceId, event.unitId, event.team];
-    const offset = index * TELEMETRY_RECORD_BYTES;
+    const offset = index * recordBytes;
     view.setUint16(offset, intern(timeIds, times, event.time), true);
     view.setUint8(offset + 2, TELEMETRY_KINDS.indexOf(event.kind));
     view.setUint16(offset + 3, intern(sourceIds, sources, JSON.stringify(source), source), true);
     view.setUint16(offset + 5, intern(targetIds, targets, event.targetId), true);
-    view.setFloat64(offset + 7, event.amount, true);
+    if (indexed) view.setUint16(offset + 7, amountIds.get(event.amount), true);
+    else view.setFloat64(offset + 7, event.amount, true);
   });
   if (times.length > 65535 || sources.length > 65535 || targets.length > 65535) return events;
   const chunks = [];
   for (let offset = 0; offset < bytes.length; offset += 32768) chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 32768)));
-  return { format: 'packed-v1', count: events.length, times, sources, targets, rows: btoa(chunks.join('')) };
+  const encoding = indexed ? { format: 'packed-v2', amounts } : { format: 'packed-v1' };
+  return { ...encoding, count: events.length, times, sources, targets, rows: btoa(chunks.join('')) };
 }
 
-function unpackTelemetry(packed) {
+function unpackTelemetry(packed, maxEvents) {
   const invalid = () => { throw new Error('Invalid compact combat report.'); };
-  if (!packed || packed.format !== 'packed-v1' || !Number.isInteger(packed.count) || packed.count < 0 || packed.count > 100000) invalid();
+  const indexed = packed.format === 'packed-v2', recordBytes = telemetryRecordBytes(indexed);
+  if (!Number.isInteger(packed.count) || packed.count < 0 || packed.count > maxEvents) invalid();
+  if (indexed && (!Array.isArray(packed.amounts) || packed.amounts.length > 65535 ||
+    !packed.amounts.every(n => valid(n) && n >= 0 && n <= 100000))) invalid();
   const ref = value => value === null || (typeof value === 'string' && value.length <= 50);
   for (const entries of [packed.times, packed.sources, packed.targets]) if (!Array.isArray(entries) || entries.length > 65535) invalid();
   if (!packed.times.every(time => valid(time) && time >= 0 && time <= 100000) || !packed.targets.every(ref)) invalid();
   if (!packed.sources.every(source => Array.isArray(source) && source.length === 3 && ref(source[0]) && ref(source[1]) && ['player', 'enemy'].includes(source[2]))) invalid();
-  const expectedBytes = packed.count * TELEMETRY_RECORD_BYTES;
+  const expectedBytes = packed.count * recordBytes;
   if (typeof packed.rows !== 'string' || packed.rows.length !== Math.ceil(expectedBytes / 3) * 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(packed.rows)) invalid();
   let binary;
   try { binary = atob(packed.rows); } catch { invalid(); }
   if (binary.length !== expectedBytes) invalid();
   const bytes = Uint8Array.from(binary, character => character.charCodeAt(0)), view = new DataView(bytes.buffer);
   return Array.from({ length: packed.count }, (_, index) => {
-    const offset = index * TELEMETRY_RECORD_BYTES, time = packed.times[view.getUint16(offset, true)], kind = TELEMETRY_KINDS[view.getUint8(offset + 2)];
+    const offset = index * recordBytes, time = packed.times[view.getUint16(offset, true)], kind = TELEMETRY_KINDS[view.getUint8(offset + 2)];
     const source = packed.sources[view.getUint16(offset + 3, true)], targetIndex = view.getUint16(offset + 5, true);
-    if (time === undefined || !kind || !source || targetIndex >= packed.targets.length) invalid();
-    return { time, kind, sourceId: source[0], targetId: packed.targets[targetIndex], unitId: source[1], team: source[2], amount: view.getFloat64(offset + 7, true) };
+    const amount = indexed ? packed.amounts[view.getUint16(offset + 7, true)] : view.getFloat64(offset + 7, true);
+    if (time === undefined || !kind || !source || targetIndex >= packed.targets.length || amount === undefined) invalid();
+    return { time, kind, sourceId: source[0], targetId: packed.targets[targetIndex], unitId: source[1], team: source[2], amount };
   });
 }
 
@@ -123,6 +143,7 @@ export function createGame({ faction = 'alliance', difficulty = 'normal', seed =
 
 function makeEngine(state, rules) {
   const UNIT_MAP = rules?.units || CLASSIC_UNITS;
+  const teamLimit = teamLimitFor(rules);
   // Audio is a one-shot presentation stream, never part of a saved campaign.
   // Retain casualties between display frames even when accelerated play runs
   // several simulation ticks and removes their units before the next render.
@@ -163,6 +184,7 @@ function makeEngine(state, rules) {
   const buy = (unitId, team = 'player') => {
     if (!available()) return fail('This battle has ended. Start a new campaign.');
     const u = UNIT_MAP[unitId];
+    if (u?.legendary) return fail('Legendary siege requires a Frontier commander.');
     const wallet = team === 'player' ? state : state.enemy;
     const roster = getRoster(team);
     if (!u || u.faction !== (team === 'player' ? state.faction : state.enemyFaction)) return fail('This unit belongs to another faction.');
@@ -206,7 +228,13 @@ function makeEngine(state, rules) {
     return ok(`${def.name} upgraded.`);
   };
   const spawn = (unitId, team, x, z, summonedBy = null) => {
-    if (state.units.length >= MAX_UNITS || state.units.filter(u => u.team === team && u.hp > 0).length >= MAX_UNITS / 2) return null;
+    if (state.units.length >= 2 * teamLimit) return null;
+    // Below a single team's cap neither side can be full. Avoid rescanning
+    // the whole lane for every member of an arriving formation.
+    if (state.units.length >= teamLimit) {
+      let living = 0;
+      for (const u of state.units) if (u.team === team && u.hp > 0 && ++living >= teamLimit) return null;
+    }
     const def = UNIT_MAP[unitId];
     const tech = team === 'player' ? state.research : state.enemy.research;
     const level = def.hero ? 1 + Math.floor((state.wave - 1) / 5) : 1;
@@ -227,7 +255,7 @@ function makeEngine(state, rules) {
   };
   // Standalone rules replace recruitment, economy and wave timing while
   // sharing the exact same combat clock, movement and impact resolution.
-  const mode = rules?.attach({ state, spawn, note, teamLimit: MAX_UNITS / 2 });
+  const mode = rules?.attach({ state, spawn, note, teamLimit });
   const wave = () => {
     state.wave++;
     state.stats.waves = state.wave;
@@ -433,7 +461,7 @@ function makeEngine(state, rules) {
     const def = u.kind ? null : UNIT_MAP[u.unitId];
     const chargeDistance = def && ABILITY_RULES[def.abilityId]?.minDistance;
     const attackPeriod = u.kind ? (u.kind === 'castle' ? 1 : 1.2) : period(u);
-    const kind = u.kind ? 'bolt' : u.range <= 3 ? 'melee' : def.role === 'siege' ? 'siege' : def.attackType === 'magic' ? 'bolt' : 'arrow';
+    const kind = u.kind ? 'bolt' : u.range <= 3 ? 'melee' : def.role === 'siege' && (!def.legendary || def.attackType === 'siege') ? 'siege' : def.attackType === 'magic' ? 'bolt' : 'arrow';
     const windup = Math.min(attackPeriod * .35, kind === 'siege' ? .6 : kind === 'melee' ? .24 : .28);
     const releaseAt = tickTime(startedAt + windup);
     const payload = {
@@ -652,7 +680,7 @@ function makeEngine(state, rules) {
   };
   const tick = dt => {
     state.time = Math.round((state.time + dt) * 1e9) / 1e9;
-    if (mode) mode.tick();
+    if (mode) mode.tick(hurt, effect);
     else {
       state.nextWave -= dt;
       if (state.nextWave <= 0.00001) wave();
@@ -879,20 +907,23 @@ function makeEngine(state, rules) {
     },
     setSpeed(n) { if (![1, 1.5, 2, 3].includes(n)) return fail('Choose 1×, 1.5×, 2× or 3× speed.'); state.speed = n; return ok(); },
     togglePause() { if (state.status !== 'playing') return fail('No active battle to pause.'); state.paused = !state.paused; return ok(state.paused ? 'Battle paused.' : 'Battle resumed.'); },
-    serialize() { return JSON.stringify({ ...state, telemetry: { ...state.telemetry, events: packTelemetry(state.telemetry.events) } }); },
+    serialize() { return JSON.stringify({ ...state, telemetry: { ...state.telemetry, events: packTelemetry(state.telemetry.events, teamLimit > CLASSIC_TEAM_LIMIT) } }); },
   };
 }
 
 export function restoreGame(json, rules = null) {
   const UNIT_MAP = rules?.units || CLASSIC_UNITS;
+  const teamLimit = teamLimitFor(rules), maxUnits = 2 * teamLimit;
+  // Wounded undead can each report a heal every tick of the 25-second window.
+  const maxEvents = Math.ceil(100000 * teamLimit / CLASSIC_TEAM_LIMIT);
   let s;
   try { s = typeof json === 'string' ? JSON.parse(json) : structuredClone(json); } catch { throw new Error('This save is not valid JSON.'); }
   const reject = () => { throw new Error('This save is incompatible or damaged. Start a new campaign.'); };
   if (!s || ![2, 3].includes(s.version) || !validFaction(rules, s.faction) || !validFaction(rules, s.enemyFaction) ||
     (!rules?.allowMirrorFactions && s.faction === s.enemyFaction)) reject();
   const legacyCombat = s.version === 2;
-  if (!legacyCombat && s.telemetry?.events?.format === 'packed-v1') {
-    try { s.telemetry.events = unpackTelemetry(s.telemetry.events); } catch { reject(); }
+  if (!legacyCombat && ['packed-v1', 'packed-v2'].includes(s.telemetry?.events?.format)) {
+    try { s.telemetry.events = unpackTelemetry(s.telemetry.events, maxEvents); } catch { reject(); }
   }
   if (!['preparation', 'playing', 'victory', 'defeat'].includes(s.status) || !['easy', 'normal', 'hard'].includes(s.difficulty)) reject();
   const number = (n, lo, hi) => valid(n) && n >= lo && n <= hi;
@@ -920,24 +951,26 @@ export function restoreGame(json, rules = null) {
     const cells = new Set(), heroes = new Set();
     for (const r of roster) {
       unique(r);
-      if (!UNIT_MAP[r.unitId] || UNIT_MAP[r.unitId].faction !== faction || !integer(r.row, 0, 5) || !integer(r.col, 0, 4) || cells.has(`${r.row},${r.col}`)) reject();
+      if (!UNIT_MAP[r.unitId] || UNIT_MAP[r.unitId].legendary || UNIT_MAP[r.unitId].faction !== faction || !integer(r.row, 0, 5) || !integer(r.col, 0, 4) || cells.has(`${r.row},${r.col}`)) reject();
       cells.add(`${r.row},${r.col}`);
       if (UNIT_MAP[r.unitId].hero) { if (heroes.has(r.unitId)) reject(); heroes.add(r.unitId); }
     }
     if (armySupply(roster) > cap) reject();
   }
   const layout = rules?.layout?.(s);
-  const ownsUnit = (id, team, commander) => !!UNIT_MAP[id] && (rules?.ownsUnit
+  const ownsUnit = (id, team, commander) => !!UNIT_MAP[id] && (!UNIT_MAP[id].legendary || !!s.muster?.frontier) && (rules?.ownsUnit
     ? rules.ownsUnit(s, team, UNIT_MAP[id].faction, commander)
     : UNIT_MAP[id].faction === (team === 'player' ? s.faction : s.enemyFaction));
   const boundX = layout ? rules.limitX : 60;
-  if (s.supply !== armySupply(s.roster) || !Array.isArray(s.units) || s.units.length > MAX_UNITS || !Array.isArray(s.structures) || s.structures.length !== (layout?.length ?? 6)) reject();
+  if (s.supply !== armySupply(s.roster) || !Array.isArray(s.units) || s.units.length > maxUnits || !Array.isArray(s.structures) || s.structures.length !== (layout?.length ?? 6)) reject();
+  const living = { player: 0, enemy: 0 };
   for (const u of s.units) {
     unique(u);
     if (!UNIT_MAP[u.unitId] || !['player', 'enemy'].includes(u.team) || !number(u.x, -boundX, boundX) || !number(u.z, -20, 20) || !number(u.hp, 0, 100000) || !number(u.maxHp, 1, 100000) || u.hp > u.maxHp || !['walk', 'attack', 'idle', 'dead'].includes(u.action)) reject();
     for (const key of ['damage', 'armor', 'range', 'speed', 'attackSpeed', 'cooldown', 'attackFlash', 'hitFlash', 'shield', 'abilityCooldown', 'attacks', 'age', 'poison', 'poisonTime', 'curseTime', 'slowTime', 'slowAmount', 'stunTime', 'hasteTime', 'rallyTime']) if (!number(u[key], key === 'abilityCooldown' ? -100000 : 0, 100000)) reject();
     if (!valid(u.heading) || (u.lifespan !== null && !number(u.lifespan, 0, 1000)) || u.attackSpeed <= 0 || u.speed <= 0 || u.range <= 0 || typeof u.resurrected !== 'boolean' || typeof u.hero !== 'boolean') reject();
     if (!ownsUnit(u.unitId, u.team, u.commander) || (u.summonedBy !== null && typeof u.summonedBy !== 'string')) reject();
+    if (u.hp > 0 && ++living[u.team] > teamLimit) reject();
   }
   const expected = new Set(['player-castle', 'enemy-castle', 'player-tower--7', 'player-tower-7', 'enemy-tower--7', 'enemy-tower-7']);
   for (const [index, st] of s.structures.entries()) {
@@ -982,7 +1015,7 @@ export function restoreGame(json, rules = null) {
       if (typeof u.chargeUsed !== 'boolean' || ![-1, 0, 1].includes(u.flankSide)) reject();
       validatePose(u.attackPose);
       for (const field of ['poisons', 'slows', 'armorBreaks']) {
-        if (!Array.isArray(u[field]) || u[field].length > MAX_UNITS * 2) reject();
+        if (!Array.isArray(u[field]) || u[field].length > maxUnits * 2) reject();
         for (const status of u[field]) {
           if (!status || !reference(status.sourceId) || !reference(status.unitId) || (status.unitId && !UNIT_MAP[status.unitId]) || !['player', 'enemy'].includes(status.team) || !number(status.amount, 0, field === 'slows' ? 1 : 10000) || !absolute(status.expiresAt)) reject();
         }
@@ -1006,7 +1039,7 @@ export function restoreGame(json, rules = null) {
       }
     }
     const telemetry = s.telemetry;
-    if (!telemetry || telemetry.window !== TELEMETRY_WINDOW || !Array.isArray(telemetry.events) || telemetry.events.length > 100000 || !telemetry.summary || !telemetry.damageByUnit) reject();
+    if (!telemetry || telemetry.window !== TELEMETRY_WINDOW || !Array.isArray(telemetry.events) || telemetry.events.length > maxEvents || !telemetry.summary || !telemetry.damageByUnit) reject();
     const sums = telemetrySummary(), byType = { player: {}, enemy: {} };
     let previousEventTime = -1;
     for (const event of telemetry.events) {

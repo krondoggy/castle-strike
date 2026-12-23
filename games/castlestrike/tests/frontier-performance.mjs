@@ -74,9 +74,29 @@ try{
       f.view(false,true,true);
       cost('map');
       f.view(false,true,false,0);
+      const width=f.width;
       f.width=24;f.resize();
       f.draw(s,1/60,[]);
       if(!rig||f.units.get('u5000')!==rig)throw Error('Zoom replaced the selected rig');
+      f.width=width;f.resize();
+      // Same packed lane. Swap one soldier per commander for the largest
+      // animated rigs, first at the bridge and then at a breached keep.
+      ['colossus','mammoth','titan','worldtree','leviathan','archon'].forEach((unitId,i)=>{
+        Object.assign(s.units[[2,4,6,50,52,54][i]],{unitId,commander:i,id:'u'+(8000+i)});
+      });
+      // Advance the simulation timestamp so the renderer picks up the
+      // changed roster instead of reusing the previous frame's models.
+      s.time=41;
+      f.view(false,true,false,0);
+      cost('daySiege');
+      if(!f.units.has('u8000')||!f.units.has('u8005'))throw Error('Siege rigs missing in daylight');
+      s.time=202;
+      cost('stormSiege');
+      s.time=218;
+      for(const t of s.structures)if(t.team==='enemy')t.hp=t.kind==='tower'?0:t.maxHp*.19;
+      for(const u of s.units)u.x+=71.6;
+      f.view(false,true,false,78);
+      cost('breach');
       if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL error');
       // Drive the real foreground loop without timing the software GPU.
       // A frame limiter would drop callbacks even on a capable display.
@@ -92,9 +112,15 @@ try{
     console.log(device,JSON.stringify(result));
     assert.ok(result.bridge.units>=96&&result.map.units>=96);
     assert.ok(result.bridge.calls<250,'joint batches should stay active');
-    assert.ok(result.clash.calls<=result.bridge.calls+96*3,'single-pass melee effects');
+    assert.equal(result.clash.calls-result.bridge.calls,2,'one draw each for 96 arcs and their sparks');
+    assert.ok(result.clash.triangles>result.bridge.triangles,'the clash still draws visible effects');
     assert.equal(result.framesAt120Hz,24,'Performance follows the display during play');
     assert.ok(result.map.triangles<700000,'full map should use distant models');
+    assert.ok(result.stormSiege.calls<=result.daySiege.calls+2,'weather should not draw individual raindrops');
+    for(const frame of [result.daySiege,result.stormSiege,result.breach]){
+      assert.ok(frame.units>=96&&frame.calls<350,'siege formations should stay batched');
+      assert.ok(frame.triangles<700000,'siege geometry exceeded budget');
+    }
     await page.close();
   }
   assert.deepEqual(errors,[]);

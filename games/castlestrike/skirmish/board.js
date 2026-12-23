@@ -1,24 +1,25 @@
 import { bodyRadius } from '../src/tactics.js';
 
 // Row-major in the editor, tactical view and save file. Rank 0 is the rear.
-// All eight lanes run west to east. The far side mirrors only the X axis.
-export const RANKS=6, FILES=8, CAPACITY=RANKS*FILES;
+// All files run west to east. The far side mirrors only the X axis.
+export const RANKS=10, FILES=10, CAPACITY=RANKS*FILES;
+export const TEAM_LIMIT=2*CAPACITY;
 export const KEEP_X=90, OUTER_X=42, INNER_X=76;
 export const CAMPS=[{x:-118,z:0},{x:-118,z:-34},{x:-118,z:34}];
-export const FILE_SPACING=3.75, ROW_SPACING=3.12;
 // Half-widths in world meters. Every file clears the towers and the bridge
 // at its actual camp spacing, including the two outermost siege engines.
 export const TOWER_Z=13;
+export const YARD_WIDTH=22.5,YARD_DEPTH=2*(TOWER_Z-1.22);
+export const FILE_SPACING=YARD_WIDTH/RANKS, ROW_SPACING=YARD_DEPTH/FILES;
 export const FIELD=Object.freeze({bridgeZ:15.3,battlefieldZ:16,rowSpacing:ROW_SPACING});
-export const YARD_WIDTH=RANKS*FILE_SPACING,YARD_DEPTH=2*(TOWER_Z-1.22);
 export const rankOf=slot=>slot%RANKS;
 export const fileOf=slot=>Math.floor(slot/RANKS);
 export const isSlot=slot=>Number.isInteger(slot)&&slot>=0&&slot<CAPACITY;
 export const direction=i=>i<3?1:-1;
 // Slots identify recruits for orders and saves. A point is a continuous
 // offset from the center of camp, independent of its storage slot.
-const roadStep=12.6/(RANKS-1);
-export const depthScale=roadStep/FILE_SPACING;
+// Keep the original projection when changing the number of guide squares.
+export const depthScale=.672;
 // The camp is a projection of the lane. These are the same ground circles
 // the simulation uses, stretched on the horizontal axis in the editor.
 export const radius=id=>bodyRadius({unitId:id});
@@ -46,7 +47,7 @@ export const previewPosition=(i,slot,unit)=>{
 // Keep the original front-to-back depth and the full width of the camp.
 export const position=(i,slot,unit)=>{
   const p=pointOf(slot,unit);
-  return {x:direction(i)*(-KEEP_X+8+(p.x/FILE_SPACING+(RANKS-1)/2)*roadStep),z:p.z};
+  return {x:direction(i)*(-KEEP_X+14.3+p.x*depthScale),z:p.z};
 };
 export function fits(slots,p,except=-1,id=slots[except]?.id,skip=-1){
   const r=radius(id);
@@ -72,10 +73,12 @@ export function setPoint(unit,point){
 export const advanceOrder=Array.from({length:CAPACITY},(_,n)=>
   (n%FILES)*RANKS+RANKS-1-Math.floor(n/FILES));
 
-// Leave outer files on the flanks and front and back ranks at their old ends.
+// Versions 7 and 8 used a 6x8 board. Earlier 5x3 saves migrate through it.
+export const LEGACY_CAPACITY=48;
+export const legacyCenterOf=slot=>({x:(slot%6-2.5)*3.75,z:(Math.floor(slot/6)-3.5)*3.12});
 export function oldSlot(n){
   if(!Number.isInteger(n)||n<0||n>=15)throw Error('Invalid old formation square.');
-  return [0,3,7][Math.floor(n/5)]*RANKS+[0,1,2,4,5][n%5];
+  return [0,3,7][Math.floor(n/5)]*6+[0,1,2,4,5][n%5];
 }
 export const works={
   mine0:{x:-151,z:-7},mine1:{x:-151,z:7},

@@ -4,7 +4,57 @@
 
 ## Starting a match
 
-Choose your faction, battle size and AI difficulty. Select **New battle**, read the briefing and choose **Begin battle**. **Back** leaves your existing save intact. **Continue** resumes immediately in the same browser. Older saves use 3v3.
+**VS AI → Local AI ladder** opens The Six Crowns. Each rank offers six named rivals, one from each faction. Beat any one of them to unlock the next rank. Pick a different rival to try another army or replay the same matchup to improve your best time. Earlier crowns retain credit for their original rivals. Local results, streaks and times stay in this browser. The online ranked ladder tracks its own progress and rating.
+
+| Crown | Default rival | What changes |
+| --- | --- | --- |
+| Squire | Sunward Tactician | Reacts to visible threats |
+| Knight | Cinderclan Aggressor | Remembers the previous march |
+| Warlord | Briarwild Guardian | Spreads out against splash damage and earns 10% extra gold |
+| Tyrant | Stormkin Aggressor | Hunts siege units and earns 20% extra gold |
+| Conqueror | Oathbound Tactician | Plans purchases around deliveries and earns 30% extra gold |
+| Emperor | Veilbound Architect | Sends artillery toward the weaker towers and earns 40% extra gold |
+
+In custom 2v2 or 3v3, tap the wave counter or press **Tab**. Ask each ally to attack, hold the line, counter the opposing army or go after towers. Orders guide their next purchases for one rotation. Choose **Act freely** to cancel early.
+
+### Commander and faction mastery
+
+Open the commander portrait on the main menu to see your record with each faction, change your title and portrait, or choose colors for banners, armor and defenses. These changes are cosmetic. There are five mastery ranks per faction and nine achievements.
+
+After deploying troops, earn 100 XP for a win or 40 for a loss, plus 2 per full minute up to 40 extra. A commander level takes 160 XP. The faction you played earns the same XP toward mastery. Practice, friend invites and watching replays grant no XP.
+
+The first win over each local rival adds 50 XP. Defeat all six in a rank for another 100 XP. Each Emperor has a separate challenge worth 75 XP the first time you complete it. For example, beat the Stormkin Emperor after your legendary siege engine fires its special attack. You can return for a missed challenge after earning the crown.
+
+### Siege and weather
+
+The valley moves through a six-minute cycle with changing light, wind, rain, lightning, mist and dawn. The weather follows the match clock. It leaves visibility rules and combat stats unchanged. Craters and ruined defenses mark the fighting. Losing the last tower exposes a castle under siege.
+
+After 20 minutes, the team holding the bridge fires a siege gun every ten seconds. Each shot takes 20% of a tower's maximum health, starting at the outer line. With all four towers down, each shot takes 8% of the castle's maximum health. Send troops onto the crossing to stop enemy fire. The match ends when a castle falls.
+
+Upgrade to **Keep III** and select the gold-framed card or press **L**. Each engine costs 720 gold and 130 lumber. Place one per commander. A survivor stays in battle and a destroyed engine returns with the next march. The Armory improves engines. Their special attacks are available from the first march.
+
+| Kingdom | Engine | Signature attack |
+| --- | --- | --- |
+| Sunward | Imperial Colossus | Gatebreaker deals triple damage to defenses and scatters shrapnel |
+| Cinderclan | War Mammoth | Earthshaker tramples and stuns a cone of enemies |
+| Veilbound | Grave Titan | Gravesplitter gains damage from up to six fallen troops |
+| Briarwild | Ancient Worldtree | Elder forest heals allies and roots enemies |
+| Stormkin | Tempest Leviathan | Thunderfront strikes groups from the air |
+| Oathbound | Celestial Archon | Mass resurrection recalls up to three fallen regulars for 20 seconds |
+
+### Custom battles
+
+Open **vs AI → Custom battle** to choose a faction, battle size and difficulty. Choose each ally and rival, or leave their factions on **Auto**. Auto fills the remaining seats without repeating a faction. Pick the same faction on both sides for a mirror match. Hard AI can use your last deployed wave to choose a counter even after the road clears.
+
+Select **New battle** and choose your opening orders. The briefing shows the cost before you commit. **Begin battle** pays for your orders at the usual prices. **Back** leaves your existing save intact. **Continue** resumes in the same browser. Older saves use 3v3.
+
+| Opening | Workers | Formation |
+| --- | --- | --- |
+| Manual (default) | None | Empty |
+| Economy | Miner and woodcutter | One frontliner |
+| Vanguard | Miner | A frontliner with a ranged troop behind it |
+
+In Vanguard, Sunward starts with Sunwall protection and Cinderclan pairs its troops on a flank for Pack Hunt. Drag the troops to adjust their positions. Ranked and friend matches use manual orders.
 
 The first wave marches automatically after **35 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. One commander per side marches each wave.
 
@@ -30,13 +80,30 @@ The **Ranked AI ladder** has its own rating. Beat the Squire to unlock the Knigh
 
 ## Your base
 
-Each commander has a base measuring 96 by 60 meters behind the formation yard. Two mine entrances and a forest sit roughly 50 meters behind the keep. All commanders start with **300 gold, 100 lumber, one house and zero peasants**. Select the keep, either resource site or press **K** to hire a miner or woodcutter. Each costs **75 gold**. Until you hire one, the keep reserves 75 of your starting gold so you can always start gathering. You can refund the last hire until that peasant delivers a load or the first wave marches, whichever comes first.
+Each commander has a base measuring 96 by 60 meters behind the formation yard. Two mine entrances and a forest sit roughly 50 meters behind the keep. All commanders start with **300 gold, 100 lumber, one house and zero peasants**. Select the keep, either resource site or press **K** to hire a miner or woodcutter. Each costs **75 gold**. The keep reserves 75 of your starting gold until you hire a peasant or have ten troops. You can refund the last hire until that peasant delivers a load or the first wave marches, whichever comes first.
+
+### Kingdoms and traditions
+
+Select **? → Factions & traditions** on the main menu to compare the six Keeps and their bonuses before choosing a faction.
+
+Your faction determines the look of the Keep, Armory, Academy, houses, workers and trade stalls. Watch for a miner's pick or a woodcutter's axe at the work site and a load on the return trip. Construction briefly adds scaffolding around a new building. At Keep II the blacksmith goes to work and the first roads are paved. Keep III extends the stone paths through the market and opens the Academy.
+
+Open **Keep → Traditions** to preview both choices. At **Keep II** each commander can adopt one for the rest of the match at no extra cost. Battle traditions apply to troops on future marches. Economic effects begin when you choose them. The scouts show a rival's choice only after that commander marches again.
+
+| Faction | Battle | Economy |
+| --- | --- | --- |
+| Sunward | **Dawn Bastion** gives infantry screening a Sunwall ally a 55 HP shield for 41 seconds. | **Guild Charter** adds 1 gold per house to each miner’s load, up to 4. |
+| Cinderclan | **Bloodrage** increases Pack Hunt troops’ basic attack damage by 4% per previous attack, up to 20%. | **War Spoils** pays 6 gold and 3 lumber for each of your first 5 troop kills per wave. Summons do not count. |
+| Veilbound | **Soul Feast** raises Soul Harvest to 50 HP and extends its range to 8 meters. | **Grave Tithe** adds 1 gold per miner’s load for every 3 permanent troop losses after adoption, up to 5. Summons do not count. |
+| Briarwild | **Twin Bloom** heals a second wounded ally within 6 meters for 30 HP. | **Deep Roots** adds 4 lumber per woodcutter’s load. Assign two or more woodcutters to add 2 gold per miner’s load. |
+| Stormkin | **Forked Current** arcs to two additional foes within 6 meters for 22 magic damage each. | **Rune Foundry** adds 2 gold per sawmill rank to miner deliveries and 2 lumber per mine rank to woodcutter deliveries. |
+| Oathbound | **Sanctuary** grants up to three wounded allies within 7 meters a 70 HP shield for 5 seconds. | **Pilgrim Road** adds 1 to each delivery per hero or Rank III troop in formation, up to 4. Each troop counts once. |
 
 ### Houses and population
 
 Each house has **10 places**. Each peasant and each troop in your formation uses one place. For example, three miners, one woodcutter and six troops fill the first house. Later waves, surviving troops, promotions and summons use no extra places.
 
-Select the houses on the map or open **Peasants & houses** at the keep. **Build house +10** costs **100 gold and 50 lumber**. You can own **10 houses for a total of 100 places**. The formation itself holds up to 48 troops. When all 100 places are taken, you can free a place by dismissing a troop or your newest peasant. Dismissing a peasant after the refund window returns no gold. Older Frontier saves receive enough houses for the existing population.
+Select the houses on the map or open **Peasants & houses** at the keep. **Build house +10** costs **100 gold and 50 lumber**. You can own **10 houses for a total of 100 places**. Split those places however you like. You can field 80 troops with 20 peasants, go all the way to 100 troops, or hire 100 peasants. Dismiss troops or peasants to free up places. Dismissing a peasant after the refund window returns no gold. Older Frontier saves receive enough houses for the existing population.
 
 Use **+** and **-** to change jobs, or upgrade the mine and sawmill. Each site shows the amount and arrival time of the next delivery. Select **Keep upgrades** to review new recruits.
 
@@ -46,26 +113,51 @@ The timer, workers and battles keep running while you visit the keep, Armory or 
 
 Each peasant walks out, gathers for three seconds and carries the load home. A round trip takes 19 to 23 seconds. **You can spend a load only after it reaches the keep.** Press **B** to visit the base, then tap a mine or the forest to reassign one peasant for free. Workers finish their current delivery before changing jobs. Select **Formation** to return to your troops.
 
-Your first miner earns about 24 gold per minute. It takes ten trips (about 3 minutes and 19 seconds) to recover the 75 gold you paid. A woodcutter hired first brings back about 19 lumber per minute. The forecast counts deliveries due **before your next march**, including queued job changes. A load arriving exactly as you march is too late to spend on that wave. The forecast excludes the separate bridge bonus of 4 gold every 10 seconds.
+Your first miner earns about 60 gold per minute. Four trips (about 1 minute and 20 seconds) cover the 75 gold hire. A woodcutter hired first brings back about 33 lumber per minute. The forecast counts deliveries due **before your next march**, including queued job changes. A load arriving exactly as you march is too late to spend on that wave. The forecast excludes the separate bridge bonus of 4 gold every 10 seconds.
 
-Each keep tier unlocks one rank at both the Mine and Sawmill. Buy ranks separately, in order. Each rank adds two to every matching load delivered for the rest of the match, including loads already on the way home.
+Each keep tier unlocks one rank at both the Mine and Sawmill. Buy ranks separately, in order. Each rank adds three to every matching load delivered for the rest of the match, including loads already on the way home.
 
 | Rank | Mine upgrade | Gold per miner trip | Sawmill upgrade | Lumber per cutter trip |
 | --- | --- | ---: | --- | ---: |
-| Base | No upgrade | 8 | No upgrade | 7 |
-| I | 100 gold + 50 lumber | 10 | 60 gold + 30 lumber | 9 |
-| II | 180 gold + 100 lumber | 12 | 100 gold + 60 lumber | 11 |
-| III | 270 gold + 160 lumber | 14 | 145 gold + 95 lumber | 13 |
+| Base | No upgrade | 20 | No upgrade | 12 |
+| I | 70 gold + 30 lumber | 23 | 50 gold + 25 lumber | 15 |
+| II | 180 gold + 100 lumber | 26 | 100 gold + 60 lumber | 18 |
+| III | 270 gold + 160 lumber | 29 | 145 gold + 95 lumber | 21 |
 
 Try hiring one miner and placing a Sun Guard and a Skylark. That leaves 15 gold and 35 lumber before deliveries. Recruits cost both resources once and march again for free. Dismissing a troop refunds both resources in full before the first wave and 75% rounded down afterward. AI commanders pay for their own workers and upgrades. Continuing a match from an older version keeps the existing crew and uses the new delivery rates. Start a new Frontier match to play from zero peasants.
 
 ## Formations and bases
 
-Your formation table sits behind the shared castle. Drag a troop card onto the table, or choose a card and click or tap any open spot. Position up to 48 troops. The right edge faces the enemy. Each ring shows the space that troop needs on the march. Rings can touch, even in the same guide square. A red cross means the footprints overlap.
+Use the **bookmark** in the formation editor to save up to 12 named armies per faction. Each plan remembers placement, promotions and veteran paths. Export a code to share it or import one from another browser.
+
+**Auto-build formation** uses your own gold and lumber. It moves existing troops, buys needed houses and Keep levels, recruits and promotes as funds arrive. Manage your workers and upgrades yourself. Manual formation edits pause the queue. Use the bookmark to resume or cancel it.
+
+Choose **Formations** on the main menu to practice against a saved army. Pick the faction you want to lead before opening the library. Both sides start at Keep III with equal budgets. The opponent fields the saved army every wave. If you already have an unfinished solo battle, leaving practice returns you to that save.
+
+Select the **flag** below the board with at least two troops to see your faction’s formation. **Form up** applies the preview to the next march. Troops already fighting keep their orders. Select the flag again to restore your old positions before your next move, dismissal or placement. You can also adjust any troop by hand.
+
+| Faction | Formation | Field advantage |
+| --- | --- | --- |
+| Sunward | Sunwall | Infantry screen the ranged line to grant launch shields. |
+| Cinderclan | Twin Fangs | Flank pairs activate Pack Hunt. |
+| Veilbound | Grave Host | A compact host brings wounded troops within range of Soul Harvest. |
+| Briarwild | Briar Crescent | The wings curve around healers. |
+| Stormkin | Thunder Screen | The staggered screen leaves space for casters. |
+| Oathbound | Vowguard Diamond | The center stays close to receive Last Vow shields. |
+
+During combat, look for faction standards on marching troops. The streamer carries the commander’s color. Standards pass to another soldier if the bearer falls. The flames behind siege shots, strike recoil, falling masonry and remnants on the road are visual effects. They do not move troops or block their path.
+
+The [balance report](../tests/FRONTIER-BALANCE.md) compares factions at each Keep tier. From the project root, run `npm run test:frontier-balance` for the standard formations or `npm run test:frontier-balance -- --presets` for the six faction formations.
+
+Your formation table sits behind the shared castle. Drag a troop card onto the table, or choose a card and click or tap any open spot. The 10×10 guide has room for 100 troops. The right edge faces the enemy. Each ring shows the space that troop needs on the march. Rings can touch, even in the same guide square. A red cross means the footprints overlap.
 
 Put a frontliner near the gold edge and a ranged unit behind it. Stagger a second line, leave a gap between squads to limit splash damage, or send a group down one flank. Troops keep their spacing on a clear march, close on nearby enemies, then regroup when the road clears.
 
-Drag a troop or tap it and then tap its destination. Drop it on another troop to swap if both fit. Use the arrow keys for fine adjustments and hold Shift to take larger steps. **Grid** toggles the guide without snapping. **Tokens** switches between models and portraits. **Undo** and **Redo** reverse moves, swaps and pre-battle recruitment. Once battle starts, changes affect your next wave. Open **My base** to focus on the buildings behind the table. Select **Formation** to return.
+Drag a troop or tap it and then tap its destination. Drop it on another troop to swap if both fit. Use the arrow keys for fine adjustments and hold Shift to take larger steps. **Grid** toggles the guides. **Snap** centers new placements and moves in a square. Free placement is the default, and the browser remembers your preference. **Tokens** switches between models and portraits. **Undo** and **Redo** reverse moves, swaps and pre-battle recruitment. Once battle starts, changes affect your next wave. Press **B** for the base and **F** to return to the formation.
+
+A green countdown on a recruit card shows how long until deliveries cover its cost before your next march. Tap a card to see what you still need. The estimate excludes bridge income and future purchases. It never spends your resources automatically.
+
+With Vanguard, save the first miner’s deliveries and you can afford a third troop in 60–80 seconds with any faction. In 1v1, consider promoting the frontliner before the second march at 1:10. In 2v2 or 3v3, weigh the extra troop against hiring a woodcutter.
 
 Each commander upgrades their own keep. Select the Armory or Academy to preview its training, see which resources you still need and buy the required keep tiers in order. The building stays open as you upgrade. Select a locked recruit card to see which keep tier unlocks it. Only the team's shared castle counts toward victory.
 
@@ -77,6 +169,27 @@ Each commander upgrades their own keep. Select the Armory or Academy to preview 
 
 ## Veterans
 
+### Hero evolution
+
+Recruit one hero at Keep III and tap their card again to open **Talents**. The field guide also lets you preview all six heroes before a battle. Choose one talent and one of its two ultimate upgrades. **Lock path** commits both choices for the match at no additional cost, even if you dismiss and rehire that hero.
+
+1. **Champion** is the first personal march.
+2. **Ascendant** is the second march. The chosen talent becomes active.
+3. **Legendary** starts on the third march. The hero uses their ultimate once per deployment after three basic attacks with an enemy troop in reach.
+
+Heroes still evolve without a selected path. A late choice applies on future marches. Global wave level, paid promotions and Academy training progress independently. Select a deployed hero to check ultimate readiness and open **Record** to see casts.
+
+| Hero | Ultimate | Effect |
+| --- | --- | --- |
+| Aldric | Dawn Aegis | Shields a group of allies. |
+| Korr | Cinder Wheel | Slashes and burns nearby troops. |
+| Morvath | Reaping Hour | Drains nearby foes to restore health. |
+| Sylva | Thornwake | Roots a cluster of enemies and heals allies. |
+| Tor | Skyfall | Strikes and stuns nearby foes. |
+| Iselle | Choir of Mercy | Cleanses poison, slows and armor breaks, then heals. |
+
+### Promotions
+
 Select a recruit in camp and promote it to Rank II. Choose **Evolve** and pick one of two permanent paths for that individual troop. The price includes the Rank III promotion. For example, a Sun Guard can become a Royal Sentinel with stronger armor and an allied shield, or a Dawnblade with higher attack and a two-target cleave. Other copies can choose independently. Rank II adds metal trim and Rank III adds gold and path colors. The guide shows the selected troop's gear. Older Rank III recruits can choose a path for free.
 
 A solid gold ring shows attack range. Dashed rings show nearby effects. Camp rings use the distances between troops when they deploy. Select **Record** to see the range key, kills, damage, healing and shield hits. A fighter's record covers its current deployment. A recruit in camp keeps its record across marches, moves and promotions. Selling the recruit ends that record. Old saves start collecting history when first resumed.
@@ -85,19 +198,33 @@ The shield between the castles shows the current wave. The countdown beside it t
 
 After the match, **Full battle report** shows the most valuable commander, the strongest troop type under one commander, damage per 100 net gold spent, cumulative damage by wave and the times defenses fell. Scores add damage dealt, health restored and half the damage absorbed.
 
+Expand **Troop breakdown** beneath a commander to compare points, kills, losses, damage, healing and damage absorbed for each troop type.
+
 ## Reading the battle
 
 Select an occupied formation square to see the troop's stats for its next march, including promotions, training and formation bonuses. Click a friendly or enemy fighter on the road to track its current health, shields, combat effects and special cooldown. You can also pause with **Space** and inspect the field. Attack and DPS reflect ordinary hits before target armor and matchup bonuses.
 
 Click the stats panel to open the unit guide for that fighter. Select **← Recruits** or press **Esc** to return to the cards. While placing a recruit, **View stats** opens its guide without spending gold.
 
-The camera follows the opening march and frames both front lines when they meet. Tap or drag along the narrow lane map to jump to a fight. The small towers show which defenses still stand. Select **Follow** to return to automatic tracking. The bronze bridge emblem fills blue or red as control shifts. When both sides occupy the bridge, the meter turns gold and freezes. Neither side earns the bridge bonus until the fight is decided. Summons can contest the crossing, but regular troops must capture it. An empty crossing keeps its progress and owner. Fire and smoke mark heavily damaged defenses.
+Choose **Watch battle** to follow the march. Tap or drag along the lane map to jump to a fight. Tap either castle’s health bar to visit that side. When a tower or castle lights up, the same button takes you to the attack. Select a fighter to see its target marked when in reach. Select **Follow** to return to automatic tracking.
+
+The bronze bridge emblem fills blue or red as control shifts. When both sides occupy the bridge, the meter turns gold and freezes. Neither side earns the bridge bonus until the fight is decided. Summons can contest the crossing, but regular troops must capture it. An empty crossing keeps its progress and owner. Fire and smoke mark heavily damaged defenses.
 
 In formation view, choose a recruit and move the pointer to preview placement bonuses. A star marks a bonus at the current position. A shield marks Sunwall protection and orange chevrons show Pack Hunt. Purple hearts show Soul Harvest range at launch. Green hearts indicate Wild Bloom range and gold shields indicate Last Vow range. Battle movement can change that distance. **Repeat** or holding Shift leaves the same troop selected after purchase while you can afford more. Card badges show how many copies you have in formation.
 
-During combat, open **Scout** to review an enemy commander's last wave. Select a troop for its abilities and counters. The suggested response uses your own faction and unlocked units. Selecting it takes you to the board. You spend gold when you place the troop. Existing saves collect reports starting with the next deployment.
+During combat, open **Scout** to review each enemy commander's last wave and next march time. Select a troop to inspect its abilities or tap **Counter** beside it to see a response from your own unlocked roster. Check the cost, then select the recruit to go to the board. You spend gold and lumber when you place the troop. Existing saves collect reports starting with the next deployment.
 
-Turn off **Combat text** in Battle effects to hide damage, healing and special names. The full map and reduced motion mode omit this text. At the end of the game, the report counts actual deployments by all commanders and excludes summoned guards.
+Turn off **Combat text** in Battle effects to hide damage, healing and special names. The full map and reduced motion mode omit this text. **Blood and splatter** controls blood trails and fallen troops. Reduced motion also skips the close-up when a castle falls. At the end of the game, the report counts actual deployments by all commanders and excludes summoned guards.
+
+**Battle music** adjusts the original score independently of combat sounds. Drums and horns swell during heavy fighting and recede when the road clears. Set it to zero for sound effects only. **Master volume** controls both.
+
+### Reports and replays
+
+Open **Full battle report** after the match. **Troop value** ranks each commander's units by impact, impact per 100 gold, damage, healing, damage absorbed or kills. Impact adds damage, healing and half the damage absorbed. Gold includes recruits, promotions and Academy training, less refunds. Lowest return compares types deployed at least twice. A dash marks unavailable data.
+
+In **Waves**, choose a column to see who marched and which defenses fell. Troop count and army value cover the new march. The combat totals include everyone fighting until the next horn. Select **Watch wave** to jump directly to that point.
+
+**Watch replay** starts from the opening. Change cameras, pause, step between waves or drag the timeline. Speed ranges from ½× to 8×. **Last replay** keeps one compatible battle in this browser. Practice leaves it intact. Replays use the original seed and orders, so incomplete histories and some older game versions cannot be played back.
 
 ### Graphics and battery use
 
@@ -143,7 +270,7 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 1. Hire a miner. Select a troop card and tap a spot in camp. The enemy approaches from the right.
 2. A turquoise shield marks Sunwall protection. Orange chevrons show an active Cinderclan pair. Move or swap troops before the next deployment to change their bonuses.
 3. You and Magnus march automatically at 0:35. Rowan and Rook follow at 1:10, then Vale and Ash at 1:45. Your next turn starts at 2:20. Survivors stay on the field. If space runs low, front ranks deploy first.
-4. Watch the bridge meter. Controlling the crossing gives every commander on your team four extra gold every ten seconds. Troops must attack defenses to damage them. Waves continue until a castle falls.
+4. Watch the bridge meter. Controlling the crossing gives every commander on your team four extra gold every ten seconds. At 20 minutes it also fires the siege guns. Waves continue until a castle falls.
 5. Use **Edit formation** to change the next wave. Tap a troop and its destination to move or swap, or drag it across camp. Select a troop to promote it twice for an extra 32% of base health and damage per rank. Dismissals refund all spending before launch and 75% afterward. Recruits unlock when you upgrade your keep.
 6. A rematch uses the same starting seed and ally picks. Try changing which row carries your strongest troops.
 
@@ -177,5 +304,8 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 - Use Node 22 or newer. Run `npm install` and `npm start` from the repository root. Visit [the local game](http://localhost:4173/games/castlestrike/skirmish/).
 - Run `npm run build:castle` to create `dist/Castle-Strike.html` and `dist/Castle-Strike-Frontier.html`. Each contains the same offline Frontier game, artwork, audio and credits.
 - A solo game saves after orders, during battle and when you leave. Finishing a match clears the Frontier save.
+- Run `npm run test:mastery` for the commander profile and `npm run test:chronicle` for both sides of a battle report, replay controls and practice during a ladder run. Set `CASTLE_WEBGL=1` for the 3D replay check. `npm run test:encounters` simulates all 36 local rivals.
+- Run `npm run test:kingdoms` to check the six factions, all three Keep tiers and tradition selection in desktop and phone layouts. Set `CASTLE_SCREENSHOTS=1` to save previews in `test-results`.
+- Run `npm run test:heroes` for the three hero forms, formation preview and path selection. The [Frontier balance report](../tests/FRONTIER-BALANCE.md) includes the controls and commands for rerunning all 15 faction pairings.
 - `npm test` runs the simulation suite. `npm run test:frontier` checks the offline game in Chrome. `npm run test:site` checks the public build. Install Playwright with `npm install --no-save playwright` or point `PLAYWRIGHT_MODULE` to its entry module. Set `BROWSER_EXECUTABLE` for a specific Chromium executable.
 - In Frontier, `armies.js` defines faction traits and troop profiles. The additional troops share data in `src/recruits.js` with the renderer. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The solo save key is `castle-strike-frontier-v1`. Friendly battles run in the host tab and ranked games run on the Node server. Both leave your solo save intact.

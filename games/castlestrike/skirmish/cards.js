@@ -3,14 +3,15 @@ import { keepName } from './lineup.js';
 import { lumberPrice } from './frontier.js';
 import { SPECIALS, LESSONS, skillText, costOf } from './specials.js';
 import { createDisplay } from './display.js';
-import { ARMIES, FACTION, TROOPS, CARDS, unlock, profile } from './armies.js';
+import { ARMIES, FACTION, TROOPS, ROSTERS, CARDS, unlock, profile } from './armies.js';
+import { legendPortrait } from './regalia.js';
 import { typeIcon } from '../src/unit-types.js';
 
 const art = Object.fromEntries(FACTION.flatMap((f,j)=>TROOPS[f].map(({id},i)=>{
   const tile=i===9?j:i, sheet=i===9?'extras':f;
   return [id,'<i aria-hidden="true" class="art '+sheet+'" style="background-position:'+tile%3*50+'% '+Math.floor(tile/3)*50+'%"></i>'];
 })));
-export const portrait = id=>art[id];
+export const portrait = id=>CARDS[id]?.legendary?legendPortrait(id):art[id];
 const motifs={
   grove:'M3 35Q1 1 34 3Q12 8 8 22L7 31Z M12 21Q10 10 25 10Q22 20 12 21Z',
   storm:'M2 35V3H30L9 8Z M10 26L16 11L26 10L19 17H26L12 33L16 23Z',
@@ -31,11 +32,11 @@ export function factionButton(f){
 }
 
 export function card(d,i,frontier=false){
-  return '<button class="troop '+(d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
+  return '<button class="troop '+(d.legendary?'legendary':d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
     'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(frontier?' and '+lumberPrice(d.id)+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
-    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+((i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i>'+
-    typeIcon(d.role)+'</div>'+
-    '<b>'+d.name+'</b><div class="stats"></div><div class="purchase"></div></button>';
+    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(d.legendary?'L':(i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i>'+
+    (frontier?'<small class="recruit-eta" hidden></small>':'')+typeIcon(d.role)+'</div>'+
+    '<b>'+(d.legendary?d.name.split(' ').at(-1):d.name)+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
 const decimal=n=>Number(n.toFixed(2));
 const life=p=>Math.ceil(p.health)+' / '+p.maxHp+' HP'+(p.shield?'  +'+Math.ceil(p.shield)+' shield':'');
@@ -45,7 +46,7 @@ const stat=(label,value,detail)=>'<span><small>'+label+'</small><b>'+value+'</b>
 export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,record,nextLesson}){
   const path=veteran(id,branch);
   const d=CARDS[id],skill=SPECIALS[id],summon=tier===null;
-  const role=typeIcon(d.role)+d.job+(d.hero?' Lv '+p.level:'')+(summon?' · Summoned':' · Rank '+rank);
+  const role=typeIcon(d.role)+d.job+(d.hero?' Lv '+p.level:'')+(summon?' · Summoned':d.legendary?'':' · Rank '+rank);
   const counter=CARDS[d.counter];
   const effects=p.statuses.length?p.statuses.join(' · '):'Weak to '+typeIcon(counter.role)+counter.name;
   const subtitle=summon?'Cannot cast':skillRank(tier)+' · '+(live?readiness:cooldownOf(skill.seconds,path)+'s cooldown');
@@ -59,7 +60,7 @@ export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,recor
       '</span></span>'+
     '<span class="techniques">'+
       '<span><b>'+d.ability+'</b><small>'+d.text+'</small></span>'+
-      '<span><b>'+(summon?'Raised guard':nextLesson?LESSONS[id][nextLesson-1].name:skill.name)+'</b> <em>'+subtitle+'</em>'+
+      '<span><b>'+(summon?(d.faction==='oath'?'Recalled':'Raised guard'):nextLesson?LESSONS[id][nextLesson-1].name:skill.name)+'</b> <em>'+subtitle+'</em>'+
       (summon?'':'<small>'+(nextLesson||!tier?skillText(id,nextLesson):LESSONS[id].slice(0,tier).map(m=>m.name).join(' → '))+'</small>')+'</span>'+
       (record?'<span class="quick-tally">'+record.kills+(record.kills===1?' kill · ':' kills · ')+Math.round(record.damage)+' damage · '+Math.round(record.healing)+' healed</span>':'')+
     '</span>';
@@ -103,11 +104,12 @@ export function initBook(show,listen,frontier=false){
       '<div class="unit-info"><small>'+typeIcon(d.role)+d.job+' · '+ARMIES[d.faction].name+'</small><strong>'+d.name+'</strong>'+
       '<div class="skill-copy" style="--spell:'+SPECIALS[id].color+'"></div></div>':
       description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,tier,focus,true)+
-      '<div class="book-cost"><i class="coin"></i>'+d.cost+(frontier?' gold · '+lumberPrice(id)+' lumber':'')+' · '+keepName(unlock(d))+'</div>';
+      '<div class="book-cost"><i class="coin"></i>'+d.cost+(frontier?' gold · '+lumberPrice(id)+' lumber':'')+' · '+keepName(unlock(d))+'</div>'+
+      (frontier&&d.hero?'<button type="button" data-hero-info="'+id+'" aria-haspopup="dialog">Hero talents &amp; evolution ›</button>':'');
     if(!lessonPreview)$('counter-link').onclick=()=>browse(counter.faction,counter.id);
     if(tier===null)return;
     const skill=SPECIALS[id],section=entry.querySelector('.skill-copy');
-    const names=[skill.name,...LESSONS[id].map(m=>m.name)];
+    const names=[skill.name,...(LESSONS[id]||[]).map(m=>m.name)];
     const cycle=cooldownOf(skill.seconds,veteran(id,focus?.branch));
     section.innerHTML='<div class="move-bar" role="group" aria-label="Preview attacks in cast order">'+
       names.map((name,i)=>'<button data-move="'+i+'" title="Preview '+name+'" aria-label="Preview '+name+'"'+
@@ -133,7 +135,7 @@ export function initBook(show,listen,frontier=false){
     for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.tab===f);
     const a=ARMIES[f];
     $('book-trait').innerHTML='<b>'+a.trait+'</b> · '+a.effect+' '+a.counter;
-    units.innerHTML=TROOPS[f].map(d=>'<button data-entry="'+d.id+'" aria-label="'+d.name+' · '+d.job+'"><div>'+
+    units.innerHTML=(frontier?ROSTERS:TROOPS)[f].map(d=>'<button data-entry="'+d.id+'" aria-label="'+d.name+' · '+d.job+'"><div>'+
       portrait(d.id)+typeIcon(d.role)+'</div><b data-role="'+d.job+'">'+d.name+'</b></button>').join('');
     choose(id||TROOPS[f][0].id);
   }

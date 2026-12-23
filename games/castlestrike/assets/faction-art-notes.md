@@ -6,6 +6,10 @@ The seven `war-*.webp` sheets hold 60 unit portraits. Each 1254 × 1254 sheet ha
 
 Use Sun Guard, Ashfang, Skylark and Siren as the style references. Keep one dominant face, mount or machine in close-up, with thick tapered black outlines, flat shadows and a vivid accent against a dark background. Keep defining features near the center. The recruitment bar crops the sides on desktop and the top and bottom on phones. The UI adds the frame, hotkey and role badge separately.
 
+## Siege portraits
+
+`war-legends.webp` holds the six legendary siege portraits in two rows of three 256 × 256 cells. The order follows the six Keep factions, from Sunward through Oathbound. The gallery script renders the same articulated models used on the battlefield, with a separate camera for each face. Run `node games/castlestrike/tests/legend-gallery.mjs --atlas` to refresh both the portrait sheet and the gallery. Without `--atlas` it only writes the gallery to the test output directory.
+
 ## Earlier War Forge edition
 
 The first three faction sheets are `war-alliance.webp`, `war-horde.webp`, and `war-undead.webp`. The Duel cards share the first two sheets. The earlier PNGs remain available to Classic.

@@ -1,3 +1,19 @@
+import { fileOf,rankOf } from '../skirmish/board.js';
+
+// Map the 10x10 opening back into a 5x3 fixture. Until version 9 these
+// cells expanded into the first, fourth and eighth files of a 6x8 camp.
+const oldIndex=j=>Math.floor(rankOf(j)/2)+(fileOf(j)<3?0:fileOf(j)<7?5:10);
+export const legacySlot=j=>[0,18,42][Math.floor(oldIndex(j)/5)]+[0,1,2,4,5][oldIndex(j)%5];
+export const legacyPoint=j=>({x:(j%6-2.5)*3.75,z:(Math.floor(j/6)-3.5)*3.12});
+
+export function migratedLeader(leader){
+  const slots=Array(100).fill(null);
+  leader.slots.forEach((p,j)=>{
+    if(p)slots[legacySlot(j)]={...p,point:legacyPoint(legacySlot(j))};
+  });
+  return {...leader,slots};
+}
+
 // Reconstruct the old three-row grid and team mines for short, first-wave fixtures.
 export function legacyCamp(game,version){
   const s=JSON.parse(game.serialize()),m=s.muster;
@@ -6,7 +22,6 @@ export function legacyCamp(game,version){
   m.mines={player:m.leaders[0].mines,enemy:m.leaders[3].mines};
   for(const [i,l] of m.leaders.entries()){
     const slots=Array(15).fill(null);
-    const oldIndex=j=>[0,1,2,2,3,4][j%6]+(j<12?0:j<36?5:10);
     l.slots.forEach((p,j)=>{
       if(!p)return;
       if(slots[oldIndex(j)])throw Error('Fixture does not fit in a legacy yard');

@@ -5,7 +5,7 @@ import { createUnitModel, setUnitDetail } from '../src/unit-models.js';
 import { UNIT_MAP } from '../src/data.js';
 import { equip } from '../skirmish/regalia.js';
 import { WarField } from '../skirmish/theatre.js';
-import { syncInstances } from '../src/combat-effects.js';
+import { syncInstances, ImpactBatches, MAX_EFFECTS, createCombatEffect, updateCombatEffect, disposeCombatEffect } from '../src/combat-effects.js';
 import * as THREE from '../vendor/three.module.js';
 
 function sample(budget,frames,ms){
@@ -65,6 +65,34 @@ test('Off-screen effects leave room for impacts and shots crossing the view',()=
   assert.equal(field._effectInView({x:90,z:12,tx:171,tz:12}),true);
 });
 
+test('The inspected fighter marks only a live opponent or fort within reach',()=>{
+  const marks=[];
+  const ink={
+    save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},rotate(){},setLineDash(){},
+    translate(x,y){marks.push([x,y]);},
+  };
+  const archer={team:'player',unitId:'archer',targetId:'u2',range:14,x:0,z:0};
+  const foe={id:'u2',team:'enemy',unitId:'grunt',x:12,z:1,hp:300};
+  const tower={id:'t',kind:'tower',team:'enemy',x:15,z:0,hp:1500};
+  const field=Object.assign(Object.create(WarField.prototype),{
+    viewWidth:390,viewHeight:480,width:40,units:new Map(),ink,
+    renderedState:{units:[archer,foe],structures:[tower]},
+    project:(x,z,h)=>({x:x*10+100,y:z*10+200-h}),
+  });
+  field.markTarget(archer);
+  field.markTarget({...archer,attackPose:{targetId:'t'}});
+  field.markTarget({...archer,stunTime:1});
+  field.markTarget({...archer,range:2});
+  field.markTarget({...archer,rosterId:'plan'});
+  field.markTarget({...archer,targetId:'missing'});
+  field.overview=true;
+  field.markTarget(archer);
+  field.overview=false;
+  foe.hp=0;
+  field.markTarget(archer);
+  assert.deepEqual(marks,[[220,208.8],[250,197.6]]);
+});
+
 test('Only occupied marker and health bar instances are uploaded',()=>{
   const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(),new THREE.MeshBasicMaterial(),512);
   mesh.setColorAt(0,new THREE.Color());
@@ -77,6 +105,69 @@ test('Only occupied marker and health bar instances are uploaded',()=>{
   assert.equal(mesh.visible,false);
   syncInstances(mesh,1);
   assert.equal(mesh.visible,true);
+});
+
+test('Batched hits retain the animated pose, independent color and fade of each attack',()=>{
+  const group=new THREE.Group(),batches=new ImpactBatches(group);
+  const events=[
+    ['footman','melee'],['grunt','melee'],['ghoul','melee'],['ironmaw','melee'],
+    ['archer','arrow'],['mage','bolt'],['ballista','siege'],[null,'meteor'],['mage','windup'],
+  ].map(([unitId,kind],i)=>({
+    unitId,phase:kind==='windup'?'windup':'impact',semanticKind:kind==='windup'?'bolt':kind,
+    team:i%2?'player':'enemy',x:i,z:-i,tx:i+1,tz:1-i,targetY:i===5?5.5:1.5,
+    life:.02*(i+1),maxLife:.35,radius:i===7?7:undefined,
+  }));
+  for(const [quality,reduced] of [['high',false],['low',false],['high',true]]){
+    batches.begin();
+    const expected=[];
+    for(const e of events){
+      assert.ok(batches.add(e,quality,1,reduced));
+      const effect=createCombatEffect(e,quality);
+      updateCombatEffect(effect,e,1,reduced);
+      effect.updateMatrixWorld();
+      for(const part of effect.children)if(part.visible){
+        expected.push([...part.matrixWorld.elements,...part.material.color.toArray(),part.material.opacity]);
+      }
+      disposeCombatEffect(effect);
+    }
+    assert.equal(batches.add({...events[0],phase:'release'},quality,1,reduced),false);
+    assert.equal(batches.add({...events[0],semanticKind:'chain'},quality,1,reduced),false);
+    batches.finish();
+    const actual=[];
+    for(const mesh of group.children)for(let i=0;i<mesh.count;i++){
+      actual.push([...mesh.instanceMatrix.array.slice(i*16,i*16+16),
+        ...mesh.geometry.attributes.color.array.slice(i*4,i*4+4)]);
+    }
+    const sorted=parts=>parts.map(p=>Array.from(new Float32Array(p))).sort();
+    assert.deepEqual(sorted(actual),sorted(expected));
+  }
+  batches.destroy();
+  assert.equal(group.children.length,0);
+});
+
+test('A full salvo fits in bounded layers and clears when the camera pans away',()=>{
+  const effectGroup=new THREE.Group(),impactBatches=new ImpactBatches(effectGroup);
+  const field=Object.assign(Object.create(WarField.prototype),{
+    effectGroup,impactBatches,effects:new Map(),quality:'high',time:1,
+    width:40,viewWidth:390,viewHeight:480,center:{x:0,z:0},
+  });
+  const salvo=Array.from({length:MAX_EFFECTS+20},(_,id)=>({
+    id,phase:'impact',semanticKind:'siege',unitId:'ballista',x:0,z:0,life:.2,maxLife:.6,
+  }));
+  field._syncEffects(salvo);
+  assert.equal(impactBatches.layers.get('hit').count,MAX_EFFECTS);
+  const sparks=impactBatches.layers.get('spark');
+  assert.equal(sparks.count,MAX_EFFECTS*6);
+  assert.equal(sparks.geometry.attributes.color.count,sparks.count);
+  assert.equal(field.effects.size,0);
+  field.center.x=125;
+  field._syncEffects(salvo);
+  assert.ok(effectGroup.children.every(mesh=>!mesh.visible&&mesh.count===0));
+  field.center.x=0;
+  field._syncEffects(salvo.slice(0,1));
+  assert.equal(impactBatches.layers.get('spark'),sparks);
+  assert.deepEqual(sparks.geometry.attributes.color.updateRanges,[{start:0,count:24}]);
+  impactBatches.destroy();
 });
 
 test('Compact troops preserve the full skeleton and promoted gear for every unit type',()=>{

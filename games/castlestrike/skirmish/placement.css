@@ -21,6 +21,24 @@
   background:none!important;border:0;box-shadow:none!important;
 }
 #arena #field #board .square:not(.occupied){cursor:inherit}
+/* A small seal marks a bonus at the center of a guide square. The floating
+   footprint takes precedence and evaluates the exact drop point. */
+#arena #field #board.guided .square.hint:before{
+  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:clamp(6px,25%,12px);aspect-ratio:1;pointer-events:none;
+  background:var(--light);
+  clip-path:polygon(50% 98%,5% 50%,2% 25%,18% 6%,35% 5%,50% 20%,65% 5%,82% 6%,98% 25%,95% 50%)
+}
+#arena #field #board.guided .square.hint:after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:radial-gradient(closest-side,#101517db 30%,transparent 93%)
+}
+#arena #field #board .square.hint:is(.guard,.vow):before{
+  clip-path:polygon(50% 0,93% 14%,88% 63%,74% 82%,50% 100%,26% 82%,12% 63%,7% 14%)
+}
+#arena #field #board .square.hint.pack:before{
+  clip-path:polygon(0 4%,36% 4%,76% 50%,36% 96%,0 96%,38% 50%)
+}
 #arena #field #board .square.occupied,#arena #mini .square.occupied,:is(#board,#mini) .marker{
   z-index:1;cursor:grab;border-radius:50%;overflow:visible
 }
@@ -67,6 +85,14 @@
   box-shadow:0 0 0 2px #17120d,0 0 9px var(--rim)!important
 }
 :is(#board,#mini) .marker .art{opacity:.75}
+:is(#board,#mini) .marker.snapped:before{
+  content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:-1;
+  width:calc(100% * var(--yard-x) / var(--ranks));height:calc(100% * var(--yard-z) / var(--files));
+  border:1px solid var(--rim);background:color-mix(in srgb,var(--rim) 16%,transparent)
+}
+:is(#board,#mini) .marker[data-state=pack]{--rim:#ffb869}
+:is(#board,#mini) .marker[data-state=harvest]{--rim:#dbb8ff}
+:is(#board,#mini) .marker[data-state=vow]{--rim:#ffe197}
 :is(#board,#mini) .marker[data-state=blocked]{--rim:#ff7462}
 :is(#board,#mini) .marker[data-state=blocked] .art{filter:grayscale(.85) brightness(.55)}
 :is(#board,#mini) .marker[data-state=swap]{--rim:#ffda79}
@@ -74,6 +100,19 @@
   position:absolute;bottom:48%;left:95%;color:var(--rim);
   text-shadow:0 2px 2px black,0 0 4px black;font:bold 18px/1 system-ui
 }
+/* Keep the drop result clear of the fingertip and the raised board frame. */
+#arena #field #board:has(.marker.touch:not([hidden])){z-index:3}
+#board .marker.touch{--lift-badge:35px;--badge-size:26px}
+#arena #field #board .marker.touch b{
+  display:grid;place-items:center;left:50%;bottom:calc(50% + var(--lift-badge));transform:translateX(-50%);
+  width:var(--badge-size);height:var(--badge-size);border:1px solid var(--rim);border-radius:50%;
+  background:#111c20;box-shadow:0 1px 3px #000,0 0 5px var(--rim);font-size:16px
+}
+#arena #field #board .marker.touch b:before{
+  content:"";position:absolute;top:100%;width:1px;height:calc(var(--lift-badge) - 5px);background:var(--rim);box-shadow:0 0 2px #000
+}
+#arena #field #board .marker.touch.near-top b{bottom:auto;top:calc(50% + var(--lift-badge))}
+#arena #field #board .marker.touch.near-top b:before{top:auto;bottom:100%}
 #arena #roster .troop{touch-action:pan-x;user-select:none}
 #arena #roster .troop:not(.locked,.poor){cursor:grab}
 #arena #roster.carrying .troop{cursor:grabbing}
@@ -136,6 +175,18 @@
 #arena #formation-tools button:hover:enabled{border-color:#ffde96;color:#fff0b6;filter:brightness(1.18)}
 #arena #formation-tools button:disabled{color:#827769;opacity:.82;filter:none}
 #arena #formation-tools button:active:enabled{transform:translateY(1px)}
+.march-preview{
+  width:min(100%,310px,48dvh);aspect-ratio:1.22;position:relative;display:block;margin:14px auto 8px;
+  background:linear-gradient(#fc5 1px,transparent 1px) top/100% 100% no-repeat,
+    linear-gradient(90deg,#e8b76926 1px,transparent 1px) 0 0 / 10% 100%,
+    linear-gradient(#e8b76926 1px,transparent 1px) 0 0 / 100% 10%,
+    radial-gradient(ellipse,var(--shade),#0d0b11);
+  border:1px solid #946736;border-right:3px solid var(--shine);box-shadow:inset 0 0 9px #0006
+}
+.march-preview>span{position:absolute;transform:translate(-50%,-50%);display:block;width:8%;aspect-ratio:1;border:1px solid #e6bd73;background:#110f16;overflow:hidden;box-shadow:0 1px 4px #000}
+.march-preview .art{display:block;width:100%;height:100%;position:absolute;inset:0}
+#arena #formation-tools #form-up{color:#ffda88}
+@media(max-width:365px){#arena #formation-trim #formation-tools button{width:33px;min-width:30px}}
 #arena #formation-trim.compact .formation-head{font-size:9px;letter-spacing:.05em}
 #arena #formation-trim.compact .formation-head strong{font-size:11px;height:25px;padding:0 8px;gap:4px}
 #arena #formation-trim.compact .formation-head i{width:16px;height:16px}
@@ -153,6 +204,7 @@
 /* The title must still clear the navigation buttons in a short viewport. */
 #arena #formation-trim.slim .formation-head{left:50%;right:auto;width:276px;transform:translateX(-50%)}
 #arena #formation-trim.slim .formation-head strong{max-width:52%;padding:0 5px}
+#arena #formation-trim.slim .front-label svg{width:12px;margin-left:3px}
 @media(max-width:559px){
   #arena #formation-trim .formation-head{bottom:calc(100% + 7px)}
   #arena #formation-trim .formation-head strong{max-width:52%}
@@ -161,7 +213,11 @@
   #arena #formation-trim.slim .formation-head i{display:none}
 }
 @media(min-width:560px) and (max-height:510px){
+  #board .marker.touch{--lift-badge:23px;--badge-size:22px}
   #arena #formation-trim.tight .formation-head strong{height:23px}
   #arena #formation-trim.tight #formation-tools{padding:1px;gap:2px}
-  #arena #formation-trim.tight #formation-tools button{height:23px}
+  #arena #formation-trim.tight #formation-tools button{height:26px}
+}
+@media(max-width:559px) and (max-height:590px){
+  #arena #formation-trim.slim :is(.rear-label,.front-label){height:16px}
 }

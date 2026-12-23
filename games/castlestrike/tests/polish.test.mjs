@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { teams,resume } from '../skirmish/lineup.js';
+import { CAPACITY } from '../skirmish/board.js';
 import { FACTION,CARDS,unlock,placementHint } from '../skirmish/armies.js';
 import { sightings,responseTo } from '../skirmish/scout.js';
 import { CombatText } from '../skirmish/feedback.js';
@@ -50,23 +51,24 @@ test('Scout suggestions are recruitable for the faction and keep, including anti
 });
 
 test('Placement previews respect the facing, files, flanks and Soul Harvest radius without spending gold',()=>{
-  const slots=Array(48).fill(null);
+  const slots=Array(CAPACITY).fill(null);
   slots[2]={id:'archer'};
   assert.equal(placementHint(slots,1,'footman'),'');
-  assert.equal(placementHint(slots,5,'footman'),'guard');
-  assert.equal(placementHint(slots,6,'footman'),'');
-  slots[5]={id:'footman'};
+  assert.equal(placementHint(slots,9,'footman'),'guard');
+  assert.equal(placementHint(slots,10,'footman'),'');
+  slots[9]={id:'footman'};
   assert.equal(placementHint(slots,1,'archer'),'guard');
   assert.equal(placementHint(slots,4,'footman'),'');
-  slots.fill(null);slots[47]={id:'grunt'};
-  assert.equal(placementHint(slots,42,'headhunter'),'pack');
-  assert.equal(placementHint(slots,41,'headhunter'),'');
-  slots[47]={id:'ghoul'};
-  assert.equal(placementHint(slots,46,'skeleton'),'harvest');
-  assert.equal(placementHint(slots,41,'skeleton'),'harvest');
-  assert.equal(placementHint(slots,35,'skeleton'),'','Two files apart exceeds a six-meter aura');
-  assert.equal(placementHint(slots,42,'skeleton'),'');
-  assert.equal(placementHint(slots,47,'skeleton'),'');
+  slots.fill(null);slots[99]={id:'grunt'};
+  assert.equal(placementHint(slots,90,'headhunter'),'pack');
+  assert.equal(placementHint(slots,89,'headhunter'),'');
+  slots[99]={id:'ghoul'};
+  assert.equal(placementHint(slots,98,'skeleton'),'harvest');
+  assert.equal(placementHint(slots,89,'skeleton'),'harvest');
+  assert.equal(placementHint(slots,79,'skeleton'),'harvest');
+  assert.equal(placementHint(slots,69,'skeleton'),'','Three files apart exceeds a six-meter aura');
+  assert.equal(placementHint(slots,90,'skeleton'),'');
+  assert.equal(placementHint(slots,99,'skeleton'),'');
   assert.equal(slots.filter(Boolean).length,1);
 });
 

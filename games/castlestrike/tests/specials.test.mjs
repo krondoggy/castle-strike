@@ -1,4 +1,4 @@
-import { legacyCamp } from './legacy-camp.mjs';
+import { legacyCamp, legacyPoint, legacySlot, migratedLeader } from './legacy-camp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -9,7 +9,7 @@ import { signatureBuffer } from '../skirmish/signatures.js';
 import { specialPose } from '../skirmish/gestures.js';
 import { createUnitModel, animateUnit } from '../src/unit-models.js';
 
-const ids=Object.keys(CARDS);
+const ids=Object.keys(CARDS).filter(id=>!CARDS[id].legendary);
 const order=(g,id)=>g.command({type:'skill',id});
 function encounter(id,level){
   const g=teams({faction:CARDS[id].faction,seed:2}),s=g.state,l=s.muster.leaders[0];
@@ -76,11 +76,11 @@ function encounter(id,level){
 }
 
 test('Every recruit casts its own automatic special and training improves the actual result',()=>{
-  assert.equal(Object.keys(SPECIALS).length,60);
+  assert.equal(Object.keys(SPECIALS).length,66);
   assert.equal(new Set(ids.map(id=>SPECIALS[id].name)).size,60);
   assert.deepEqual(Object.keys(LESSONS).sort(),[...ids].sort());
   const moves=[...Object.values(SPECIALS),...Object.values(LESSONS).flat()];
-  assert.equal(new Set(moves.map(move=>move.name.toLowerCase())).size,240);
+  assert.equal(new Set(moves.map(move=>move.name.toLowerCase())).size,246);
   for(const id of ids){
     assert.equal(LESSONS[id].length,3);
     assert.equal(new Set([0,1,2,3].map(n=>skillText(id,n))).size,4);
@@ -132,15 +132,18 @@ test('Training belongs to the commander, survives replay and affects all future 
 test('Army forge saves migrate with purchases intact and malformed skill data is rejected',()=>{
   const g=teams();
   g.state.muster.leaders[0].keep=2;
-  g.command({type:'recruit',id:'footman',slot:23});
+  g.command({type:'recruit',id:'footman',slot:49});
   g.command({type:'forge',tech:'health'});
   g.command({type:'start'});g.update(1);
   const old=legacyCamp(g,5);
   for(const l of old.muster.leaders)delete l.skills;
   for(const u of old.units){delete u.specialReady;delete u.specialLevel;delete u.castAt;}
   const current=resume(old);
-  assert.deepEqual(current.state.muster.leaders[0],g.state.muster.leaders[0]);
-  assert.deepEqual(current.state.units,g.state.units);
+  assert.deepEqual(current.state.muster.leaders[0],migratedLeader(g.state.muster.leaders[0]));
+  assert.deepEqual(current.state.units,g.state.units.map(u=>{
+    const slot=legacySlot(u.slot),point=legacyPoint(slot);
+    return {...u,slot,point,rankZ:point.z};
+  }));
   assert.equal(current.state.muster.leaders[0].forge.health,1);
   for(const corrupt of [
     s=>s.muster.leaders[0].skills={footman:4},

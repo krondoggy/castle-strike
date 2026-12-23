@@ -16,10 +16,13 @@ const signature = {
   wyvern:'#b0fb39',frostwyrm:'#77deff',cryptfiend:'#e5baff',
 };
 const isProjectile = effect => effect.phase === 'release' || (effect.type === 'meteor' && effect.phase !== 'impact') || (!effect.phase && ['arrow','magic'].includes(effect.type));
+const isWide = id => ['ironmaw','blademaster','tauren','abomination'].includes(id);
+const impactRadius = (effect,kind) => effect.radius ? Math.min(9,effect.radius) : kind==='siege'?2.8:kind==='collapse'?4:1.05;
+const effectColor = (effect,kind,def) => colors[kind] || signature[def?.id] || (def?.abilityId==='frost'?'#9ce6ff':def?.faction==='undead'?'#b6e3ac':effect.team==='enemy'?'#ffaf78':'#9cddff');
 
 export function createCombatEffect(effect, quality='high', groundHeight=bridgeHeight) {
   const group=new THREE.Group(),kind=effectKind(effect),def=UNIT_MAP[effect.unitId || effect.sourceUnitId];
-  const color=colors[kind] || signature[def?.id] || (def?.abilityId==='frost'?'#9ce6ff':def?.faction==='undead'?'#b6e3ac':effect.team==='enemy'?'#ffaf78':'#9cddff');
+  const color=effectColor(effect,kind,def);
   const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide});
   // Both faces use the same unlit color. Rings and sparks need no separate
   // back-face draw, even when a volley produces hundreds of transparent parts.
@@ -69,7 +72,7 @@ export function createCombatEffect(effect, quality='high', groundHeight=bridgeHe
     ring(.95,.045);
   } else if(kind==='melee') {
     group.userData.mode='sweep';
-    const wide=['ironmaw','blademaster','tauren','abomination'].includes(def?.id);
+    const wide=isWide(def?.id);
     const slashes=quality==='high'&&def?.id==='ghoul'?3:1;
     for(let i=0;i<slashes;i++){
       const swipe=ring(wide?1.28:.929,wide?.152:.118,-.43* Math.PI,wide?Math.PI:Math.PI*.685);
@@ -79,7 +82,7 @@ export function createCombatEffect(effect, quality='high', groundHeight=bridgeHe
     if(quality==='high')for(const d of [-1,1])add('rock',[.125,.882,.123]).rotation.z=d*.732;
   } else {
     group.userData.mode='impact';
-    const radius=effect.radius ? Math.min(9,effect.radius) : kind==='siege'?2.8:kind==='collapse'?4:1.05;
+    const radius=impactRadius(effect,kind);
     group.userData.radius=radius;ring(1,kind==='rally'||kind==='stun'?.06:.13);
     const pieces=quality==='low'?0:['siege','collapse','meteor','stun'].includes(kind)?6:3;
     for(let i=0;i<pieces;i++) { const particle=add('rock',[.17,.24,.17]);particle.userData.particle=i; }
@@ -93,9 +96,12 @@ export function updateCombatEffect(group,effect,time,reducedMotion=false,groundH
   if(mode==='projectile'){
     const arc=kind==='siege'?4:kind==='arrow'?1.15:kind==='meteor'?0:.25;
     const sy=(effect.sourceY||1.5)+groundHeight(effect.x,effect.z),ty=(effect.targetY||1.5)+groundHeight(tx,tz);
-    const y=kind==='meteor'?1+(1-progress)*13:sy+(ty-sy)*progress+Math.sin(progress*Math.PI)*arc;
+    // A constant downward acceleration gives the projectile the same apex
+    // and arrival time. Aim along its tangent so bolts rise nose-first.
+    const y=kind==='meteor'?1+(1-progress)*13:sy+(ty-sy)*progress+4*progress*(1-progress)*arc;
     group.position.set(effect.x+(tx-effect.x)*progress,y,effect.z+(tz-effect.z)*progress);
-    group.lookAt(tx,ty,tz);
+    const dy=kind==='meteor'?-13:ty-sy+4*arc*(1-2*progress);
+    group.lookAt(group.position.x+tx-effect.x,y+dy,group.position.z+tz-effect.z);
   }else if(mode==='sweep'){
     const d=effect.team==='enemy'?-1:1;
     group.position.set(tx,groundHeight(tx,tz)+(effect.targetY||1.5),tz);
@@ -138,6 +144,85 @@ function upload(buffer,count) {
   buffer.clearUpdateRanges();
   buffer.addUpdateRange(0,count*buffer.itemSize);
   buffer.needsUpdate=true;
+}
+
+export const MAX_EFFECTS = 100;
+
+// Animate one reusable pose per attack shape. Each visible part contributes
+// its own transform and RGBA to a shared draw, so independent hits can fade
+// without creating a material, mesh and ring geometry for every soldier.
+export class ImpactBatches {
+  constructor(parent) {
+    this.parent=parent;
+    this.layers=new Map();
+    this.poses=new Map();
+    this.color=new THREE.Color();
+    this.material=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+    this.material.forceSinglePass=true;
+  }
+  layer(shape,source) {
+    if(this.layers.has(shape))return this.layers.get(shape);
+    // A ghoul has three claw arcs. A siege hit can have six sparks.
+    const capacity=MAX_EFFECTS*(shape==='spark'?6:shape==='sweep'?3:1);
+    const geo=source.clone();
+    const rgba=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4);
+    geo.setAttribute('color',rgba.setUsage(THREE.DynamicDrawUsage));
+    const mesh=new THREE.InstancedMesh(geo,this.material,capacity);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.count=0;
+    mesh.frustumCulled=false; // the battlefield has already culled whole effects
+    this.parent.add(mesh);
+    this.layers.set(shape,mesh);
+    return mesh;
+  }
+  begin() {
+    for(const mesh of this.layers.values())mesh.count=0;
+  }
+  add(effect,quality,time,reducedMotion,groundHeight) {
+    const kind=effectKind(effect),def=UNIT_MAP[effect.unitId || effect.sourceUnitId];
+    let style;
+    if(effect.phase==='windup')style='windup';
+    else if(effect.phase!=='impact')return false;
+    else if(kind==='melee')style=isWide(def?.id)?'wide':def?.id==='ghoul'?'claws':'sweep';
+    else if(kind==='bolt'||kind==='arrow')style='hit';
+    else if(kind==='siege'||kind==='meteor')style='burst';
+    else return false;
+    const key=style+quality;
+    let pose=this.poses.get(key);
+    if(!pose){
+      pose=createCombatEffect(effect,quality,groundHeight);
+      const ring=style==='claws'?'sweep':style==='burst'?'hit':style;
+      for(const part of pose.children){
+        part.userData.layer=this.layer(part.geometry.type==='RingGeometry'?ring:'spark',part.geometry);
+      }
+      this.poses.set(key,pose);
+    }
+    if(pose.userData.mode==='impact')pose.userData.radius=impactRadius(effect,kind);
+    updateCombatEffect(pose,effect,time,reducedMotion,groundHeight);
+    pose.updateMatrixWorld();
+    const {r,g,b}=this.color.set(effectColor(effect,kind,def));
+    for(const part of pose.children){
+      if(!part.visible)continue;
+      const mesh=part.userData.layer,index=mesh.count++;
+      mesh.setMatrixAt(index,part.matrixWorld);
+      mesh.geometry.attributes.color.setXYZW(index,r,g,b,part.material.opacity);
+    }
+    return true;
+  }
+  finish() {
+    for(const mesh of this.layers.values()){
+      syncInstances(mesh);
+      if(mesh.count)upload(mesh.geometry.attributes.color,mesh.count);
+    }
+  }
+  destroy() {
+    for(const mesh of this.layers.values()){
+      this.parent.remove(mesh);mesh.dispose();mesh.geometry.dispose();
+    }
+    for(const pose of this.poses.values())disposeCombatEffect(pose);
+    this.material.dispose();
+    this.layers.clear();this.poses.clear();
+  }
 }
 
 /** One instanced draw per status, regardless of how many soldiers share it. */

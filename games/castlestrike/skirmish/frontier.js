@@ -1,36 +1,42 @@
 import { CARDS } from './armies.js';
+import { loadBonus } from './traditions.js';
 import { estate, CAPACITY } from './board.js';
 
 export const FRONTIER_KEY='castle-strike-frontier-v1';
-export const HOUSE_SIZE=10, MAX_HOUSES=10;
+export const HOUSE_SIZE=10, MAX_HOUSES=CAPACITY/HOUSE_SIZE;
 export const HOUSE_COST=Object.freeze({gold:100,lumber:50});
-export const PEASANT_COST=75, STARTING_CREW=0, MAX_CREW=HOUSE_SIZE*MAX_HOUSES;
+export const PEASANT_COST=75, STARTING_CREW=0, MAX_CREW=CAPACITY;
 // Deployed troops, summons and promotions never consume a second slot.
 export const population=l=>l.peasants.length+l.slots.reduce((n,p)=>p?n+1:n,0);
 export const populationLimit=l=>l.houses*HOUSE_SIZE;
 export function populationMessage(l){
   if(l.houses<MAX_HOUSES)return 'Population full. Build a house for '+HOUSE_SIZE+' more places.';
-  return 'Population full. Dismiss a troop or peasant to free a place.';
+  const resident=!l.peasants.length?'a troop':l.peasants.length===MAX_CREW?'a peasant':'a troop or peasant';
+  return 'Population full. Dismiss '+resident+' to free a place.';
 }
 const LEGACY_CREW=4;
-// A commander without workers must still be able to start gathering,
-// even if their team never controls the bridge. Skirmish has no crew.
-export const spendableGold=l=>l.peasants?.length===0?Math.max(0,l.gold-PEASANT_COST):l.gold;
+// Protect the first hire until a whole house of troops can fund it by sale.
+// An army with no workers can then spend its last gold on the final slot.
+export const spendableGold=l=>l.peasants?.length===0&&population(l)<HOUSE_SIZE
+  ?Math.max(0,l.gold-PEASANT_COST):l.gold;
 // Distance is in centimetres and time in tenths of a second.
 const WALK=50, HAUL=44, WORK=30;
-export const YIELD={gold:8,lumber:7};
+// A miner pays back the hire in four loads. An opening pair can add a
+// third troop before the second 2v2 or 3v3 turn without holding the bridge.
+export const YIELD={gold:20,lumber:12};
 const jobs=['gold','lumber'];
 export const KEEP_WOOD=[0,50,100];
-export const INDUSTRY_BONUS=2;
+export const INDUSTRY_BONUS=3;
 const improvements={
-  gold:[{gold:100,lumber:50},{gold:180,lumber:100},{gold:270,lumber:160}],
-  lumber:[{gold:60,lumber:30},{gold:100,lumber:60},{gold:145,lumber:95}],
+  gold:[{gold:70,lumber:30},{gold:180,lumber:100},{gold:270,lumber:160}],
+  lumber:[{gold:50,lumber:25},{gold:100,lumber:60},{gold:145,lumber:95}],
 };
-export const loadSize=(l,job)=>YIELD[job]+INDUSTRY_BONUS*(l.industry?.[job]??0);
+export const loadSize=(l,job)=>YIELD[job]+INDUSTRY_BONUS*(l.industry?.[job]??0)+loadBonus(l,job);
 export const industryCost=(l,job)=>jobs.includes(job)?improvements[job][l.industry[job]]??null:null;
 
 // Siege engines and bows take more timber than infantry of the same price.
 export function lumberPrice(id){
+  if(CARDS[id].legendary)return CARDS[id].lumber;
   const {role,cost}=CARDS[id];
   const share=role==='siege' ? .55 : role==='ranged' ? .4 : role==='frontline' ? .2 : .3;
   return Math.round(cost*share/5)*5;
@@ -82,13 +88,45 @@ export const perMinute=(l,job)=>production(l,job,600);
 // Finish each current route before counting any trips to a newly assigned site.
 export function forecast(l,ticks){
   const totals={gold:0,lumber:0};
+  const loads={gold:loadSize(l,'gold'),lumber:loadSize(l,'lumber')};
   l.peasants.forEach((p,i)=>{
     const left=Math.ceil(ticks)-1-remaining(p,i);
     if(left<0)return;
-    totals[p.site]+=loadSize(l,p.site);
-    totals[p.job]+=Math.floor(left/tripTicks(p.job,i))*loadSize(l,p.job);
+    totals[p.site]+=loads[p.site];
+    totals[p.job]+=Math.floor(left/tripTicks(p.job,i))*loads[p.job];
   });
   return totals;
+}
+// Count only guaranteed deliveries strictly before this commander's march.
+// The first affordable tick is shared by the card countdown and tap hint.
+export function recruitTicks(l,id,turnTicks,pending){
+  const gold=CARDS[id].cost-spendableGold(l),lumber=lumberPrice(id)-l.lumber;
+  if(gold<=0&&lumber<=0)return 0;
+  pending??=forecast(l,turnTicks);
+  if(gold>pending.gold||lumber>pending.lumber)return Infinity;
+  const enough=ticks=>{
+    const stock=forecast(l,ticks);
+    return stock.gold>=gold&&stock.lumber>=lumber;
+  };
+  let lo=1,hi=turnTicks-1;
+  while(lo<hi){
+    const mid=Math.floor((lo+hi)/2);
+    if(enough(mid+1))hi=mid;
+    else lo=mid+1;
+  }
+  return lo;
+}
+export function recruitWait(l,id,turnTicks){
+  const gold=CARDS[id].cost-spendableGold(l),lumber=lumberPrice(id)-l.lumber;
+  if(gold<=0&&lumber<=0)return '';
+  const need='Need '+[gold>0&&gold+' gold',lumber>0&&lumber+' lumber'].filter(Boolean).join(' and ')+'. ';
+  if(!l.peasants.length)return need+'Hire a peasant at the keep.';
+  const pending=forecast(l,turnTicks),due=recruitTicks(l,id,turnTicks,pending);
+  if(Number.isFinite(due))return need+'Deliveries cover it in '+Math.ceil(due/10)+'s.';
+  // A worker re-assigned in transit will still bring home the old load.
+  if(gold>pending.gold&&!workers(l,'gold'))return need+'Assign a miner.';
+  if(lumber>pending.lumber&&!workers(l,'lumber'))return need+'Assign a woodcutter.';
+  return need+'Deliveries alone won’t cover this march.';
 }
 export function workerPose(p,i,partial=0){
   const {start,end,length}=tracks[p.site][i];
@@ -122,17 +160,23 @@ export function migrateCrew(l,tick){
     for(let j=0;j<steps;j++)advance(worker,i);
   });
 }
+// Staffing and formation changes can shrink a bonus after the last drop.
+// Validate the deposit at its possible historical rate, not the next trip's.
+function maxDeposit(l,j){
+  const bonus=l.tradition==='pilgrims'?4:l.tradition==='roots'&&j==='gold'?2:loadBonus(l,j);
+  const load=YIELD[j]+INDUSTRY_BONUS*l.industry[j]+bonus;
+  const legacy=l.startingCrew?(j==='gold'?26:24)+6*l.industry[j]:0;
+  return populationLimit(l)*Math.max(legacy,load);
+}
 export function validKeep(l,tick){
   const drop=l.delivery;
-  // The last delivery in an old save can predate the smaller loads.
-  const maxLoad=j=>l.startingCrew===LEGACY_CREW?(j==='gold'?26:24)+6*l.industry[j]:loadSize(l,j);
   return Number.isInteger(l.houses)&&l.houses>=1&&l.houses<=MAX_HOUSES&&
     Number.isInteger(l.lumber)&&l.lumber>=0&&l.lumber<=99999&&l.mines.every(n=>n===0)&&
     l.industry&&typeof l.industry==='object'&&!Array.isArray(l.industry)&&Object.keys(l.industry).length===jobs.length&&
     jobs.every(j=>Number.isInteger(l.industry[j])&&l.industry[j]>=0&&l.industry[j]<=l.keep)&&
     (drop===undefined||drop&&Number.isInteger(drop.tick)&&drop.tick>0&&drop.tick<=tick&&
-      jobs.every(j=>Number.isInteger(drop[j])&&drop[j]>=0&&drop[j]<=populationLimit(l)*maxLoad(j)))&&
-    (l.startingCrew===STARTING_CREW||l.startingCrew===LEGACY_CREW)&&
+      jobs.every(j=>Number.isInteger(drop[j])&&drop[j]>=0&&drop[j]<=maxDeposit(l,j)))&&
+    Number.isInteger(l.startingCrew)&&l.startingCrew>=STARTING_CREW&&l.startingCrew<=LEGACY_CREW&&
     Array.isArray(l.peasants)&&l.peasants.length>=l.startingCrew&&population(l)<=populationLimit(l)&&
     l.peasants.every((p,i)=>{
       if(!p||!jobs.includes(p.job)||!jobs.includes(p.site)||p.since!==undefined||
@@ -146,9 +190,27 @@ export function validKeep(l,tick){
 }
 
 export const refundableHire=l=>l.peasants.length>l.startingCrew&&!l.peasants.at(-1).delivered;
-export const canDismissPeasant=(l,preparing)=>l.houses===MAX_HOUSES&&population(l)===populationLimit(l)&&
-  l.peasants.length>l.startingCrew&&!(preparing&&refundableHire(l));
-export function manageCrew(l,cmd,preparing,pay){
+export function dismissLimit(l,preparing,saleValue){
+  const crew=l.peasants;
+  if(!crew.length)return 0;
+  // Never discard a refundable hire as part of a larger dismissal.
+  if(preparing){
+    for(let i=crew.length-1;i>=l.startingCrew;i--){
+      if(!crew[i].delivered)return crew.length-1-i;
+    }
+  }
+  // A commander without bridge income needs a way to restart production.
+  let gold=l.gold;
+  if(gold<PEASANT_COST&&saleValue){
+    for(const p of l.slots)if(p){
+      gold+=saleValue(p);
+      if(gold>=PEASANT_COST)break;
+    }
+  }
+  return gold>=PEASANT_COST?crew.length:crew.length-1;
+}
+export const canDismissPeasant=(l,preparing,saleValue)=>dismissLimit(l,preparing,saleValue)>0;
+export function manageCrew(l,cmd,preparing,pay,saleValue){
   const {type,job}=cmd,crew=l.peasants;
   const fail=message=>({ok:false,message});
   if(type==='refundPeasant'){
@@ -157,9 +219,21 @@ export function manageCrew(l,cmd,preparing,pay){
     return {ok:true,message:'Peasant refunded'};
   }
   if(type==='dismissPeasant'){
-    if(!canDismissPeasant(l,preparing))return fail('Dismiss a peasant only when all '+MAX_HOUSES+' houses are full.');
-    crew.pop();
-    return {ok:true,message:'Peasant dismissed. One place freed.'};
+    const count=cmd.count===undefined?1:cmd.count;
+    if(!Number.isInteger(count)||count<1||count>crew.length)return fail('Choose how many peasants to dismiss.');
+    const limit=dismissLimit(l,preparing,saleValue);
+    if(count>limit){
+      if(preparing&&refundableHire(l))return fail('Undo your new hires for a refund first.');
+      return fail(limit?'You can dismiss up to '+limit+' right now.':'Keep one peasant until you can afford to hire another.');
+    }
+    crew.splice(-count);
+    // Old saves include up to four free workers. Only new hires are refundable.
+    if(crew.length<l.startingCrew){
+      l.startingCrew=crew.length;
+      // Discard an obsolete, oversized delivery notification from the old economy.
+      if(!l.startingCrew&&l.delivery&&jobs.some(j=>l.delivery[j]>maxDeposit(l,j)))delete l.delivery;
+    }
+    return {ok:true,message:count===1?'Peasant dismissed. One place freed.':count+' peasants dismissed. '+count+' places freed.'};
   }
   if(!jobs.includes(job))return fail('Choose a gold mine or forest.');
   if(type==='hire'){
@@ -204,12 +278,12 @@ export function gather(l,tick){
   for(let i=0;i<l.peasants.length;i++){
     const resource=advance(l.peasants[i],i);
     if(resource)l.peasants[i].delivered=true;
-    if(resource==='gold')gold+=loadSize(l,'gold');
-    if(resource==='lumber')lumber+=loadSize(l,'lumber');
+    if(resource==='gold')gold++;
+    if(resource==='lumber')lumber++;
   }
   if(gold||lumber){
-    gold=Math.min(99999-l.gold,gold);
-    lumber=Math.min(99999-l.lumber,lumber);
+    gold=Math.min(99999-l.gold,gold*loadSize(l,'gold'));
+    lumber=Math.min(99999-l.lumber,lumber*loadSize(l,'lumber'));
     l.lumber+=lumber;
     l.delivery={tick,gold,lumber};
   }
@@ -220,7 +294,7 @@ export function gather(l,tick){
 // The first woodcutter can wait until the commander has a source of gold.
 export function crewOrder(l,count,easy,hard){
   const size=l.peasants.length;
-  const target=Math.min(easy?8:MAX_CREW-CAPACITY,2+count+(count&&hard?1:0));
+  const target=Math.min(easy?8:Math.floor(MAX_CREW/2),2+count+(count&&hard?1:0));
   const wood=workers(l,'lumber');
   const need=!count||size<2?0:l.lumber<65?Math.ceil(size/3):l.lumber>200?1:Math.max(1,Math.floor(size/3));
   if(size&&wood===size)return {type:'assign',job:'gold'};
@@ -228,7 +302,7 @@ export function crewOrder(l,count,easy,hard){
     if(size>1&&!wood&&l.lumber<HOUSE_COST.lumber)return {type:'assign',job:'lumber'};
     return {type:'house'};
   }
-  if(size<target)return {type:'hire',job:wood<need?'lumber':'gold'};
+  if(size<target&&size+count<populationLimit(l))return {type:'hire',job:wood<need?'lumber':'gold'};
   if(wood!==need)return {type:'assign',job:wood<need?'lumber':'gold'};
 
   // Get a fighting line out before improving the supply chain. Alternate

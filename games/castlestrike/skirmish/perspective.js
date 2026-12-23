@@ -1,4 +1,5 @@
 import { takeCasts } from './specials.js';
+import { drainBattleCues } from './battle-cues.js';
 
 // Both clients run the same simulation, including targeting tie breaks and
 // spawn order. Only the view changes. The eastern captain also edits a camp
@@ -30,7 +31,8 @@ function mirrorLedger(ledger){
     sources[id]={...record,i:otherSeat(record.i)};
   }
   return {...ledger,sources,rows:swapHalves(ledger.rows),
-    timeline:ledger.timeline.map(e=>e.kind?{...e,team:otherTeam(e.team)}:{...e,west:e.east,east:e.west})};
+    timeline:ledger.timeline.map(e=>e.kind?{...e,team:otherTeam(e.team)}:
+      {...e,west:e.east,east:e.west,...(e.sides?{sides:swapHalves(e.sides)}:{})})};
 }
 
 // The full rolling event window can be large and the HUD needs only totals.
@@ -91,6 +93,13 @@ export function perspectiveAudio(events,seat){
 
 // Ability cues live outside game state. Drain each once, at render time.
 const point=p=>({...p,x:-p.x});
+const mirrorPoint=p=>({...point(p),team:otherTeam(p.team),id:otherId(p.id)});
+export function takeBattleCues(view){
+  const original=originals.get(view);
+  const list=drainBattleCues(original||view);
+  if(!original||westViews.get(original)===view)return list;
+  return list.map(c=>({...c,source:mirrorPoint(c.source),targets:c.targets.map(mirrorPoint)}));
+}
 export function takePerspectiveCasts(view){
   const original=originals.get(view);
   if(!original)return takeCasts(view);

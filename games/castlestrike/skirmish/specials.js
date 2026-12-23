@@ -1,6 +1,8 @@
 import { veteran, cooldownOf } from './veterans.js';
 import { getAttackReach } from '../src/tactics.js';
 import { BLOOM, CARDS } from './armies.js';
+import { battleCue } from './battle-cues.js';
+import { SIEGE_SPECIALS } from './legendary-siege.js';
 import { sunCinder } from './lessons-sun-cinder.js';
 import { veilBriar } from './lessons-veil-briar.js';
 import { stormOath } from './lessons-storm-oath.js';
@@ -12,6 +14,7 @@ export const LESSON_DELAY=.9;
 // summons and control immunity continue to use the engine's normal rules.
 const skill=(name,color,seconds,base,describe,cast)=>({name,color,seconds,base,describe,cast});
 export const SPECIALS={
+  ...SIEGE_SPECIALS,
   oak:skill('Root prison','#93de62',9,34,
     n=>'Root up to 3 nearby ground foes for 1.4s and deal '+n+' damage.',
     ({circle,hit},n)=>circle(3.6,3).forEach(t=>hit(t,n,'magic',1.4,'root'))),
@@ -208,7 +211,7 @@ export const SPECIALS={
 };
 export const MAX_SKILL=3;
 export function costOf(id,tier){
-  if(tier>=MAX_SKILL)return null;
+  if(tier>=MAX_SKILL||CARDS[id]?.legendary)return null;
   return Math.ceil((60+CARDS[id].cost*.4)*[1,1.9,3.3][tier]/5)*5;
 }
 export const skillText=(id,tier=0)=>tier?LESSONS[id][tier-1].text:SPECIALS[id].describe(SPECIALS[id].base);
@@ -225,7 +228,7 @@ export function takeCasts(state){
   return queue;
 }
 
-export function castSpecial(s,u,target,tools){
+export function castSpecial(s,u,target,tools,raiseFallen){
   if(u.summonedBy||!u.attacks)return;
   // Follow-ups recheck range and target on every release. Losing contact or
   // getting stunned holds the next move, but never banks it across cycles.
@@ -239,7 +242,7 @@ export function castSpecial(s,u,target,tools){
   // A stagger or loss of target cancels a windup without spending cooldown.
   const late=winding&&s.time-u.castAt>.11;
   u.castAt=0;
-  if(late||!target||target.hp<=0||(target.kind&&card.role!=='siege')||
+  if(late||!target||target.hp<=0||(target.kind&&card.role!=='siege'&&!card.legendary)||
     distance(u,target)>getAttackReach(u,target)+(winding?1.15:.1))return;
   if(!winding&&!chain){
     u.castAt=s.time+.4;
@@ -260,6 +263,7 @@ export function castSpecial(s,u,target,tools){
   };
   const spell={
     u,target,
+    revive:(source,percent)=>raiseFallen(source,percent,t=>friends.add(t)),
     role:t=>t.kind?'building':CARDS[t.unitId].role,
     rally(t,seconds){friends.add(t);t.rallyTime=Math.max(t.rallyTime,seconds);},
     curse(t,seconds){
@@ -309,12 +313,17 @@ export function castSpecial(s,u,target,tools){
       if(ally&&path.mend)spell.mend(ally,path.mend);
     }
     if(card.faction==='grove'){
-      const ally=spell.allies(BLOOM.radius).find(t=>t.hp<t.maxHp);
-      if(ally)spell.mend(ally,BLOOM.heal);
+      const wounded=spell.allies(BLOOM.radius).filter(t=>t.hp<t.maxHp);
+      const bloom=wounded.slice(0,u.tradition==='bloom'?2:1);
+      for(const ally of bloom)spell.mend(ally,BLOOM.heal);
+      if(bloom.length>1)battleCue(s,'bloom',u,bloom);
     }
     if(card.faction==='storm'&&victims.size){
-      const next=foes(target,4).find(t=>!victims.has(t));
-      if(next)spell.hit(next,22);
+      const fork=u.tradition==='tempest';
+      const chain=foes(target,fork?6:4).filter(t=>!victims.has(t));
+      const arcs=chain.slice(0,fork?2:1);
+      for(const next of arcs)spell.hit(next,22);
+      if(fork&&arcs.length)battleCue(s,'tempest',u,arcs);
     }
     u.specialReady=s.time+cooldownOf(d.seconds,path);
   }

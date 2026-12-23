@@ -26,7 +26,7 @@
   position:absolute;bottom:0;left:0;right:0;text-align:center;padding:4px 0;
   color:var(--gilt);background:linear-gradient(transparent,#090810e6 25%)
 }
-#inspection .combat-sheet{display:grid;gap:clamp(4px,5cqh,10px)}
+#inspection .combat-sheet{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(4px,5cqh,10px)}
 #inspection .standing{display:flex;align-items:baseline;justify-content:space-between;gap:4px;white-space:nowrap}
 #inspection .standing b,#inspection .techniques b{color:var(--gilt);font:750 1.18em var(--serif)}
 #inspection .standing span{font-size:.91em;color:var(--shine);text-overflow:ellipsis;overflow:hidden}

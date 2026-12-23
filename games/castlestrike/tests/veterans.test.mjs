@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { teams, resume, spent } from '../skirmish/lineup.js';
-import { CARDS, profile } from '../skirmish/armies.js';
+import { REGULAR_CARDS as CARDS, profile } from '../skirmish/armies.js';
 import { inspectUnit } from '../skirmish/inspection.js';
 import { PATHS, benefits, veteran, modifyHits, cooldownOf } from '../skirmish/veterans.js';
 import { takeCasts, SPECIALS } from '../skirmish/specials.js';
@@ -104,7 +104,7 @@ test('Dawnblade cleave is limited to two nearby troops, never recurses and honor
 
 test('Delayed poison, shields, deaths and revenue survive save and resume without crediting a replacement',()=>{
   const g=teams({faction:'alliance',seed:2}),s=g.state;
-  buy(g,'archer',19);buy(g,'footman',23);act(g,'start');
+  buy(g,'archer',21);buy(g,'footman',23);act(g,'start');
   const [guard,archer]=s.units;
   const victim=s.units.find(u=>u.team==='enemy'&&u.unitId!=='skeleton');
   assert.equal(archer.shield,70);
@@ -126,7 +126,7 @@ test('Delayed poison, shields, deaths and revenue survive save and resume withou
   assert.equal(plan(s,4).record.damage,row.damage);
   assert.equal(plan(s,4).record.kills,1);
   assert.ok(row.blocked>0&&row.blocked<70);
-  assert.equal(row.blocked,plan(s,19).record.blocked);
+  assert.equal(row.blocked,plan(s,21).record.blocked);
   assert.equal(row.earned,40);
   assert.equal(fighterRecord(s,guard.id),null);
   fund(s);act(g,'sell',{slot:4});buy(g,'footman',4);

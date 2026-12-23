@@ -27,7 +27,13 @@ function makeRoom(group) {
     if (a.air !== b.air) continue;
     if (Math.abs(a.u.rankZ - b.u.rankZ) < .9 && a.depth > b.depth) {
       const lead = (a.u.x - b.u.x) * a.dir;
-      if (lead < 1.4 && lead > -3) {
+      if (lead < Math.min(1.4, a.depth - b.depth - .05) && lead > -3) {
+        // Two free placements may share a guide column. Only the rear
+        // fighter should step aside in that case.
+        if (a.wing === b.wing) {
+          b.shift = (Math.sign(b.u.rankZ) || 1) * 1.42;
+          continue;
+        }
         const from = Math.abs(b.u.rankZ);
         gaps.set(b.wing, Math.min(gaps.get(b.wing) ?? Infinity, from));
       }

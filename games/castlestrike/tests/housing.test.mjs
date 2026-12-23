@@ -37,7 +37,7 @@ test('One initial house per commander. Additional homes cost both resources and 
   for(const ai of g.state.muster.leaders.slice(1))assert.equal(ai.houses,1);
   order(g,'hire',{job:'gold'});
   g.update(19.9);
-  assert.equal(g.state.gold,8);
+  assert.equal(g.state.gold,20);
   reject(teams(),'house');
 });
 
@@ -87,7 +87,7 @@ test('Old saves receive just enough houses. Explicit invalid capacity is rejecte
   }
 });
 
-test('A full 60-person save can grow to 100 residents and march a full formation',()=>{
+test('A full 60-person save can grow to 48 troops and 52 workers',()=>{
   const g=create();
   fund(g);
   while(leader(g).houses<6)order(g,'house');
@@ -109,25 +109,103 @@ test('A full 60-person save can grow to 100 residents and march a full formation
   assert.equal(resume(restored.serialize()).serialize(),restored.serialize());
 });
 
-test('A maximum-size workforce can free a slot for a troop after the refund window',()=>{
+test('Every split from 100 peasants to 100 troops fits, including a final recruit with exact funds',()=>{
   const g=create(),l=leader(g);
   fund(g);
   while(l.houses<MAX_HOUSES)order(g,'house');
   reject(g,'house');
   assert.equal(populationLimit(l),100);
-  for(let i=0;i<MAX_CREW;i++)order(g,'hire',{job:'gold'});
+  for(let i=0;i<100;i++)order(g,'hire',{job:'gold'});
+  reject(g,'hire',{job:'gold'});
+  reject(g,'recruit',{id:'footman',slot:99});
+  reject(g,'dismissPeasant');
+  g.update(23);
+  fund(g,9500);
+  for(let slot=0;slot<100;slot++){
+    assert.ok(canDismissPeasant(l,true));
+    const before=l.gold;
+    order(g,'dismissPeasant');
+    assert.equal(l.gold,before);
+    assert.equal(population(l),99);
+    order(g,'recruit',{id:'footman',slot});
+    assert.equal(population(l),100);
+    assert.equal(l.peasants.length,99-slot);
+  }
+  assert.equal(l.gold,0);
   reject(g,'hire',{job:'gold'});
   reject(g,'dismissPeasant');
-  g.update(36);
-  assert.ok(canDismissPeasant(l,false));
-  const before=l.gold;
-  order(g,'dismissPeasant');
-  assert.equal(l.gold,before);
-  assert.equal(population(l),99);
-  reject(g,'dismissPeasant');
-  order(g,'recruit',{id:'footman',slot:0});
-  assert.equal(population(l),100);
+  g.update(12);
+  assert.equal(l.sent,100);
   assert.equal(resume(g.serialize()).serialize(),g.serialize());
+  order(g,'sell',{slot:99});
+  order(g,'sell',{slot:98});
+  order(g,'hire',{job:'gold'});
+  assert.equal(population(l),99);
+});
+
+test('Survivors leave room for both commanders to send a second full army',()=>{
+  const g=teams({frontier:true,teamSize:1,humans:[0,3],opponentFaction:'horde'});
+  const {leaders}=g.state.muster;
+  for(const i of [0,3]){
+    const l=leaders[i];
+    l.gold=l.lumber=20000;
+    for(let n=1;n<MAX_HOUSES;n++)assert.ok(g.command({type:'house'},i).ok);
+    for(let slot=0;slot<100;slot++){
+      assert.ok(g.command({type:'recruit',slot,id:i?'grunt':'footman'},i).ok);
+    }
+  }
+  g.update(35);
+  assert.equal(g.state.units.length,200);
+  g.update(35);
+  assert.ok(g.state.units.length>200);
+  for(const i of [0,3]){
+    assert.equal(population(leaders[i]),100);
+    assert.equal(leaders[i].sent,200);
+    assert.equal(leaders[i].lastMarch.troops.length,100);
+  }
+  const save=g.serialize();
+  assert.equal(resume(save).serialize(),save);
+});
+
+test('Bulk dismissal frees several places without a refund and preserves a path back to gathering',()=>{
+  const g=create(),l=leader(g);
+  for(let i=0;i<4;i++)order(g,'hire',{job:'lumber'});
+  g.update(36);
+  for(const count of [0,-1,1.5,'2',null,5,4])reject(g,'dismissPeasant',{count});
+  const before=l.gold;
+  order(g,'dismissPeasant',{count:3});
+  assert.equal(l.peasants.length,1);
+  assert.equal(l.gold,before);
+  assert.deepEqual(g.state.muster.log.at(-1),{type:'dismissPeasant',tick:360,count:3});
+  reject(g,'dismissPeasant');
+  fund(g,99);
+  order(g,'recruit',{id:'footman',slot:0});
+  order(g,'dismissPeasant');
+  assert.equal(l.peasants.length,0);
+  order(g,'sell',{slot:0});
+  assert.equal(l.gold,75);
+  order(g,'hire',{job:'gold'});
+  assert.equal(l.gold,0);
+  assert.equal(resume(g.serialize()).serialize(),g.serialize());
+});
+
+test('Legacy workers can leave without turning into refundable hires on reload',()=>{
+  const original=create();
+  original.update(.1);
+  const raw=JSON.parse(original.serialize()),l=raw.muster.leaders[0];
+  delete l.startingCrew;
+  l.peasants=Array.from({length:4},()=>({site:'gold',job:'gold',distance:0,work:0}));
+  l.delivery={tick:1,gold:104,lumber:0};
+  const g=resume(raw);
+  order(g,'dismissPeasant',{count:2});
+  const restored=resume(g.serialize());
+  reject(restored,'refundPeasant');
+  order(restored,'dismissPeasant',{count:2});
+  assert.equal(population(leader(restored)),0);
+  assert.equal(leader(restored).gold,300);
+  order(restored,'hire',{job:'gold'});
+  order(restored,'refundPeasant');
+  assert.equal(resume(restored.serialize()).serialize(),restored.serialize());
 });
 
 test('Additional worker groups have distinct stops and preserve the original pace',()=>{

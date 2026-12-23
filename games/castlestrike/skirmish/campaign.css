@@ -1,0 +1,78 @@
+#roster:has(.legendary){--cards:11}
+#roster .legendary .portrait{border-color:#f6c458;box-shadow:0 0 9px #ffa3276b,inset 0 0 5px #311509}
+#roster .legendary:not(.locked) b{color:#ffdb81}
+#roster .legendary kbd{color:#ffdb81}
+#menu #local-ladder{display:flex;width:100%;margin:9px auto 2px;align-items:center;justify-content:center;gap:10px;
+  padding:7px 12px;min-height:36px;font-size:13px;border-color:#937045;color:#f3d797;
+  background:linear-gradient(95deg,#171920 0%,#493321 47%,#161722);box-shadow:inset 0 0 0 2px #0d09098f}
+#menu #local-ladder:hover{border-color:#ffdb86;filter:brightness(1.16)}
+#local-ladder svg{width:22px;height:22px;fill:#ebc479;stroke:#ebc479}
+#local-rank{font:600 12px/1.3 Inter,sans-serif;color:#f4eddb;margin-left:auto}
+dialog#climb{width:min(664px,96vw);max-height:96dvh;text-align:center;padding:clamp(18px,3vw,32px);color:#e8e1d2;
+  background:radial-gradient(ellipse at 50% 0,#49301d99,transparent 63%),linear-gradient(#1d1b1ae0,#0c1118ee),var(--slate)}
+#climb h2{margin:4px 0 13px;font-size:clamp(20px,4vw,29px)}
+#climb form{position:absolute;right:clamp(13px,3vw,28px);top:clamp(13px,3vw,28px)}
+#climb .tier-ladder button{padding-inline:1px;margin:0}
+#climb .tier-ladder b{font-size:11px}
+#climb p{font:500 13px/1.4 Inter,sans-serif;margin:0;text-wrap:pretty}
+#climb #climb-rule{color:#e5d4ba;font-size:12px;margin:9px 0 12px}
+#climb #climb-choose{display:flex;align-items:center;gap:12px;margin:0 0 6px;
+  color:#e4c58b;font:700 11px Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+#climb-choose:before,#climb-choose:after{content:"";height:1px;flex:1;background:#806a4970}
+#climb-houses{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#climb-houses button{padding:5px 0;display:grid;justify-items:center;position:relative;gap:3px;margin:0}
+#climb-houses .crest{width:min(10vw,48px);height:auto;aspect-ratio:1}
+#climb-houses span{font:650 11px Inter,sans-serif}
+#climb-houses b{position:absolute;top:2px;right:2px;border:1px solid #cdb46e;border-radius:50%;
+  background:#19120c;color:#ffdb81;font:800 12px/17px Inter,sans-serif;width:19px}
+#climb-houses [aria-pressed=true]:after{content:"";position:absolute;top:100%;border:6px solid transparent;border-top-color:#f9cd72}
+#climb .rival-banner{margin-top:10px;display:flex;align-items:center;text-align:left;gap:18px;
+  background:linear-gradient(90deg,#16161965,#08090ee0 25%,#0b0c12e8 60%,#111624a8),var(--realms);
+  text-shadow:0 2px 3px #000;border-block:1px solid #806a49;padding:15px 18px;min-height:128px}
+#climb .rival-banner .crest{width:clamp(48px,12vw,78px);height:auto;aspect-ratio:1;flex-shrink:0;border:1px solid #bc9b61}
+#climb .rival-banner small{font:700 11px Inter,sans-serif;color:#ead3ab;letter-spacing:.065em;text-transform:uppercase}
+#climb .rival-banner h3{margin:2px 0;font:800 24px var(--serif);color:#ffdb85}
+#climb #climb-style{color:#f3d9a0;margin-top:4px;font-weight:650}
+#climb #climb-feat{background:#36230d98;border-bottom:1px solid #806a49;color:#f9da94;padding:7px}
+#climb-ledger{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0}
+#climb-ledger div+div{border-left:1px solid #806a496e}
+#climb-ledger small{display:block;font:550 12px Inter,sans-serif;color:#d6c9af}
+#climb-ledger strong{font:700 14px/1.55 Inter,sans-serif;color:#fae4ac;font-variant-numeric:tabular-nums}
+#climb #climb-next{color:#f1d9ac}
+#climb-play{width:100%;min-height:46px;margin:10px 0}
+#climb>small{display:block;color:#b8b6ac;text-wrap:balance;font:500 11px/1.4 Inter,sans-serif}
+#war-council{margin:10px 0 16px;border:1px solid #816238;padding:12px 14px;background:linear-gradient(100deg,#0d141c,#1b191a)}
+#war-council h3{color:#f4d18b;font:800 15px var(--serif);margin:0 0 4px;display:flex;align-items:center;justify-content:space-between}
+#war-council small{color:#c1b199;font:600 11px Inter,sans-serif;text-align:right}
+#war-council .ally-order{display:grid;grid-template-columns:31px 1fr 185px 40px;align-items:center;gap:9px;border-top:1px solid #4e4230;padding-block:7px;text-align:left}
+#war-council .crest{width:31px;height:31px}
+#war-council b{font-size:13px;color:#e5ce9f}
+#war-council p{color:#c6cad0;font:500 12px/1.3 Inter,sans-serif;margin:2px 0}
+#war-council select{color:#f2d39d;background:#1a2029;border:1px solid #9c794a;padding:7px;font:600 13px Inter,sans-serif;min-width:0;width:100%}
+@media(max-width:660px){
+  #war-council .ally-order{grid-template-columns:26px minmax(0,1fr) 34px}
+  #war-council select{grid-area:2/2/3/4}
+  #war-council .crest{width:26px;height:26px}
+  #menu #local-ladder{padding:6px 9px;gap:6px}
+  #local-rank{font-size:11px}
+  #climb .rival-banner{gap:10px;padding:10px;min-height:0}
+  #climb .rival-banner h3{font-size:20px}
+  #climb .rival-banner small{font-size:10px}
+  #climb p{font-size:12px}
+  #climb-houses span{display:none}
+  #climb-houses .crest{width:min(10vw,44px)}
+  #climb-houses b{top:-3px;right:-3px;font-size:10px;line-height:14px;width:16px}
+  #climb-ledger small{font-size:10px}
+  #climb-ledger strong{font-size:12px}
+  #climb #climb-rule,#climb-ledger{margin:7px 0}
+}
+@media(max-width:400px),(max-height:700px){
+  #climb .tier-ladder button{padding-block:6px 3px}
+  #climb h2{margin:3px 0 8px}
+  #climb-play{margin:7px 0;min-height:40px}
+  #climb #climb-record{letter-spacing:.045em;font-size:10px}
+  #climb .rival-banner{padding-inline:8px}
+  #climb .rival-banner .crest{width:42px}
+  #climb .rival-banner h3{font-size:18px}
+  #climb>small{font-size:10px}
+}

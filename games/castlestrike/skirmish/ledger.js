@@ -1,4 +1,4 @@
-import { CARDS, TROOPS } from './armies.js';
+import { CARDS, ROSTERS } from './armies.js';
 import { forgeLevel } from './forge.js';
 import { veteran } from './veterans.js';
 import { output } from './frontier.js';
@@ -16,6 +16,22 @@ const sourceId=id=>id?.replace(/-(special|lesson[1-3])$/,'');
 const own=(dict,id)=>Object.hasOwn(dict,id)?dict[id]:null;
 export const fighterRecord=(s,id)=>own(s.muster.ledger.sources,id);
 
+// One pair of cumulative samples per horn. Troops from several marches
+// fight together, so the interval measures everything on the road.
+export function waveTotals(s){
+  const m=s.muster,pair=(s.wave-1)%m.teamSize;
+  return [0,3].map(start=>{
+    const total={damage:0,healing:0,absorbed:0,kills:0};
+    for(let i=start;i<start+m.teamSize;i++){
+      const r=m.ledger.rows[i];
+      total.damage+=r.damage;total.healing+=r.healing;
+      total.absorbed+=r.taken+r.blocked;total.kills+=r.kills;
+    }
+    const troops=m.leaders[start+pair]?.lastMarch?.troops||[];
+    return {...total,sent:troops.length,value:troops.reduce((n,p)=>n+valueOf(p),0)};
+  });
+}
+
 // The simulation's telemetry has a short rolling window. Keep exact cumulative
 // totals here, but retain individual fighters only while they can still act.
 export function createLedger(s){
@@ -28,11 +44,16 @@ export function createLedger(s){
   for(const l of m.leaders)for(const p of l.slots)if(p?.service)recruits.set(p.service.tag,p.service);
   function deploy(u,p){
     if(p){
+      if(m.frontier){
+        const unit=rows[u.commander].units[u.unitId]??=stats();
+        unit.deployed=(unit.deployed||0)+1;
+      }
       p.service??={...stats(),tag:u.id,marches:0};
       p.service.marches++;
       recruits.set(p.service.tag,p.service);
     }
     sources[u.id]={...stats(),i:u.commander,unitId:u.unitId,branch:u.branch||0,tag:p?.service.tag||null};
+    if(u.tradition==='rage')sources[u.id].rage=true;
   }
   // On an older save, give existing fighters their own history from now on.
   // Their original recruit could have moved or been sold before this update.
@@ -43,7 +64,9 @@ export function createLedger(s){
     if(!unit)return;
     const row=rows[unit.i],kind=row.units[unit.unitId]??=stats();
     for(const record of [unit,kind,row,recruits.get(unit.tag)]){
-      if(record)(record.casts??=[0,0,0,0])[tier]++;
+      if(!record)continue;
+      if(tier==='ultimate')record.ultimates=(record.ultimates||0)+1;
+      else (record.casts??=[0,0,0,0])[tier]++;
     }
   }
   function credit(id,key,amount){
@@ -68,6 +91,7 @@ export function createLedger(s){
   function death(target,source){
     credit(source?.id,'kills',1);
     credit(target.id,'losses',1);
+    return own(sources,sourceId(source?.id))?.i;
   }
   function cleanup(){
     // Credit a projectile or damage-over-time effect even after its owner dies.
@@ -77,24 +101,33 @@ export function createLedger(s){
     for(const id in sources)if(!needed.has(id))delete sources[id];
   }
   function wave(){
-    const sum=i=>rows.slice(i,i+3).reduce((n,r)=>n+r.damage,0);
-    timeline.push({time:s.time,wave:s.wave,west:sum(0),east:sum(3)});
+    const sides=waveTotals(s);
+    timeline.push({time:s.time,wave:s.wave,west:sides[0].damage,east:sides[1].damage,sides});
   }
-  return {record,death,deploy,cleanup,wave,rows,cast,
+  function invest(i,id,amount){
+    if(!m.frontier)return;
+    const paid=rows[i].investment??={};
+    paid[id]=Math.max(0,(paid[id]||0)+amount);
+  }
+  return {record,death,deploy,cleanup,wave,rows,cast,invest,
     dismiss(p){if(p.service)recruits.delete(p.service.tag);}};
 }
 
 const validNumber=v=>Number.isFinite(v)&&v>=0&&v<1e13;
 const validStats=r=>r&&Object.keys(stats()).every(k=>validNumber(r[k]))&&
+  (r.ultimates===undefined||Number.isInteger(r.ultimates)&&validNumber(r.ultimates))&&
   (r.casts===undefined||Array.isArray(r.casts)&&r.casts.length===4&&r.casts.every(n=>Number.isInteger(n)&&validNumber(n)));
 export function validateLedger(s,check){
   const {leaders,ledger}=s.muster;
   if(ledger===undefined)return;
   check(ledger&&validNumber(ledger.since)&&ledger.since<=s.time&&Array.isArray(ledger.rows)&&ledger.rows.length===6);
-  const owns=(i,id)=>TROOPS[leaders[i]?.faction]?.some(d=>d.id===id);
+  const owns=(i,id)=>ROSTERS[leaders[i]?.faction]?.some(d=>d.id===id);
   for(const [i,r] of ledger.rows.entries()){
     check(validStats(r)&&validNumber(r.earned)&&validNumber(r.spent)&&r.units&&typeof r.units==='object');
-    for(const [id,v] of Object.entries(r.units))check(owns(i,id)&&validStats(v));
+    for(const [id,v] of Object.entries(r.units))check(owns(i,id)&&validStats(v)&&
+      (v.deployed===undefined||Number.isSafeInteger(v.deployed)&&v.deployed>=0));
+    if(r.investment!==undefined)check(r.investment&&typeof r.investment==='object'&&!Array.isArray(r.investment)&&
+      Object.entries(r.investment).every(([id,n])=>owns(i,id)&&validNumber(n)));
     check(r.march===null||r.march&&['keep','value','armory','academy','veterans','income'].every(k=>validNumber(r.march[k])));
     if(s.muster.frontier&&r.march)check(validNumber(r.march.lumber));
     for(const p of leaders[i].slots)if(p?.service)check(validStats(p.service)&&typeof p.service.tag==='string'&&validNumber(p.service.marches));
@@ -102,8 +135,11 @@ export function validateLedger(s,check){
   check(ledger.sources&&typeof ledger.sources==='object'&&Object.keys(ledger.sources).length<5000);
   for(const u of Object.values(ledger.sources)){
     check(validStats(u)&&Number.isInteger(u.i)&&owns(u.i,u.unitId)&&(!u.branch||veteran(u.unitId,u.branch)));
+    check(u.rage===undefined||u.rage===true&&leaders[u.i].tradition==='rage');
   }
   check(Array.isArray(ledger.timeline)&&ledger.timeline.length<=s.wave+10);
   for(const e of ledger.timeline)check(e&&validNumber(e.time)&&validNumber(e.wave)&&
+    (e.sides===undefined||Array.isArray(e.sides)&&e.sides.length===2&&e.sides.every(row=>
+      row&&['damage','healing','absorbed','kills','sent','value'].every(k=>validNumber(row[k]))))&&
     (e.kind?['tower','castle'].includes(e.kind)&&['player','enemy'].includes(e.team):validNumber(e.west)&&validNumber(e.east)));
 }

@@ -1,4 +1,4 @@
-import { FIELD } from './board.js';
+import { FIELD, YARD_WIDTH, CAMPS } from './board.js';
 import { KEEP_X, COLORS } from './lineup.js';
 
 const clamp=x=>Math.max(-KEEP_X,Math.min(KEEP_X,x));
@@ -36,8 +36,18 @@ export function initRadar(jump){
     b.onclick=()=>jump((b.dataset.nav==='west'?-1:1)*(KEEP_X-5));
   }
   return (state,field,owner)=>{
-    const hidden=state.status!=='playing'||field.overview||field.baseOnly||
-      field.editing&&(field.viewHeight<430||field.viewWidth<680);
+    // Keep the lane in the empty space to the left of the formation.
+    // A centered lane used to sit immediately behind the formation title.
+    if(field.editing&&!field.baseOnly){
+      const left=field.project(CAMPS[0].x-YARD_WIDTH/2,CAMPS[0].z).x;
+      const available=Math.min(320,Math.floor(left)-35);
+      if(available>=200&&bar.style.width!==available+'px')bar.style.width=available+'px';
+      if(available<200||field.cameraTarget||field.viewHeight<300||!state.wave){
+        if(!bar.hidden)bar.hidden=true;
+        return;
+      }
+    }else if(bar.style.width)bar.style.removeProperty('width');
+    const hidden=state.status!=='playing'||field.overview||field.baseOnly;
     if(bar.hidden!==hidden)bar.hidden=hidden;
     if(hidden)return;
     const width=Math.round(size?.width||map.clientWidth),h=Math.round(size?.height||map.clientHeight);

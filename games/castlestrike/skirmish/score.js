@@ -4,12 +4,39 @@ import { CARDS } from './armies.js';
 import { LESSONS } from './specials.js';
 import { locate } from './contacts.js';
 import { makeFoley } from './foley.js';
+import { BattleScore } from './battle-score.js';
 
 const signatureKey=(id,style,level)=>style?'lesson-'+style+'-'+level:'special-'+id;
 
 // Layer short original cues over the battle recordings. Use the same mixer,
 // mute, voice limits and cleanup so a long skirmish cannot accumulate loops.
 export class SkirmishAudio extends BattleAudio {
+  // Frontier has a live score. Never load the legacy media playlist.
+  _ensureMusic(){}
+  configure(settings){
+    const result=super.configure(settings);
+    if(!result.sound||!result.music||!result.masterVolume||!result.musicVolume)this.score?.stop();
+    return result;
+  }
+  setActivity(changes){
+    const wasPaused=this.activity.paused;
+    super.setActivity(changes);
+    if((this.activity.paused&&!wasPaused)||this.activity.ended||this.activity.hidden)this.score?.stop();
+  }
+  async previewBattle(){
+    const playback=super.previewBattle(),generation=this.previewGeneration;
+    await playback;
+    if(generation!==this.previewGeneration||!this.enabled||!this.settings.music||!this.settings.musicVolume||
+      !this.activity.paused||this.activity.hidden||this.context?.state!=='running')return;
+    this.score??=new BattleScore(this.context,this.musicGain);
+    this.score.preview();
+  }
+  conduct(cues){
+    if(!this.enabled||!this.settings.music||!this.settings.musicVolume||!this.settings.masterVolume||
+      this.context?.state!=='running'||this.activity.paused||this.activity.hidden||this.activity.ended)return;
+    this.score??=new BattleScore(this.context,this.musicGain);
+    this.score.update(cues);
+  }
   preloadEffects(){
     const loading=super.preloadEffects();
     if(this.context && this.unlocked && !this.effectBuffers.has('horn0')){
@@ -29,7 +56,7 @@ export class SkirmishAudio extends BattleAudio {
       if(!this.effectBuffers.has(key)&&!queue.has(key))queue.set(key,[id,style,level]);
     };
     for(const {unitId:id,specialLevel} of units){
-      if(!CARDS[id])continue;
+      if(!CARDS[id]||CARDS[id].legendary)continue;
       add(id);
       for(let level=1;level<=specialLevel;level++)add(id,LESSONS[id][level-1].style,level);
     }
@@ -51,7 +78,10 @@ export class SkirmishAudio extends BattleAudio {
     };
     requestIdleCallback(next);
   }
-  stopPreview(){ this._stopVoices(true); }
+  stopPreview(){
+    this._stopVoices(true);
+    if(this.activity.paused)this.score?.stop();
+  }
   layer(name,volume,rate=1,delay=0){
     return this._sample([name+'0',name+'1',name+'2'],volume,{rate,delay,maxDuration:2});
   }
@@ -127,7 +157,7 @@ export class SkirmishAudio extends BattleAudio {
       return;
     }
     // Use the opening transient as a quieter accent on ordinary hits.
-    if(CARDS[id]&&(d.signature||kind==='hit'||d.phase==='release')){
+    if(CARDS[id]&&!CARDS[id].legendary&&(d.signature||kind==='hit'||d.phase==='release')){
       const key=signatureKey(id);
       if(!this.effectBuffers.has(key))this.effectBuffers.set(key,signatureBuffer(this.context,id));
       if(d.signature){

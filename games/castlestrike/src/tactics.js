@@ -20,10 +20,10 @@ const commitmentDuration = unit => { let hash = 0; for (let i = 0; i < unit.id.l
 
 export const getAttackReach = (unit, target) => (unit.range ?? def(unit).range ?? 1.6) + (target.kind ? target.kind === 'castle' ? 3 : 1.2 : .45);
 
-const segmentDistance = (point, start, end) => {
+const crossesBody = (point, start, end, radius) => {
   const dx = end.x - start.x, dz = end.z - start.z;
   const t = clamp(((point.x - start.x) * dx + (point.z - start.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
-  return { distance: Math.hypot(point.x - start.x - dx * t, point.z - start.z - dz * t), t };
+  return (point.x - start.x - dx * t) ** 2 + (point.z - start.z - dz * t) ** 2 < radius * radius;
 };
 
 function constrain(point, unit, { limitX = 49, field = TACTICAL_LIMITS } = {}) {
@@ -73,15 +73,27 @@ function nearby(context, point, radius) {
 function engagementRank(unit, target, context) {
   if (!context.engagementRanks.has(target.id)) {
     const point = context.positions.get(target.id) || target;
-    const attackers = context.meleeTeams[target.team === 'player' ? 'enemy' : 'player'].filter(other => legal(other, target) && dist(context.positions.get(other.id), point) < 16);
-    attackers.sort((a, b) => {
-      const aIntent = context.intents.get(a.id), bIntent = context.intents.get(b.id);
-      const aCommitted = aIntent.targetId === target.id && aIntent.committed, bCommitted = bIntent.targetId === target.id && bIntent.committed;
-      if (aCommitted !== bCommitted) return aCommitted ? -1 : 1;
-      if (aCommitted && bCommitted) return compareIds(a, b);
-      return dist(context.positions.get(a.id), point) - dist(context.positions.get(b.id), point) || context.positions.get(a.id).z - context.positions.get(b.id).z || compareIds(a, b);
-    });
-    context.engagementRanks.set(target.id, new Map(attackers.map((other, rank) => [other.id, rank])));
+    // Compute distance and commitment once per attacker. A dense front can
+    // have dozens of candidates for each target every simulation tick.
+    const attackers = [];
+    const crowded = context.field.rowSpacing && context.engagementCounts.get(target.id) > (target.kind ? 12 : TACTICAL_LIMITS.meleeSlots);
+    for (const other of context.meleeTeams[target.team === 'player' ? 'enemy' : 'player']) {
+      if (!legal(other, target)) continue;
+      const p = context.positions.get(other.id);
+      if (Math.abs(p.x - point.x) >= 16 || Math.abs(p.z - point.z) >= 16) continue;
+      const distance = dist(p, point);
+      if (distance >= 16) continue;
+      const intent = context.intents.get(other.id);
+      // A distant recruit with an older ID must not claim a place at the
+      // front while someone already in striking distance waits behind it.
+      const committed = intent.targetId === target.id && intent.committed;
+      const engaged = committed && (!crowded || distance <= getAttackReach(other, target));
+      attackers.push({ id: other.id, distance: engaged ? -1 : distance, z: engaged ? 0 : p.z });
+    }
+    attackers.sort((a, b) => a.distance - b.distance || a.z - b.z || compareIds(a, b));
+    const ranks = new Map();
+    for (let i = 0; i < attackers.length; i++) ranks.set(attackers[i].id, i);
+    context.engagementRanks.set(target.id, ranks);
   }
   return context.engagementRanks.get(target.id).get(unit.id) || 0;
 }
@@ -92,10 +104,15 @@ export function hasEngagementSlot(unit, target, context) {
 
 function screensBetween(unit, target, context) {
   const start = context.positions.get(unit.id) || unit, end = context.positions.get(target.id) || target;
+  const dx = end.x - start.x, dz = end.z - start.z;
+  const lengthSq = dx * dx + dz * dz || 1;
   return context.meleeTeams[target.team].filter(other => {
-    if (other.id === target.id || other.team !== target.team || !melee(other) || airborne(other)) return false;
-    const p = context.positions.get(other.id), segment = segmentDistance(p, start, end);
-    return segment.t > .08 && segment.t < .92 && segment.distance < (interceptRadius(other) || 1.55);
+    if (other.id === target.id || airborne(other)) return false;
+    const p = context.positions.get(other.id), x = p.x - start.x, z = p.z - start.z;
+    const t = (x * dx + z * dz) / lengthSq;
+    if (t <= .08 || t >= .92) return false;
+    const radius = interceptRadius(other) || 1.55;
+    return (x - dx * t) ** 2 + (z - dz * t) ** 2 < radius * radius;
   });
 }
 
@@ -211,7 +228,9 @@ function bridgeWaypoint(unit, destination, field) {
     if (Math.abs(unit.z) > safeZ + .05) return { x: edge + .12, z: clamp(unit.z, -safeZ, safeZ) };
     return { x: Math.max(destination.x, -edge - .12), z: clamp(destination.z, -safeZ, safeZ) };
   }
-  if (Math.abs(unit.x) <= edge && Math.abs(destination.z) > safeZ) return { x: destination.x < 0 ? -edge - .2 : edge + .2, z: clamp(destination.z, -safeZ, safeZ) };
+  // A short march waypoint can still be on this half of the bridge. Route
+  // toward the intended exit even before the unit crosses the midpoint.
+  if (Math.abs(unit.x) <= edge && Math.abs(destination.z) > safeZ) return { x: destination.x < unit.x ? -edge - .2 : edge + .2, z: clamp(destination.z, -safeZ, safeZ) };
   return destination;
 }
 
@@ -231,27 +250,54 @@ function meleeDestination(unit, target, context) {
   return { x: point.x + Math.sin(angle) * radius, z: point.z + Math.cos(angle) * radius };
 }
 
-function sweepClear(unit, end, context, neighbors) {
+function sweepBlocker(unit, end, context, neighbors, dt, nearest = false) {
   const start = context.positions.get(unit.id) || unit, radius = bodyRadius(unit), air = airborne(unit);
+  let blocker, gap = Infinity;
   for (const other of neighbors) {
     if (other.id === unit.id || !living(other) || airborne(other) !== air) continue;
     const p = context.positions.get(other.id) || other, separation = radius + bodyRadius(other);
     if (p.x < Math.min(start.x, end.x) - separation || p.x > Math.max(start.x, end.x) + separation || p.z < Math.min(start.z, end.z) - separation || p.z > Math.max(start.z, end.z) + separation) continue;
-    // A tight column advances simultaneously. Only ignore the previous
-    // location of a marching neighbor translating by the same vector.
+    // In a tight column the front rank advances during this same step.
+    // Check the closing distance, even when the rear rank is catching up.
     const step=context.march?.get(unit.id),otherStep=context.march?.get(other.id);
+    let relativeEnd=end;
     if(step&&otherStep&&unit.team===other.team&&unit.commander===other.commander&&unit.age===other.age&&
-      Math.abs(step.pace-otherStep.pace)<.00001&&Math.abs(step.z-start.z)<.00001&&Math.abs(otherStep.z-p.z)<.00001&&
-      Math.abs(end.z-start.z)<.00001&&!(unit.slowTime>0||other.slowTime>0||other.stunTime>0||other.rootTime>0))continue;
-    const nearest = segmentDistance(p, start, end);
-    if (nearest.distance < separation - .015) {
+      Math.abs(otherStep.z-p.z)<.00001&&!(other.slowTime>0||other.stunTime>0||other.rootTime>0)){
+      const dx=otherStep.x-p.x;
+      relativeEnd={x:end.x-Math.sign(dx)*Math.min(Math.abs(dx),otherStep.pace*dt),z:end.z};
+    }
+    if (crossesBody(p, start, relativeEnd, separation - .015)) {
       // Spawn overlaps can escape but cannot move deeper through another body.
       const startDistance = dist(start, p);
-      if (startDistance < separation && dist(end, p) > startDistance + 1e-5) continue;
-      return false;
+      if (startDistance < separation && dist(relativeEnd, p) > startDistance + 1e-5) continue;
+      if (!nearest) return other;
+      const clearance = startDistance - separation;
+      if (clearance < gap || clearance === gap && compareIds(other, blocker) < 0) {
+        blocker = other;
+        gap = clearance;
+      }
     }
   }
-  return true;
+  return blocker;
+}
+
+// Tight columns can meet a stationary ally head on. Every forward angle
+// intersects the ally at contact, and aiming back at the file each tick
+// cancels a partial sidestep. Follow the edge of that body until clear.
+function passAlly(unit, blocker, start, travel, context, neighbors, dt) {
+  const dir = forward(unit);
+  const p = context.positions.get(blocker.id), ahead = dir * (p.x - start.x), dz = start.z - p.z;
+  if (ahead <= 0) return null;
+  const side = Math.sign(dz) || unit.flankSide || Math.sign(start.z) || 1;
+  const step = travel / Math.hypot(ahead, dz);
+  for (const sign of [side, -side]) {
+    const end = { x: start.x + dir * sign * dz * step, z: start.z + sign * ahead * step };
+    const legal = constrain(end, unit, context);
+    if (legal.x !== end.x || legal.z !== end.z) continue;
+    if (!sweepBlocker(unit, end, context, neighbors, dt)) return end;
+    if (Math.abs(dz) > .05) break; // Don't double back in a crowd.
+  }
+  return null;
 }
 
 /** Mutates only movement/intent, never health, attack cadence or damage.
@@ -327,7 +373,16 @@ export function moveTactically(unit, target, context, dt) {
     const end = constrain(proposed, unit, context);
     const proposedError = dist(end, proposed);
     const recoveringTerrain = terrainError > .015 && proposedError < terrainError - .0001;
-    if ((proposedError > .015 && !recoveringTerrain) || !sweepClear(unit, recoveringTerrain ? proposed : end, context, neighbors)) continue;
+    if (proposedError > .015 && !recoveringTerrain) continue;
+    const canPass = !offset && !!march && !recoveringTerrain;
+    const blocker = sweepBlocker(unit, recoveringTerrain ? proposed : end, context, neighbors, dt, canPass);
+    if (blocker) {
+      if (canPass && blocker.team === unit.team && !blocker.kind) {
+        best = passAlly(unit, blocker, start, travel, context, neighbors, dt);
+        if (best) break;
+      }
+      continue;
+    }
     // Angles are ordered by forward progress; the first clear segment is
     // already optimal. Clear lanes do one sweep, not seven identical scans.
     best = recoveringTerrain ? proposed : end; break;

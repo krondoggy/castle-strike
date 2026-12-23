@@ -1,7 +1,8 @@
-import { HOUSE_COST, HOUSE_SIZE, MAX_HOUSES, population, populationLimit, populationMessage, canDismissPeasant,
+import { HOUSE_COST, HOUSE_SIZE, MAX_HOUSES, population, populationLimit, populationMessage, dismissLimit,
   PEASANT_COST, spendableGold, YIELD, INDUSTRY_BONUS, workers, remaining, tripTicks, loaded, lumberPrice,
   refundableHire, opening, loadSize, perMinute, industryCost, forecast } from './frontier.js';
-import { keepName, timeToTurn } from './lineup.js';
+import { keepName, timeToTurn, refund } from './lineup.js';
+import { initTraditions } from './tradition-panel.js';
 
 const $=id=>document.getElementById(id);
 const log='<i class="timber" aria-hidden="true"></i>';
@@ -67,8 +68,10 @@ export function initWorkforce({order,match,visit,confirmAction}){
   $('funding-guide').innerHTML=
     '<p><b>Hire.</b> Each peasant costs '+PEASANT_COST+' gold. The keep reserves that much for your first hire.</p>'+
     '<p><b>Deliveries.</b> Every 20 seconds or so, a miner brings back '+YIELD.gold+' gold or a woodcutter brings back '+YIELD.lumber+' lumber. Each site upgrade adds '+INDUSTRY_BONUS+' per trip.</p>'+
+    '<p><b>Recruit timers.</b> A green countdown shows when deliveries will pay for a troop before your next march. You still choose when and where to recruit.</p>'+
     '<p><b>Switch jobs.</b> Use + or − at the keep. Peasants finish their current delivery first.</p>'+
-    '<p><b>Housing.</b> Start with one house. Each extra house costs '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber. Each holds '+HOUSE_SIZE+'. Build up to '+MAX_HOUSES+' houses for '+MAX_HOUSES*HOUSE_SIZE+' places.</p>';
+    '<p><b>Housing.</b> Start with one house. Each extra house costs '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber. Each holds '+HOUSE_SIZE+'. Build up to '+MAX_HOUSES+' houses for '+MAX_HOUSES*HOUSE_SIZE+' places shared by troops and peasants.</p>'+
+    '<p><b>Free space.</b> Sell troops from your formation or dismiss peasants at the keep. Dismissals give no refund. You can undo a hire before the first wave and first delivery.</p>';
   for(const id of ['keep','forge']){
     $(id+'-wave').insertAdjacentHTML('beforebegin','<span class="wood-stock">'+log+'<b id="'+id+'-wood"></b><em class="sr-only"> lumber</em></span>');
   }
@@ -115,18 +118,24 @@ export function initWorkforce({order,match,visit,confirmAction}){
   const content=$('keep-panel').querySelector('.building-content');
   content.insertAdjacentHTML('beforebegin',
     '<nav id="keep-pages" aria-label="Keep orders">'+
-      '<button aria-controls="crew" id="crew-page">'+peasant+'Peasants &amp; houses</button>'+
+      '<button aria-controls="crew" id="crew-page">'+peasant+'<span>Peasants<span class="house-tab"> &amp; houses</span></span></button>'+
       '<button aria-controls="expansion" id="keep-page">'+townIcon('hall')+'Upgrades</button>'+
+      '<button aria-controls="traditions" id="tradition-page">'+townIcon('academy')+'Traditions</button>'+
     '</nav>');
+  const refreshTraditions=initTraditions({match,order,confirmAction});
   function showPage(upgrades){
-    $('crew').hidden=upgrades;
-    $('expansion').hidden=!upgrades;
-    $('crew-page').setAttribute('aria-pressed',!upgrades);
-    $('keep-page').setAttribute('aria-pressed',upgrades);
+    const target=upgrades==='traditions'?'traditions':upgrades?'expansion':'crew';
+    for(const button of $('keep-pages').children){
+      const id=button.getAttribute('aria-controls');
+      $(id).hidden=target!==id;
+      button.setAttribute('aria-pressed',target===id);
+    }
+    refreshTraditions();
     content.scrollTop=0;
   }
   $('crew-page').onclick=()=>showPage(false);
   $('keep-page').onclick=()=>showPage(true);
+  $('tradition-page').onclick=()=>showPage('traditions');
   $('keep-panel').insertAdjacentHTML('beforeend',
     '<div id="forecast"><span>March <b id="march-eta"></b></span>'+
     jobs.map((job,i)=>'<span class="'+(i?'wood':'gold')+'-stock">'+(i?log:coin)+'<b id="'+job+'-total"></b><em class="sr-only"> '+job+'</em><small id="'+job+'-gain"></small></span>').join('')+
@@ -134,27 +143,47 @@ export function initWorkforce({order,match,visit,confirmAction}){
   const controls={refresh,refreshKeep,showPage,openHousing};
   const sites=jobs.map(job=>$('crew').querySelector('[data-resource="'+job+'"]'));
   hint($('refund-worker'),'Refund the last hire before their first delivery or the first wave.');
+  const dismissible=s=>dismissLimit(s.muster.leaders[0],opening(s),p=>refund(s,p));
+  function confirmDismissal(){
+    const s=match(),crew=s.muster.leaders[0].peasants,max=dismissible(s);
+    if(!max)return;
+    const amount=document.createElement('select');
+    amount.id='dismiss-count';
+    amount.setAttribute('aria-label','Peasants to dismiss');
+    let miners=0;
+    for(let i=1;i<=max;i++){
+      if(crew.at(-i).job==='gold')miners++;
+      const breakdown=[miners,i-miners].map((n,j)=>n&&n+' '+roles[j]+(n===1?'':'s')).filter(Boolean);
+      amount.add(new Option(i+' · '+breakdown.join(', '),i));
+    }
+    const note=document.createElement('span');
+    amount.onchange=()=>{
+      const count=Number(amount.value);
+      change($('accept'),'Dismiss '+count);
+      change(note,count===crew.length?'This stops all deliveries.':'');
+    };
+    confirmAction('Dismiss peasants?','Your newest peasants leave first. No gold is refunded.',
+      'Dismiss 1',()=>order('dismissPeasant',amount.value==='1'?{}:{count:Number(amount.value)}));
+    $('consequence').append(amount,note);
+    amount.onchange();
+  }
   $('crew').onclick=e=>{
     const b=e.target.closest('button');
     if(!b)return;
     const {hire,industry,shift}=b.dataset;
     if(b.id==='build-house')order('house');
-    else if(b.id==='dismiss-worker'){
-      const worker=match().muster.leaders[0].peasants.at(-1);
-      confirmAction('Dismiss a '+roles[jobs.indexOf(worker.job)]+'?',
-        'Your newest peasant leaves permanently. This frees one place without a gold refund.',
-        'Dismiss',()=>order('dismissPeasant'));
-    }
+    else if(b.id==='dismiss-worker')confirmDismissal();
     else if(b.id==='refund-worker')order('refundPeasant');
     else if(hire||industry||shift)order(hire?'hire':industry?'industry':'assign',{job:hire||industry||shift});
   };
   let planKey='',plans;
   function refreshKeep(){
+    refreshTraditions();
     const s=match(),l=s.muster.leaders[0],size=l.peasants.length;
     const transfers=l.peasants.filter(p=>p.job!==p.site).length;
     const used=population(l),limit=populationLimit(l),full=used>=limit,max=l.houses>=MAX_HOUSES;
     const troops=used-size,build=$('build-house'),budget=spendableGold(l);
-    const schedule=[l.keep,l.industry.gold,l.industry.lumber,full,...l.peasants.map(p=>p.job)].join('/');
+    const schedule=[l.keep,l.tradition,loadSize(l,'gold'),loadSize(l,'lumber'),l.industry.gold,l.industry.lumber,full,...l.peasants.map(p=>p.job)].join('/');
     const changed=schedule!==planKey;
     if(changed){
       plans=jobs.map(job=>workPlan(l,job,full));
@@ -179,11 +208,13 @@ export function initWorkforce({order,match,visit,confirmAction}){
     const title=max?'All houses built':'Build a house for '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber. '+
       (houseNeed?'Need '+houseNeed+'.':'Raise the population limit from '+limit+' to '+(limit+HOUSE_SIZE)+'.');
     if(build.dataset.hint!==title){hint(build,title);build.setAttribute('aria-label',title);}
-    hide($('dismiss-worker'),!canDismissPeasant(l,opening(s)));
+    const count=dismissible(s);
+    hide($('dismiss-worker'),!count);
+    change($('dismiss-worker'),count>1?'Dismiss peasants':'Dismiss peasant');
     hide($('refund-worker'),!opening(s)||!refundableHire(l));
     // Keep the footer for warnings and pending orders. Per-action help belongs on the control.
-    const note=full?(max?'Full. Dismiss a troop or peasant.':houseNeed?'Build a house. Need '+houseNeed+'.':'Full. Build a house.'):
-      !size&&$('keep-note').hidden?PEASANT_COST+' gold reserved for your first hire.':
+    const note=full?(max?populationMessage(l):houseNeed?'Build a house. Need '+houseNeed+'.':'Full. Build a house.'):
+      budget<l.gold&&$('keep-note').hidden?PEASANT_COST+' gold reserved for your first hire.':
       transfers?transfers+(transfers===1?' worker switching':' workers switching')+' after delivery.':'';
     change($('crew-note'),note);
     hide($('crew-note').parentElement,!note&&$('refund-worker').hidden&&$('dismiss-worker').hidden);
@@ -215,7 +246,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
         'First load in '+Math.ceil(tripTicks(job,size)/10)+'s. Income rises to '+(plan.rate+plan.hire)+' '+job+'/min.');
       const {cost}=plan,locked=level>=l.keep;
       disable(up,!cost||locked||budget<cost.gold||l.lumber<cost.lumber);
-      const key=level+'/'+locked;
+      const key=level+'/'+locked+'/'+amount;
       if(up.dataset.state!==key){
         up.dataset.state=key;
         Array.from(row.querySelectorAll('.ranks i')).forEach((pip,k)=>pip.classList.toggle('lit',k<level));
@@ -235,7 +266,8 @@ export function initWorkforce({order,match,visit,confirmAction}){
         prices[1].classList.toggle('short',l.lumber<cost.lumber);
         const missing=need(cost,budget,l.lumber);
         hint(up,(locked?'Requires '+keepName(level+1)+'. ':missing?'Need '+missing+'. ':'')+
-          amount+' → '+(amount+INDUSTRY_BONUS)+' '+job+' per trip for each '+roles[i]+'.');
+          amount+' → '+(amount+INDUSTRY_BONUS)+' '+job+' per trip for each '+roles[i]+'.'+
+          (l.tradition==='runeworks'?' Rune Foundry also adds 2 '+jobs[1-i]+' per trip.':''));
       }else hint(up,'Maximum yield of '+amount+' '+job+' per trip.');
     }
   }
@@ -255,7 +287,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
       const amounts=(g,w)=>[g&&g+' gold',w&&w+' lumber'].filter(Boolean).join(' · ');
       const caption=drop&&s.muster.tick-drop.tick<12?'Delivered  +'+amounts(drop.gold,drop.lumber):
         gold||lumber?'Returning  ·  '+amounts(gold,lumber):
-        !size?'Hire a peasant · '+PEASANT_COST+' gold':'';
+        !size&&used<limit?'Hire a peasant · '+PEASANT_COST+' gold':'';
       if($('preview-label').textContent!==caption)$('preview-label').textContent=caption;
     }
     for(const [i,job] of jobs.entries()){
@@ -277,7 +309,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
       }
     }
     if($('keep-panel').open)refreshKeep();
-    const key=[l.gold,l.lumber,workers(l,'gold'),size,atBase,l.industry.gold,l.industry.lumber,used,limit].join('/');
+    const key=[l.gold,l.lumber,l.tradition,loadSize(l,'gold'),loadSize(l,'lumber'),workers(l,'gold'),size,atBase,l.industry.gold,l.industry.lumber,used,limit].join('/');
     if(key===previous)return;
     previous=key;
     controls.atBase=atBase;
@@ -301,7 +333,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
       const label=n+' '+(i?'cutter':'miner')+(n===1?'':'s');
       change(button.querySelector('.production b span'),n);
       button.classList.toggle('unstaffed',n===0);
-      const action=!size?'Hire a '+roles[i]+' at the keep for '+PEASANT_COST+' gold.':
+      const action=!size&&used===limit?populationMessage(l):!size?'Hire a '+roles[i]+' at the keep for '+PEASANT_COST+' gold.':
         n===size?'All peasants assigned here.':'Move one peasant here after their next delivery.';
       const info=label+' · +'+loadSize(l,job)+' '+job+' per trip. '+action;
       hint(site,info);

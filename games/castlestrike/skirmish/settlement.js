@@ -3,6 +3,7 @@ import { part, bake } from '../src/model-parts.js';
 import { figureMaterial } from '../src/unit-finish.js';
 import { miniature } from '../src/figure-view.js';
 import { works } from './board.js';
+import { houses, buildHall, dress, sunCrest } from './landmarks.js';
 
 const sides=[-1,1],quarter=Math.PI/4;
 const iron='#322c3c',shade='#736773',stone='#b3a391',ivory='#eddbb6',oak='#663b27',wood='#ba7740';
@@ -279,19 +280,37 @@ function astrolabe(p){
 // Use the castle's single-pass finish for gilding and lit windows. Bake each
 // design once, and share the static geometry across all six districts.
 const material=figureMaterial(),designs=new Map();
-function design(id,build){
+function design(id,build,faction){
   if(!designs.has(id)){
     const p=[];
     build(p);
+    const style=houses[faction];
     designs.set(id,bake(p,({color})=>({
-      metal:color===gold||color===brass?1:0,
-      light:color===crystal||color===amber||color===fire?1.18:0,
+      metal:color===gold||color===brass||color===style?.edge?1:0,
+      light:color===crystal||color===amber||color===fire||color===style?.light?1.18:0,
     })));
   }
   return designs.get(id);
 }
 
-const keepDesign=(roof,trim,level)=>design(roof.tile+trim+level,p=>hall(p,level,trim,roof));
+function keepDesign(roof,trim,level,faction){
+  if(!faction)return design(roof.tile+trim+level,p=>hall(p,level,trim,roof));
+  return design(faction+level,p=>{
+    if(faction==='alliance'){
+      hall(p,level,gold,west);
+      sunCrest(p,level);
+    }
+    else buildHall(p,faction,level,standardHeight[level]);
+  },faction);
+}
+
+const workshops={armory,academy,forgeSite,academySite,astrolabe};
+function workshop(key,faction){
+  return design(key+(faction||''),p=>{
+    if(key!=='astrolabe'||!faction||faction==='alliance')workshops[key](p);
+    if(faction)dress(p,faction,key);
+  },faction);
+}
 
 // Only the cloth moves. Each district reuses one small strip for all tiers.
 const silk=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
@@ -335,8 +354,8 @@ function standard(trim){
 }
 
 // Frame the same model on the Keep panel, including the height of each tier.
-export function paintKeep(canvas,level,trim='#59c6ff'){
-  const model=new THREE.Mesh(keepDesign(west,trim,level),material);
+export function paintKeep(canvas,level,trim='#59c6ff',faction){
+  const model=new THREE.Mesh(keepDesign(west,trim,level,faction),material);
   const {flag,fly}=standard(trim);
   fly(level,0);
   model.add(flag);
@@ -346,27 +365,30 @@ export function paintKeep(canvas,level,trim='#59c6ff'){
   miniature(canvas,true)(model,0,scale,canvas.height/2+scale*(max.y+min.y)/2);
 }
 
+const empty=new THREE.BufferGeometry();
 export function settlement(scene,camp,trim,sites=works){
   const eastBank=camp.x>0,roof=eastBank?east:west;
-  const model=(key,geometry)=>{
-    const mesh=new THREE.Mesh(geometry,material),{x,z}=sites[key];
+  const model=key=>{
+    const mesh=new THREE.Mesh(empty,material),{x,z}=sites[key];
     mesh.position.set(eastBank?-x:x,0,camp.z+z);
     mesh.castShadow=mesh.receiveShadow=true;
     if(sites!==works)mesh.scale.setScalar(key==='hall'?1.5:1.28);
     scene.add(mesh);return mesh;
   };
-  const halls=[1,2,3].map(n=>keepDesign(roof,trim,n));
-  const keepModel=model('hall',halls[0]),{flag,fly}=standard(trim);
+  const keepModel=model('hall'),{flag,fly}=standard(trim);
   keepModel.add(flag);
-  const smith=model('armory',design('armory',armory)),school=model('academy',design('academy',academy));
-  const forgePlot=model('armory',design('forgeSite',forgeSite));
-  const schoolPlot=model('academy',design('academySite',academySite));
-  const gem=model('academy',design('astrolabe',astrolabe));
-  return (keep,t)=>{
-    keepModel.geometry=halls[keep-1];
+  const smith=model('armory'),school=model('academy'),gem=model('academy');
+  let tier,style;
+  return (keep,t,faction)=>{
+    if(keep!==tier||faction!==style){
+      tier=keep;style=faction;
+      keepModel.geometry=keepDesign(roof,trim,keep,faction);
+      smith.geometry=workshop(keep>=2?'armory':'forgeSite',faction);
+      school.geometry=workshop(keep>=3?'academy':'academySite',faction);
+      gem.visible=keep>=3;
+      if(gem.visible)gem.geometry=workshop('astrolabe',faction);
+    }
     fly(keep,t);
-    forgePlot.visible=!(smith.visible=keep>=2);
-    schoolPlot.visible=!(school.visible=gem.visible=keep>=3);
     gem.position.y=5.73*gem.scale.y+.23*Math.sin(2*t);
     gem.rotation.y=t;
   };

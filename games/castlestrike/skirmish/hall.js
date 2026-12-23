@@ -15,6 +15,17 @@ const icon=faction=>portrait(TROOPS[faction]?.find(u=>u.hero).id||TROOPS.allianc
 // to the custom battle setup on the vs AI tab, so the row moves between them.
 export function initModes(onMode){
   const tabs=[$('mode-online'),$('mode-ai')];
+  const custom=$('custom');
+  function factionTitle(){
+    const ladder=$('menu').dataset.opponents==='ai'&&!custom.open;
+    $('faction-title').textContent=ladder?'Explore factions':'Choose your faction';
+  }
+  custom.addEventListener('toggle',()=>{
+    factionTitle();
+    if(custom.open&&!$('ranked-ai').hidden&&$('menu').dataset.opponents==='ai'){
+      $('new').scrollIntoView({block:'nearest'});
+    }
+  });
   function choose(mode,focus=false){
     for(const tab of tabs){
       const on=tab.id==='mode-'+mode;
@@ -24,6 +35,7 @@ export function initModes(onMode){
       if(on&&focus)tab.focus();
     }
     $('menu').dataset.opponents=mode;
+    factionTitle();
     if(mode==='ai')$('allies').before($('sizes'));
     else $('online-mode').before($('sizes'));
     onMode(mode);
@@ -34,7 +46,7 @@ export function initModes(onMode){
     tab.onkeydown=e=>{
       if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
       e.preventDefault();
-      choose(tab.id==='mode-online'?'ai':'online',true);
+      choose(e.key==='Home'?'online':e.key==='End'?'ai':tab.id==='mode-online'?'ai':'online',true);
     };
   }
   let saved;

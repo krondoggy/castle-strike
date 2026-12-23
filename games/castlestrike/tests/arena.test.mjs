@@ -163,7 +163,7 @@ test('both captains must ready, then only valid, server-timestamped orders enter
   const cmd = {type:'hire',job:'gold'};
   await b('order',{id,cmd,tick:6000,seat:0});
   wait(255);
-  const guard = {type:'recruit',slot:0,id:'footman'};
+  const guard = {type:'recruit',slot:99,id:'footman'};
   const partial = await a('order',{id,cmd:guard,after:1});
   assert.deepEqual(partial.orders,[{seat:0,tick:2,cmd:guard}]);
   wait(35000);
