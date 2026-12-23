@@ -37,7 +37,7 @@ import { initBridgeDuel } from './duel-ui.js';
 import { LEGEND } from '../src/legends.js';
 import { AI_TIERS } from './ai-tiers.js';
 import { chooseTier } from './tier-ladder.js';
-import { BRIDGE_GUNS, challengeOptions, opponentText, encounter } from './campaign.js';
+import { BRIDGE_GUNS, challengeOptions, opponentText, encounter, trialMet, rivalCount } from './campaign.js';
 import { createMastery } from './mastery-ui.js';
 import { initFormationLibrary } from './formation-library-ui.js';
 import { createPlayback } from './replay-ui.js';
@@ -545,7 +545,7 @@ function briefing({army,format,opponent,solo,matched,begin,cancel,custom=false})
     button.onclick=()=>{plan=previewOrders(army,button.dataset.plan);};
   }
   $('brief-timing').textContent='First wave in '+WAVE/10+'s · Your army marches every '+format*WAVE/10+'s';
-  $('brief-status').textContent=solo?'Ranked vs AI. Leaving the battle counts as a loss.':
+  $('brief-status').textContent=solo?solo+'. Leaving the battle counts as a loss.':
     matched?'Match found. Press Ready within 45 seconds.':
     opponent?'The clock starts when every commander is ready.':'';
   $('begin').disabled=$('brief-back').disabled=false;
@@ -633,7 +633,7 @@ const multiplayer={
     if(match.solo)names[3]=opponent;
     for(const p of players)names[p.seat]=p.name;
     names[seat]=username;
-    names.forEach((n,i)=>{NAMES[seatInView(i,seat,size)]=n.replace(/[^a-zA-Z0-9_]/g,'');});
+    names.forEach((n,i)=>{NAMES[seatInView(i,seat,size)]=n.replace(/[^a-zA-Z0-9_ ]/g,'');});
     shownAway=[];
     enter(match);
   },
@@ -1502,7 +1502,8 @@ function conclude() {
   if(s.muster.practice)$('reason').textContent='Practice · '+s.muster.practice+' · No rewards';
   else{
     if(campaignBattle)nextRung=climb.complete(s);
-    mastery?.complete(game,campaignBattle?climb.reward:undefined);
+    mastery?.complete(game,campaignBattle?climb.reward:game.solo?
+      {firstClear:game.result.first,allFactions:game.result.sweep,emperorFeat:trialMet(s,game.tier)}:undefined);
   }
   cinema?.finish(game);
   if(game.online){
@@ -1511,6 +1512,13 @@ function conclude() {
     $('reason').textContent=reason+' '+(game.friendly?'Friendly battle · Unranked':winner===null?'Unrated.':
       rating+(game.solo?' vs AI rating':' Elo')+' ('+(delta>0?'+':'')+delta+')');
     // A win that opens the next ranked AI tier gets its own banner.
+    const {first,sweep,me}=game.result;
+    if(first){
+      const mark=document.createElement('strong');
+      mark.className='unlock';
+      mark.textContent=NAMES[3]+' beaten · '+(sweep?'All six ':rivalCount(me.ai.beaten[game.tier])+' of 6 ')+AI_TIERS[game.tier].name+' rivals';
+      $('reason').append(mark);
+    }
     if(game.result.unlocked){
       const tier=AI_TIERS.findIndex(t=>t.name===game.result.unlocked);
       if(game.solo&&tier>=0)chooseTier(tier);

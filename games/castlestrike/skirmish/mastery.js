@@ -22,7 +22,7 @@ export const honors=[
   ['streak','Unstoppable','Win three battles in a row.'],
   ['six','High Marshal','Win with all six factions.'],
   ['sweep','Crown Collector','Defeat every rival in a single tier.'],
-  ['emperor','Kingslayer','Defeat an Emperor on the local ladder.'],
+  ['emperor','Kingslayer','Defeat an Emperor on the AI ladder.'],
   ['feat','The Undying','Complete an Emperor challenge.'],
 ].map(([id,name,goal])=>({id,name,goal}));
 
@@ -82,8 +82,10 @@ export function earn(p,game,bonus){
   const won=s.status==='victory',h=p.houses[s.faction],record=m.ledger?.rows[0];
   const marches=m.leaders[0].sent;
   // No surrender/idle farming. Require participation on the road, unless
-  // the player finished a local ladder objective.
-  const ladder=m.campaign!==undefined&&!game.online;
+  // the player finished a ladder objective.
+  const ranked=!!game.online&&!!game.solo,ladder=ranked||m.campaign!==undefined&&!game.online;
+  // The arena remembers beaten rivals, but not the Emperor challenges.
+  if(ranked&&p.honors.includes('feat'))bonus={...bonus,emperorFeat:false};
   if(!marches&&!(won&&ladder))return;
   const before=commanderLevel(p.xp),rank=masteryRank(h.xp);
   const extra=won&&ladder?encounterBonus(bonus):0;
@@ -98,7 +100,7 @@ export function earn(p,game,bonus){
     victor:won,wall:won&&s.structures.filter(t=>t.team==='player'&&t.kind==='tower'&&t.hp>0).length===4,
     healer:record?.healing>=2500,engine:record?.units[LEGEND[s.faction].id]?.casts?.[0]>0,
     streak:p.streak>=3,six:FACTION.every(f=>p.houses[f].wins>0),
-    sweep:won&&ladder&&bonus?.allFactions,emperor:won&&ladder&&m.campaign===5,feat:won&&ladder&&bonus?.emperorFeat,
+    sweep:won&&ladder&&bonus?.allFactions,emperor:won&&ladder&&(ranked?game.tier:m.campaign)===5,feat:won&&ladder&&bonus?.emperorFeat,
   };
   const awards=honors.filter(h=>criteria[h.id]&&!p.honors.includes(h.id));
   p.honors.push(...awards.map(a=>a.id));
