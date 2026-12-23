@@ -626,7 +626,6 @@ test('a friend lobby seats two players, keeps their factions and never touches r
   const joined = await b('join',{id,faction:'storm'});
   assert.deepEqual(joined.party.members.map(m => [m.name,m.faction]),[['Atlas','storm'],['Bea','storm']]);
   await other('signup',{name:'Cee',avatar:'oath'});
-  await other('join',{id,faction:'oath'},409);
   await other('party',{id},404);
   await b('arrange',{id,teamSize:2},403);
   await b('launch',{id},403);
@@ -670,4 +669,94 @@ test('a friend lobby waits ten minutes, passes to the next host and closes when 
   wait(600000);
   await b('lobby');
   await b('party',{id:second.party.id},404);
+});
+
+// Seats four friends in one lobby: Atlas and Cee against Bea and Dov.
+async function foursome(t) {
+  const kit = await setup(t), {a,b,other:c} = kit, d = kit.client();
+  await c('signup',{name:'Cee',avatar:'oath'});
+  await d('signup',{name:'Dov',avatar:'grove'});
+  const {party:{id}} = await a('host',{teamSize:1,faction:'storm'});
+  await b('join',{id,faction:'undead'});
+  await c('join',{id,faction:'oath'});
+  const {party} = await d('join',{id,faction:'storm'});
+  return {...kit,c,d,id,party};
+}
+
+test('a friend lobby grows with its players, who pick their own side', async t => {
+  const {a,b,c,d,client,id,party} = await foursome(t);
+  assert.equal(party.teamSize,2);
+  assert.deepEqual(party.members.map(m => [m.name,m.side]),[['Atlas',0],['Bea',1],['Cee',0],['Dov',1]]);
+  await a('arrange',{id,teamSize:1},409);
+  await b('arrange',{id,side:0},409);
+  await b('arrange',{id,side:2},400);
+  await a('arrange',{id,teamSize:3});
+  assert.deepEqual((await b('arrange',{id,side:0})).party.members.map(m => m.side),[0,0,0,1]);
+  // Shrinking the battle moves whoever no longer fits.
+  assert.deepEqual((await a('arrange',{id,teamSize:2})).party.members.map(m => m.side),[0,0,1,1]);
+  for (const name of ['Eve','Fin','Gus']) {
+    const p = client();
+    await p('signup',{name,avatar:'horde'});
+    await p('join',{id,faction:'horde'},name === 'Gus' ? 409 : 200);
+  }
+  await b('leave',{id}); await c('leave',{id}); await d('leave',{id});
+});
+
+test('friends share a team, each leading their own army with their own faction', async t => {
+  const {a,b,c,d,id,wait} = await foursome(t);
+  const {match} = await a('launch',{id});
+  for (const p of [a,b,c]) assert.equal((await p('ready',{id:match.id})).phase,'waiting');
+  assert.deepEqual((await a('sync',{id:match.id})).players.map(p => [p.name,p.seat,p.ready]),
+    [['Atlas',0,true],['Cee',1,true],['Bea',3,true],['Dov',4,false]]);
+  await d('ready',{id:match.id});
+  const start = await c('sync',{id:match.id});
+  assert.deepEqual([start.seat,start.opponent],[1,'Bea and Dov']);
+  const clients = await Promise.all([a,b,c,d].map(async p => replica(await p('sync',{id:match.id}))));
+  assert.deepEqual(clients.map(v => v.state.faction),['storm','undead','oath','storm']);
+  await c('order',{id:match.id,cmd:{type:'hire',job:'gold'}});
+  wait(3000);
+  for (const [i,p] of [a,b,c,d].entries()) clients[i].sync(await p('sync',{id:match.id,after:clients[i].offset}));
+  assert.deepEqual(clients.map(v => v.state.muster.leaders[0].peasants.length),[0,0,1,0]);
+  // A teammate's castle falls or stands with yours.
+  await d('resign',{id:match.id});
+  await b('resign',{id:match.id});
+  const won = await c('sync',{id:match.id});
+  assert.deepEqual([won.phase,won.winner,won.delta],['finished',0,0]);
+});
+
+test('the AI covers for a missing teammate and gives the army back', async t => {
+  const {a,b,c,d,id,wait} = await foursome(t);
+  const {match} = await a('launch',{id}), live = {id:match.id};
+  for (const p of [a,b,c,d]) await p('ready',live);
+  const client = replica(await a('sync',live));
+  const poll = async () => client.sync(await a('sync',{...live,after:client.offset}));
+  for (let i = 0; i < 9; i++) { wait(10000); await poll(); await b('sync',live); await d('sync',live); }
+  assert.deepEqual(client.state.muster.away,[1]);
+  assert.ok(client.state.muster.leaders[1].slots.some(Boolean),'the AI recruits for Cee');
+  const back = replica(await c('sync',live));
+  assert.equal(back.state.muster.away,undefined);
+  await c('order',{...live,cmd:{type:'sell',slot:back.state.muster.leaders[0].slots.findIndex(Boolean)}});
+  await poll();
+  assert.equal(client.state.muster.away,undefined);
+  // Leaving on purpose hands the army over for good and frees the player.
+  const quit = await c('resign',live);
+  assert.deepEqual([quit.phase,quit.winner],['cancelled',null]);
+  assert.equal((await c('sync',live)).phase,'cancelled');
+  await c('order',{...live,cmd:{type:'hire',job:'gold'}},409);
+  assert.equal((await c('party',{id})).match,null);
+  assert.equal((await a('sync',live)).phase,'playing');
+  // The last player on a side still forfeits.
+  await a('resign',live);
+  assert.equal((await b('sync',live)).winner,3);
+});
+
+test('friends can team up against the AI', async t => {
+  const {a,b} = await setup(t);
+  const {party:{id}} = await a('host',{teamSize:2,faction:'storm'});
+  await b('join',{id,faction:'grove'});
+  await a('arrange',{id,side:1});
+  const {match} = await a('launch',{id});
+  await a('ready',{id:match.id});
+  const live = await b('ready',{id:match.id});
+  assert.deepEqual([live.humans,live.opponent,live.faction,live.allies[0]],[[0,1],'the AI','storm','grove']);
 });

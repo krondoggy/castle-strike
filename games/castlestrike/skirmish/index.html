@@ -134,11 +134,14 @@
     </section>
   </main>
   <section id="menu" aria-label="Battle setup">
-    <div class="corner">
-      <button class="icon preferences" data-icon="settings" title="Battle effects" aria-label="Battle effects"></button>
-      <button class="icon help" aria-label="How to play" title="How to play">?</button>
-      <button class="icon sound" aria-label="Sound" title="Toggle sound"></button>
-    </div>
+    <header class="menu-top">
+      <p id="alpha"><b>Early alpha</b> <span>Real account creation isn’t live yet. Commanders are test accounts, saved only in this browser.</span></p>
+      <div class="corner">
+        <button class="icon preferences" data-icon="settings" title="Battle effects" aria-label="Battle effects"></button>
+        <button class="icon help" aria-label="How to play" title="How to play">?</button>
+        <button class="icon sound" aria-label="Sound" title="Toggle sound"></button>
+      </div>
+    </header>
     <div class="embers" aria-hidden="true"></div>
     <div class="council">
       <h1>Castle Strike</h1>
@@ -176,7 +179,7 @@
           <p id="online-note"></p>
           <div class="commission">
             <button id="online" class="gold" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span>Find a match</span></button>
-            <button id="invite" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2M19 6v8m-4-4h8"/></svg><span>Play with a friend</span></button>
+            <button id="invite" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2M19 6v8m-4-4h8"/></svg><span>Play with friends</span></button>
           </div>
         </div>
         <div id="ai-mode" role="tabpanel" aria-labelledby="mode-ai" hidden>
@@ -325,12 +328,12 @@
   <dialog id="party" aria-labelledby="party-title">
     <header>
       <button class="icon close" aria-label="Leave lobby">×</button>
-      <div class="eyebrow" id="party-mode">Unranked</div><h2 id="party-title">Play with a friend</h2>
+      <div class="eyebrow" id="party-mode">Unranked</div><h2 id="party-title">Play with friends</h2>
     </header>
     <div id="party-content" hidden>
-      <ul id="party-seats" aria-live="polite"></ul>
+      <div id="party-seats" aria-live="polite"></div>
       <div id="party-share">
-        <label for="party-link">Send this link to your friend</label>
+        <label for="party-link">Send this link to up to five friends</label>
         <div class="party-send"><input id="party-link" readonly><button id="party-copy">Copy link</button></div>
       </div>
       <div class="party-setup">
@@ -374,7 +377,7 @@
     </form>
     <section id="friend-wait" hidden>
       <div id="friend-share">
-        <label for="friend-link">Send this link to your friend</label>
+        <label for="friend-link">Send this link to up to five friends</label>
         <input id="friend-link" readonly>
         <button class="gold" id="friend-copy">Copy link</button>
       </div>
