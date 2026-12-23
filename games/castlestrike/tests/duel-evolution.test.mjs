@@ -109,7 +109,7 @@ test('Live ultimates require training even after warmup, including for bots, mir
 test('New duels stretch every recharge and allow one spell per recovery, with dash and basic attacks free',()=>{
   const {s,d,a,b}=arena({laneTraining:true,duelPacing:true,build:[1,1,1,3,1]});
   const kit=fighterKit(a),old=fighterKit({unitId:a.unitId,build:a.build});
-  for(const [k,pace] of Object.entries(PACE))assert.equal(kit[k].cooldown,Math.round(old[k].cooldown*pace),k);
+  for(const [k,pace] of Object.entries(PACE))assert.equal(kit[k].cooldown,k==='r'?Math.round(DUEL_SKILLS.aurelia.r.cooldown*.4)*pace:Math.round(old[k].cooldown*pace),k);
   assert.equal(kit.interval,old.interval);
   run(d,d.start+kit.r.warmup);
   place(a,-3,0);place(b,3,0);a.cd.basic=1;

@@ -23,7 +23,7 @@ const spec=[
   node('Invoker','Reduce basic spell cooldowns by 12%.'),
 ];
 const legendary=[
-  node('First strike','Use your lane ultimate after 2 attacks. Duel ultimate cooldown drops by 30%.'),
+  node('First strike','Use your lane ultimate after 2 attacks. Duel ultimate cooldown drops by 60%.'),
   node('Second wind','Casting your ultimate also heals you for 55 HP in a duel or 65 in lane.'),
   node('War cry','Casting your ultimate rallies you for 4s, speeding up your attacks.'),
 ];
@@ -125,7 +125,9 @@ export function fighterKit(f){
     const alt=ALTERNATES[id];
     k.r={...alt,text:describeUltimate(alt),cooldown:r.cooldown,warmup:r.warmup};
   }
-  if(b[4]===1)k.r.cooldown=Math.round(r.cooldown*.7);
+  // Paced ultimates start at twice the length. A smaller cut would rarely
+  // earn a second cast before the duel ends.
+  if(b[4]===1)k.r.cooldown=Math.round(r.cooldown*(f.paced?.4:.7));
   if(b[4]===2)k.r.selfHeal=(k.r.selfHeal||0)+55;
   if(b[4]===3)k.r.selfRally=Math.max(40,k.r.selfRally||0);
   if(b[4])k.r.text+=' '+legendary[b[4]-1].name+'.';
