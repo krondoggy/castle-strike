@@ -107,6 +107,9 @@ export function createArena({
   pick = list => list[randomBytes(1)[0] % list.length],
   // Runs a battle. Tests pass one with a known ending.
   simulate = teams,
+  // New battles use Direct Strike rules. Battles saved before them carry on
+  // under their own, and their tests turn this off.
+  direct = true,
   // Behind a proxy every request arrives from the proxy's address. Name the
   // one header that proxy always overwrites (Fly-Client-IP on Fly.io), never
   // a client-supplied list such as X-Forwarded-For.
@@ -358,7 +361,7 @@ export function createArena({
   function open(setup, time) {
     const seats = setup.players.map(() => 0);
     const m = {
-      id:randomId(), seed:randomBytes(4).readUInt32LE(), ...setup,
+      id:randomId(), seed:randomBytes(4).readUInt32LE(), direct, ...setup,
       ready:seats.map(() => false), gone:seats.map(() => ''), seen:seats.map(() => time), created:time,
       phase:'waiting', winner:null, reason:'', orders:[], inputs:createInputs(seats.length), counts:[...seats], tick:0, delta:[...seats],
     };
@@ -620,7 +623,7 @@ export function createArena({
       m.ready[index] = true;
       if (m.ready.every(Boolean)) {
         const {teamSize,faction,opponentFaction,allies,rivals,seed,humans,difficulty,edge} = m;
-        m.game = simulate({frontier:true, humans, difficulty, edge, teamSize, faction, opponentFaction, allies, rivals, seed});
+        m.game = simulate({frontier:true, direct:m.direct, humans, difficulty, edge, teamSize, faction, opponentFaction, allies, rivals, seed});
         m.phase = 'playing';
         m.hold = createHold(pregame, m.players, time);
         m.started = m.hold.start;
@@ -665,7 +668,7 @@ export function createArena({
     const {phase, winner, reason} = left() ? {phase:'cancelled', winner:null, reason:'You left the battle. The AI leads your army now.'} : m;
     return {
       id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, matched:!!m.queued, friendly:!!m.party, humans, difficulty, edge, tier,
-      faction, opponentFaction, allies, rivals, seed, tick,
+      faction, opponentFaction, allies, rivals, seed, tick, direct:!!m.direct,
       players:m.players.map((v, i) => ({name:v.name, seat:humans[i], ready:m.ready[i]})),
       inputs:inputReport(m.inputs, index),
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,

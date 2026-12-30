@@ -1,4 +1,5 @@
 import { CARDS, covered, pack, screens } from './armies.js';
+import { isDirect, TOWN_BONUS } from './direct.js';
 export { FEAST, SANCTUARY } from './armies.js';
 
 // The choice belongs to one commander. Military bonuses are copied to
@@ -29,6 +30,7 @@ export const TRADITIONS={
     {id:'pilgrims',name:'Pilgrim Road',icon:'crown',text:'Each hero or Rank III troop in formation adds 1 to both types of load, up to 4. Each troop counts once.'},
   ],
 };
+export const traditionText=(t,l)=>isDirect(l)&&TOWN_BONUS[t.id]||t.text;
 export const tradition=(faction,id)=>id&&TRADITIONS[faction]?.find(t=>t.id===id);
 export const RAGE_STEP=.04;
 export const rageBonus=hits=>Math.min(5,Math.max(0,hits))*RAGE_STEP;
@@ -41,6 +43,7 @@ export function validTradition(l,allowed){
 }
 
 export function loadBonus(l,job){
+  if(isDirect(l))return 0;
   const gold=job==='gold';
   switch(l.tradition){
     case 'guild':return gold?Math.min(4,l.houses):0;

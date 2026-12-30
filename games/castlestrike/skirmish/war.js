@@ -38,7 +38,8 @@ import { initBridgeDuel } from './duel-ui.js';
 import { LEGEND } from '../src/legends.js';
 import { AI_TIERS } from './ai-tiers.js';
 import { chooseTier } from './tier-ladder.js';
-import { BRIDGE_GUNS, challengeOptions, opponentText, encounter, trialMet, rivalCount } from './campaign.js';
+import { CROSSING_INCOME, MINE_INCOME, HERO_COST, isDirect } from './direct.js';
+import { gunsAt, challengeOptions, opponentText, encounter, trialMet, rivalCount } from './campaign.js';
 import { createMastery } from './mastery-ui.js';
 import { initFormationLibrary } from './formation-library-ui.js';
 import { createPlayback } from './replay-ui.js';
@@ -60,8 +61,8 @@ import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile, placementHint } from
 import { initBook, portrait, factionButton, card, description, updateInspection } from './cards.js';
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
-  KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, firstWave, teams, teamSize, resume, price, unlock, isDuelWave,
-  KEEP_X, CAMPS, keepName, nextPair, marchPair, timeToTurn, factionOf, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
+  KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, firstWave, teams, teamSize, resume, price, unlock, duelAt,
+  KEEP_X, CAMPS, keepName, nextPair, marchPair, timeToTurn, factionOf, refund, fullRefund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
 } from './lineup.js';
 
 import { seatInView } from './perspective.js';
@@ -86,7 +87,7 @@ document.body.classList.toggle('frontier',frontier);
 if(frontier){
   $('tip').innerHTML='<span class="starting-facts">'+
     '<span data-icon-fact="house">'+HOUSE_SIZE+' places</span>'+
-    '<span data-icon-fact="coin">Peasant '+PEASANT_COST+'g</span>'+
+    '<span data-icon-fact="coin">50 gold every 10s</span>'+
     '<span data-icon-fact="flag">First wave '+FIRST_WAVE+'s</span></span>';
   $('turn-guide').innerHTML='Your army marches after <b>'+FIRST_WAVE+'s</b>.';
 }
@@ -418,7 +419,7 @@ const library=frontier?initFormationLibrary({
 }):null;
 $('war-archive').hidden=!frontier;
 $('heroes-menu').onclick=()=>heroes?.open(TROOPS[faction].find(d=>d.hero).id);
-let lastBoard,defenses;
+let lastBoard,defenses,shownKeep=null;
 function roster(s){
   const l=s.muster.leaders[0],root=$('roster');
   const deck=frontier?[...armyDeck(l),LEGEND[s.faction]]:TROOPS[s.faction];
@@ -428,7 +429,7 @@ function roster(s){
     const d=UNIT_MAP[node.dataset.unit];
     node.dataset.hint=d.name+' · '+d.job+'\n'+d.ability+' · '+d.text+(d.legendary?'\nOne per commander. A survivor stays in battle until defeated.':'');
     if(s.muster.heroDraft&&d.hero&&!l.heroChoice){
-      node.dataset.hint='Choose one of five heroes for free when wave 5 marches.';
+      node.dataset.hint=s.muster.direct?'Hire one of five heroes for '+HERO_COST+' gold.':'Choose one of five heroes for free when wave 5 marches.';
       node.querySelector('b').textContent='Heroes';
     }
   }
@@ -462,7 +463,7 @@ function enter(match){
   $('menu').hidden=true;$('arena').inert=false;
   $('message').hidden=$('inspection').hidden=$('wave-flash').hidden=true;
   selected=recruit=inspected=hover=null;
-  shownWave=s.wave;paid=frontier?s.muster.leaders[0].delivery?.tick:Math.floor(s.muster.tick/100);
+  shownKeep=null;shownWave=s.wave;paid=frontier?s.muster.leaders[0].delivery?.tick:Math.floor(s.muster.tick/100);
   prepareField(s);
   $('arena').dataset.house=s.faction;
   for(const team of SIDES){
@@ -527,21 +528,21 @@ function prepareField(s){
   field.tokens=$('tokens').getAttribute('aria-pressed')==='true';
   budget.reset();
   field.selected=null;field.dust=[];field.applyBudget();
+  document.body.classList.toggle('direct',!!s.muster.direct);
   const planning=beforeMarch(s);
   field.view(planning,true,!planning&&field.viewWidth>=700,0,frontier&&planning&&!s.muster.leaders[0].slots.some(Boolean));
   if(!planning&&s.status==='playing')field.follow(s);
 }
 function previewOrders(army,choice){
-  const plan=openingPlan(army,choice);
+  const plan=openingPlan(army,choice,true);
   const {guard,ranged}=plan;
   // Without an opening there is nothing to preview. The instructions come later.
   $('opening-preview').hidden=!guard;
   for(const b of all('#opening-orders button'))b.setAttribute('aria-pressed',String(b.dataset.plan===choice));
   $('plan-cost').textContent=guard?'Spend '+plan.gold+' gold at the start.':
     'Start with your full treasury and give every order yourself.';
-  $('brief-crew').textContent=!guard?'Hire a miner':ranged?'1 miner':'1 miner + 1 woodcutter';
-  $('crew-orders').textContent=!guard?'Open your keep and spend '+PEASANT_COST+' gold. Add a woodcutter for lumber.':
-    ranged?'Gold comes first. Hire a woodcutter later or switch jobs at the keep.':'Both start gathering immediately. Add miners to fund your next wave.';
+  $('brief-crew').textContent=ranged?'Save your gold':'1 gold mine';
+  $('crew-orders').textContent=ranged?'Build your first gold mine once the line holds.':'It adds '+MINE_INCOME+' gold every 10 seconds for the rest of the battle.';
   $('brief-line').textContent=!guard?'Build your formation':guard.name+(ranged?' + '+ranged.name:'');
   $('brief-unit').innerHTML=portrait((guard||TROOPS[army][0]).id)+(ranged?portrait(ranged.id):'');
   $('troop-orders').textContent=!guard?'Pick a card and tap open ground. Place guards on the right and ranged troops behind them.':
@@ -559,7 +560,7 @@ async function warmBattlefield(army,format,current){
   await graphicsReady;
   await yieldToBrowser();
   if(!current())return;
-  const preview=teams({frontier:true,faction:army,teamSize:format}).state;
+  const preview=teams({frontier:true,direct:true,faction:army,teamSize:format}).state;
   prepareField(preview);
   await yieldToBrowser();
   if(current())await field.warm(preview,current);
@@ -608,7 +609,7 @@ function briefing({army,format,opponent,solo,matched,begin,cancel,custom=false})
 }
 function fresh(seed = crypto.getRandomValues(new Uint32Array(1))[0],allies=allyInputs.map(el=>el.value),rivals=rivalInputs.map(el=>el.value)) {
   const begin=plan=>{
-    const match=teams({faction,difficulty,seed,allies,rivals,frontier,teamSize:size});
+    const match=teams({faction,difficulty,seed,allies,rivals,frontier,direct:frontier,teamSize:size});
     for(const cmd of plan?.orders||[]){
       const result=match.command(cmd);
       if(!result.ok){$('brief-status').textContent=result.message;return;}
@@ -770,7 +771,7 @@ function order(type,params={},reversing=false){
   if(type==='recruit'||type==='sell'||type==='move'||type==='formation'||type==='hero')selected=recruit=null;
   hover=null;
   if(type!=='start')audio.play(({fortify:'upgrade',refit:'swap',hero:'upgrade',house:'upgrade',dismissPeasant:'select',keep:'upgrade',skill:'upgrade',forge:'upgrade',industry:'upgrade',mine:'mine',hire:'recruit',assign:'select',refundPeasant:'pay',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
-  if(type==='keep'&&frontier&&game.state.muster.leaders[0].keep===2)notify(game.state.muster.strongholds?'Keep II built · Traditions and Siege unlocked':'Keep II built · Choose a tradition at the Keep');
+  if(type==='keep'&&frontier&&!game.state.muster.direct&&game.state.muster.leaders[0].keep===2)notify(game.state.muster.strongholds?'Keep II built · Traditions and Siege unlocked':'Keep II built · Choose a tradition at the Keep');
   else if(['mine','sell','upgrade','keep','assign','tradition','talent','learn','formation','hero','tactic'].includes(type))notify(res.message);
   else if(frontier&&type==='recruit'&&UNIT_MAP[params.id].hero)notify('Hero recruited · Tap the hero card to choose talents');
   updateHud();save();return true;
@@ -890,7 +891,7 @@ $('path-list').onclick=e=>{
 $('dismiss').onclick=()=>{
   const slot=selected;
   if(me()[slot]?.id===game.state.muster.leaders[0].heroChoice)return;
-  if(beforeMarch(game.state))order('sell',{slot});
+  if(fullRefund(game.state,me()[slot]))order('sell',{slot});
   else{
     const wood=lumberRefund(game.state,me()[slot]);
     confirmAction('Dismiss '+UNIT_MAP[me()[slot].id].name+'?', 'Remove this troop from future waves for '+refund(game.state,me()[slot])+' gold'+(wood?' and '+wood+' lumber':'')+'.', 'Dismiss',()=>order('sell',{slot}));
@@ -1142,7 +1143,7 @@ function layout(){
 function waveFlash(s){
   const pair=marchPair(s);
   const flash=$('wave-flash');
-  if(s.muster.heroDraft&&!s.muster.practice&&isDuelWave(s.wave+1)){
+  if(duelAt(s.muster,s.wave+1)){
     flash.hidden=true;
     return;
   }
@@ -1156,8 +1157,8 @@ function waveFlash(s){
   const number=document.createElement('b');
   number.textContent='Wave '+s.wave;
   flash.replaceChildren(standard(pair),number,standard(pair+3));
-  if(s.muster.frontier&&s.muster.tick<BRIDGE_GUNS&&BRIDGE_GUNS-s.muster.tick<=WAVE)
-    flash.textContent='Hold the bridge · Siege guns in '+Math.ceil((BRIDGE_GUNS-s.muster.tick)/10)+'s';
+  if(s.muster.frontier&&s.muster.tick<gunsAt(s.muster)&&gunsAt(s.muster)-s.muster.tick<=WAVE)
+    flash.textContent='Hold the bridge · Siege guns in '+Math.ceil((gunsAt(s.muster)-s.muster.tick)/10)+'s';
   flash.hidden=false; clearTimeout(flashTimer);flashTimer=setTimeout(()=>flash.hidden=true,2350);
 }
 const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% speed',harvest:'In Soul Harvest range at launch',
@@ -1319,7 +1320,7 @@ function refreshRoster(leader,wave,board){
   const atLimit=full(leader);
   board.countdowns=[];
   const turnTicks=Math.round(timeToTurn(game.state)*10);
-  const pending=frontier&&!atLimit&&leader.peasants.length?forecast(leader,turnTicks):null;
+  const pending=frontier&&!atLimit&&(leader.peasants.length||isDirect(leader))?forecast(leader,turnTicks):null;
   for(const card of $('roster').children){
     const u=UNIT_MAP[card.dataset.unit],offer=u.hero&&game.state.muster.heroDraft;
     const lock=offer?!heroReady(game.state):unlock(u)>leader.keep;
@@ -1327,12 +1328,13 @@ function refreshRoster(leader,wave,board){
     const recruited=frontier&&u.hero&&max;
     if(offer&&!recruited){
       card.classList.toggle('locked',lock);
-      card.classList.toggle('poor',lock);
-      card.classList.toggle('hero-ready',!lock);
-      attr(card,'aria-label',lock?'Free hero when wave 5 marches':'Choose your free hero');
+      const direct=game.state.muster.direct;
+      card.classList.toggle('poor',lock||direct&&budget<HERO_COST);
+      card.classList.toggle('hero-ready',!lock&&!(direct&&budget<HERO_COST));
+      attr(card,'aria-label',lock?'Free hero when wave 5 marches':direct?'Hire a hero for '+HERO_COST+' gold':'Choose your free hero');
       attr(card,'aria-haspopup','dialog');
       setHTML(card.querySelector('.stats'),'Pick 1 of 5');
-      setHTML(card.querySelector('.purchase'),lock?'<i class="lock"></i>Wave 5':'Free ✦');
+      setHTML(card.querySelector('.purchase'),lock?'<i class="lock"></i>Wave 5':direct?'<span class="'+(budget<HERO_COST?'short':'')+'"><i class="coin"></i>'+HERO_COST+'</span>':'Free ✦');
       continue;
     }
     const level=u.hero&&leader.heroXp!==undefined?heroLevel(leader):undefined;
@@ -1391,14 +1393,19 @@ function updateHud(){
     shownWave=s.wave;waveFlash(s);
     audio.warmSignatures(s.units);
   }
+  if(m.direct&&shownKeep&&leaders[0].keep>shownKeep){
+    audio.play('upgrade');
+    notify(leaders[0].keep===2?'Keep II is ready · New troops, the Armory and a tradition':'Keep III is ready · New troops and the Academy');
+  }
+  shownKeep=leaders[0].keep;
   const payment=frontier?leaders[0].delivery?.tick:Math.floor(m.tick/100);
   if(payment!==paid){paid=payment;audio.play('pay');}
   const first=opening(s),eta=Math.ceil(timeToWave(s));
-  duel?.warn(m.heroDraft&&!m.practice&&!finished&&!m.interlude&&s.status==='playing'?s:null,eta);
+  duel?.warn(m.heroDraft&&!m.practice&&!m.direct&&!finished&&!m.interlude&&s.status==='playing'?s:null,eta);
   // The seal counts launched waves. While preparing, it previews wave one.
   changeText('wave-number',s.wave||1);
   changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':pregame?.active?'Battle in':first?'First wave':
-    m.heroDraft&&!m.practice&&isDuelWave(s.wave+1)?'Duel in':'Next in');
+    duelAt(m,s.wave+1)?'Duel in':'Next in');
   changeText('clock',prep?'Ready':finished?clock(s.time):clock(pregame?.active?pregame.seconds:eta));
   changeText('elapsed',clock(s.time));
   dayClock?.(s.time);
@@ -1475,7 +1482,7 @@ function updateHud(){
     const gateCount=gates.filter(g=>g.hp>0).length;
     const bank=k?'east':'west',liveCount=counts.slice(k*3,k*3+3).reduce((n,a)=>n+a,0);
     changeText(bank+'-count',liveCount+' '+(liveCount===1?'troop':'troops'));
-    changeText(bank+'-towers',towers.filter(t=>t.hp>0).length+'/4 towers');
+    changeText(bank+'-towers',towers.filter(t=>t.hp>0).length+'/'+towers.length+(towers.length===1?' tower':' towers'));
     const hp=panel.querySelector('.hp'),health=fmt(castle.hp);
     if(hp.textContent!==health)hp.textContent=health;
     const target=attacks[team];
@@ -1490,7 +1497,7 @@ function updateHud(){
     panel.querySelector('.track i').style.width=(100*castle.hp/castle.maxHp)+'%';
     const line=gates.length?[gates[0],...towers.slice(0,2),gates[1],...towers.slice(2)]:towers;
     setHTML(panel.querySelector('small'),line.map(t=>{
-      const gate=t.kind==='gate',name=(t.id.includes('inner')?'Inner':'Outer')+(gate?' gate':' tower');
+      const gate=t.kind==='gate',name=t.z===0&&!gate?'Tower':(t.id.includes('inner')?'Inner':'Outer')+(gate?' gate':' tower');
       const status=target===t?'hit':t.hp<=0?'fallen':'';
       return '<i class="'+(gate?'gate ':'')+status+'" title="'+name+' · '+fmt(t.hp)+' HP" style="--hp:'+100*t.hp/t.maxHp+'%"></i>';
     }).join('')+
@@ -1509,13 +1516,14 @@ function updateHud(){
     setHTML(camp,'<i class="crest '+factionOf(s,i)+'"></i>'+NAMES[i]+' <small>'+(prep?leaders[i].slots.filter(Boolean).length+' / '+CAPACITY:clock(Math.ceil(timeToTurn(s,i))))+'</small>');
   }
   hide($('crossing').querySelector('.track'),prep);
-  const crossing=contested?'Bridge contested':owner>0?'Allies +4 gold':owner<0?'Enemy +4 gold':
+  const bonus=m.direct?CROSSING_INCOME:4;
+  const crossing=contested&&!m.direct?'Bridge contested':owner>0?'Allies +'+bonus+' gold':owner<0?'Enemy +'+bonus+' gold':
     pressure>0?'Allies capturing':pressure<0?'Enemy capturing':'Bridge neutral';
-  const guns=frontier&&m.tick>=BRIDGE_GUNS;
+  const guns=frontier&&m.tick>=gunsAt(m);
   const battery=contested?'Guns contested':!owner?'Capture the guns':(owner>0?'Allied':'Enemy')+' guns · '+Math.ceil(timeToPay(s))+'s';
   changeText('owner',first||prep?teamSize(s)+' vs '+teamSize(s)+'  ·  King’s Crossing':guns?battery:crossing);
   const influence=$('influence').style;
-  influence.background=contested?'#e1bc75':s.control>0?'#6acbfa':'#f48265';
+  influence.background=contested&&!m.direct?'#e1bc75':s.control>0?'#6acbfa':'#f48265';
   influence.left=(50+Math.min(s.control,0)*50)+'%';
   influence.width=Math.abs(s.control)*50+'%';
   formation(s);layout();radar(s,field,owner);
@@ -1566,9 +1574,9 @@ function conclude() {
   $('numbers').innerHTML=[['Waves',s.wave],['Team kills',s.stats.kills],['Team losses',s.stats.losses]].map(([k,n])=>'<span><b>'+fmt(n)+'</b>'+k+'</span>').join('');
   $('debrief').innerHTML=SIDES.map((team,k)=>{
     const group=s.muster.leaders.slice(k*3,k*3+teamSize(s));
-    const towers=s.structures.filter(b=>b.team===team&&b.kind==='tower'&&b.hp>0).length;
+    const built=s.structures.filter(b=>b.team===team&&b.kind==='tower'),towers=built.filter(b=>b.hp>0).length;
     const gates=s.structures.filter(b=>b.team===team&&b.kind==='gate'&&b.hp>0).length;
-    return '<section><h3>'+(k?'East':'West')+' · '+towers+'/4 towers'+(s.muster.gates?' · '+gates+'/2 gates':'')+'</h3>'+group.map((l,n)=>{
+    return '<section><h3>'+(k?'East':'West')+' · '+towers+'/'+built.length+(built.length===1?' tower':' towers')+(s.muster.gates?' · '+gates+'/2 gates':'')+'</h3>'+group.map((l,n)=>{
       const i=k*3+n;
       return '<div><i class="crest '+l.faction+'"></i><span style="color:'+COLORS[i]+'">'+NAMES[i]+
         '<small>'+name(l.faction)+' · '+keepName(l.keep)+'</small></span><b>'+fmt(l.sent)+'</b></div>';

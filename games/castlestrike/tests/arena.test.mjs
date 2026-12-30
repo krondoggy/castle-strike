@@ -19,7 +19,7 @@ async function setup(t, options = {}) {
   const file = path.join(dir, 'arena.json');
   let time = 0;
   // Draw alliance, then the first other faction (horde), unless a test overrides it.
-  const start = () => createArena({file, now:() => time, pick:list => list[0], ...options});
+  const start = () => createArena({direct:false, file, now:() => time, pick:list => list[0], ...options});
   let arena = start();
   const server = createServer((req,res) => arena(req,res));
   // A long replay blocks this process. Don't drop the idle connection meanwhile.

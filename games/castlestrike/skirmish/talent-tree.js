@@ -86,7 +86,7 @@ export function createTalentTree({panel,match,owner,order,spells}){
       description=count?'Tap again to remove a talent.':'Try any talents in an unranked duel.';
     }else if(!mine){
       title='Hero preview';
-      description='Choose your hero at wave 5.';
+      description='Choose your hero.';
     }else if(learned){
       title=list[learned-1].name+' · Learned';
       description=early?'Active from wave '+data.wave+'.':'Applies on future marches and duels.';

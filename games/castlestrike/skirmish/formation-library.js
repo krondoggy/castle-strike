@@ -1,5 +1,6 @@
 import { CARDS, FACTION, ROSTERS, unlock } from './armies.js';
 import { CAPACITY, deploymentOrder, fits, isSlot, pointOf, canSwap } from './board.js';
+import { isDirect } from './direct.js';
 import { MAX_HOUSES, PEASANT_COST, lumberPrice, population, populationLimit } from './frontier.js';
 import { valueOf } from './ledger.js';
 import { validPath } from './veterans.js';
@@ -112,7 +113,7 @@ export function queueFormation(s,raw){
   requirePlan(m.frontier&&s.status==='playing'&&(m.humans.length===1||m.practice),'Use a local battle to rebuild.');
   requirePlan(m.leaders[0].faction===plan.faction,'This army belongs to another faction.');
   requirePlan(m.battlePlans||!plan.troops.some(p=>p.tactic),'Start a new Frontier game to use battle orders.');
-    requirePlan(m.strongholds||!plan.troops.some(p=>p.siegeKit),'Start a new Frontier game to use siege equipment.');
+    requirePlan(m.strongholds||m.direct||!plan.troops.some(p=>p.siegeKit),'Start a new Frontier game to use siege equipment.');
   m.blueprint={plan,paused:false};
 }
 
@@ -152,7 +153,7 @@ function nextOrder(l,plan,draft){
     if(unlock(CARDS[p.id])>l.keep)return {type:'keep'};
     const slot=slots[p.slot]?slots.indexOf(null):p.slot;
     const cmd={type:'recruit',id:p.id,slot};
-    if(p.siegeKit)cmd.siegeKit=p.siegeKit;
+    if(p.siegeKit&&!isDirect(l))cmd.siegeKit=p.siegeKit;
     if(p.point||slot!==p.slot)cmd.point=point;
     return cmd;
   }
@@ -205,15 +206,16 @@ export const buildMessage=m=>waiting.get(m.blueprint)?.message||'';
 
 export function practiceBattle(teams,faction,raw){
   const plan=normalize(raw);
-  const g=teams({faction,frontier:true,teamSize:1,opponentFaction:plan.faction,humans:[0,3],evolution:false,battlePlans:true});
+  const g=teams({faction,frontier:true,direct:true,teamSize:1,opponentFaction:plan.faction,humans:[0,3],evolution:false,battlePlans:true});
   const s=g.state,m=s.muster,{gold,lumber}=formationCost(plan);
   m.practice=plan.name;
   for(const seat of [0,3]){
     const l=m.leaders[seat];
-    l.houses=MAX_HOUSES;l.keep=3;
+    if(!m.direct)l.houses=MAX_HOUSES;
+    l.keep=3;
     improveCastle(s,seat?'enemy':'player',3);
     l.gold=Math.max(gold+PEASANT_COST,300);
-    l.lumber=Math.max(lumber,100);
+    if(!m.direct)l.lumber=Math.max(lumber,100);
   }
   s.gold=s.enemy.gold=m.leaders[0].gold;
   const buy=cmd=>{
@@ -221,7 +223,7 @@ export function practiceBattle(teams,faction,raw){
     requirePlan(result.ok,result.message);
   };
   for(const p of plan.troops){
-    buy({type:CARDS[p.id].hero?'hero':'recruit',slot:p.slot,id:p.id,point:p.point,...(p.siegeKit?{siegeKit:p.siegeKit}:{})});
+    buy({type:CARDS[p.id].hero?'hero':'recruit',slot:p.slot,id:p.id,point:p.point,...(p.siegeKit&&!m.direct?{siegeKit:p.siegeKit}:{})});
     if(p.tactic)buy({type:'tactic',slot:p.slot,id:p.tactic});
     if(p.rank>1)buy({type:'upgrade',slot:p.slot});
     if(p.rank>2)buy({type:'upgrade',slot:p.slot,branch:p.branch});

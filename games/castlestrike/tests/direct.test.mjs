@@ -1,0 +1,219 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {teams,resume,autobattle,refund,earnings,bridgeState,OUTER_X} from '../skirmish/lineup.js';
+import {recording,playback} from '../skirmish/replay.js';
+import {perspective} from '../skirmish/perspective.js';
+import {createReferee} from '../skirmish/friendly-match.js';
+import {replica} from '../skirmish/online.js';
+import {forecast,recruitWait,townCrew,workerPose} from '../skirmish/frontier.js';
+import {MINE_COSTS,HERO_COST,TOWER_BOUNTY,TROOP_LIFE} from '../skirmish/direct.js';
+import {TROOPS,HERO_OPTIONS} from '../skirmish/armies.js';
+
+const make=(options={})=>teams({frontier:true,direct:true,teamSize:1,...options});
+const quiet=options=>make({humans:[0,3],...options});
+const me=g=>g.state.muster.leaders[0];
+const ok=(g,cmd,seat=0)=>{const r=g.command(cmd,seat);assert.ok(r.ok,JSON.stringify(cmd)+' '+r.message);return r;};
+const rich=(g,gold=5000)=>{const s=g.state;s.gold=me(g).gold=gold;return me(g);};
+const run=(g,seconds)=>{for(let t=0;t<seconds;t+=10)g.update(Math.min(10,seconds-t));};
+const guard=TROOPS.alliance[0].id;
+
+test('income is flat, and gold mines and the bridge add to it',()=>{
+  const g=quiet(),l=me(g);
+  assert.equal(l.gold,280);
+  g.update(20);
+  assert.equal(l.gold,380);
+  assert.equal(earnings(g.state,0),50);
+  ok(g,{type:'mine'});
+  assert.equal(l.gold,380-MINE_COSTS[0]);
+  g.update(10);
+  assert.equal(l.gold,380-MINE_COSTS[0]+55);
+  assert.equal(forecast(l,101).gold,55);
+  assert.match(g.command({type:'mine'}).message,/built in 80s/);
+  g.state.control=1;
+  assert.equal(earnings(g.state,0),60);
+  assert.equal(earnings(g.state,3),50);
+});
+
+test('four mines is the limit and each costs more than the last',()=>{
+  const g=quiet(),l=rich(g);
+  for(const [i,cost] of MINE_COSTS.entries()){
+    const before=l.gold;
+    ok(g,{type:'mine'});
+    assert.equal(l.gold,before-cost);
+    assert.equal(l.goldMines,i+1);
+    run(g,90);
+  }
+  assert.match(g.command({type:'mine'}).message,/All 4/);
+  resume(g.serialize());
+});
+
+test('there are no peasants, houses, lumber or population orders',()=>{
+  const g=quiet(),l=rich(g);
+  for(const cmd of [{type:'hire',job:'gold'},{type:'house'},{type:'industry',job:'gold'},{type:'assign',job:'gold'},{type:'fortify',id:'archers'}])
+    assert.equal(g.command(cmd).ok,false);
+  for(let slot=0;slot<15;slot++)ok(g,{type:'recruit',id:guard,slot});
+  assert.equal(l.lumber,0);
+});
+
+test('the Keep takes 45 seconds to upgrade',()=>{
+  const g=quiet(),l=rich(g);
+  ok(g,{type:'keep'});
+  assert.equal(l.gold,4750);
+  assert.equal(l.keep,1);
+  assert.equal(g.command({type:'keep'}).ok,false);
+  run(g,44);
+  assert.equal(resume(g.serialize()).state.muster.leaders[0].keep,1);
+  assert.equal(l.keep,1);
+  g.update(1);
+  assert.equal(l.keep,2);
+  ok(g,{type:'keep'});
+  run(g,45);
+  assert.equal(l.keep,3);
+  resume(g.serialize());
+});
+
+test('a troop refunds in full until it has marched',()=>{
+  const g=quiet(),l=rich(g);
+  ok(g,{type:'recruit',id:guard,slot:49});
+  run(g,31);
+  ok(g,{type:'recruit',id:guard,slot:48});
+  const cost=TROOPS.alliance[0].cost;
+  assert.equal(refund(g.state,l.slots[48]),cost);
+  assert.equal(refund(g.state,l.slots[49]),Math.floor(cost*.75));
+});
+
+test('troops fight for a limited time and heroes stay',()=>{
+  const g=quiet(),l=rich(g);
+  ok(g,{type:'hero',id:HERO_OPTIONS.alliance[0].id});
+  assert.equal(l.gold,5000-HERO_COST);
+  ok(g,{type:'recruit',id:guard,slot:0});
+  run(g,31);
+  const troop=g.state.units.find(u=>!u.hero),hero=g.state.units.find(u=>u.hero);
+  assert.equal(troop.lifespan,TROOP_LIFE);
+  assert.equal(hero.lifespan,null);
+  run(g,TROOP_LIFE);
+  assert.ok(!g.state.units.some(u=>u.id===troop.id&&u.hp>0));
+});
+
+test('a hero needs its full price and there is one per battle',()=>{
+  const g=quiet(),id=HERO_OPTIONS.alliance[1].id;
+  assert.match(g.command({type:'hero',id}).message,/more gold/);
+  assert.equal(me(g).heroChoice,undefined);
+  rich(g);
+  ok(g,{type:'hero',id});
+  assert.equal(g.command({type:'hero',id}).ok,false);
+  assert.equal(me(g).gold,5000-HERO_COST);
+});
+
+test('each side has one tower and one castle, and the tower pays the enemy',()=>{
+  const g=quiet({teamSize:2,humans:[0,1,3,4]}),s=g.state,m=s.muster;
+  assert.deepEqual(s.structures.map(b=>b.kind),['castle','tower','castle','tower']);
+  for(const i of [0,1])m.leaders[i].gold=0;
+  s.gold=0;
+  rich(g);
+  ok(g,{type:'recruit',id:guard,slot:49});
+  run(g,31);
+  const u=s.units[0],tower=s.structures[3];
+  u.x=OUTER_X-3;u.z=0;tower.hp=1;
+  const before=m.leaders.map(l=>l.gold);
+  g.update(3);
+  assert.equal(tower.hp,0);
+  for(const i of [0,1])assert.ok(m.leaders[i].gold-before[i]>=TOWER_BOUNTY);
+  for(const i of [3,4])assert.ok(m.leaders[i].gold-before[i]<TOWER_BOUNTY);
+  assert.equal(s.status,'playing');
+  resume(g.serialize());
+});
+
+test('the bridge belongs to the last side to stand there alone',()=>{
+  const g=quiet(),s=g.state;
+  rich(g);
+  const foe=s.muster.leaders[3];
+  foe.gold=s.enemy.gold=5000;
+  ok(g,{type:'recruit',id:guard,slot:49});
+  ok(g,{type:'recruit',id:TROOPS[s.enemyFaction][0].id,slot:49},3);
+  run(g,31);
+  const west=s.units.find(u=>u.team==='player'),east=s.units.find(u=>u.team==='enemy');
+  west.x=0;g.update(.1);
+  assert.equal(bridgeState(s).owner,1);
+  east.x=2;g.update(.1);
+  assert.deepEqual([bridgeState(s).owner,bridgeState(s).contested],[1,true]);
+  west.hp=0;g.update(.2);
+  assert.equal(bridgeState(s).owner,-1);
+  assert.equal(bridgeState(perspective(s,3)).owner,1);
+});
+
+test('marching files part around their own tower',()=>{
+  const g=quiet(),s=g.state;
+  rich(g,9000);
+  for(let row=0;row<10;row++)ok(g,{type:'recruit',id:guard,slot:row*10+9});
+  run(g,31);
+  let nearest=Infinity;
+  for(let i=0;i<300;i++){
+    g.update(.1);
+    for(const u of s.units)nearest=Math.min(nearest,Math.hypot(u.x+OUTER_X,u.z));
+  }
+  assert.ok(nearest>1.7,'A troop walked through the tower: '+nearest);
+  assert.ok(s.units.every(u=>u.x>-OUTER_X+4));
+});
+
+test('waves never stop for a duel or a flank objective',()=>{
+  const g=autobattle({direct:true,faction:'oath',opponentFaction:'grove',seed:1385,teamSize:3});
+  const s=g.state;
+  while(s.wave<22&&s.status==='playing'){
+    g.update(5);
+    assert.equal(s.muster.interlude,undefined);
+    assert.equal(s.muster.objective,undefined);
+  }
+  assert.ok(s.wave>=10);
+  assert.equal(s.muster.duels,undefined);
+  assert.ok(s.muster.leaders.every(l=>l.goldMines>0&&l.heroChoice));
+});
+
+test('a battle against the AI saves, resumes and replays exactly',()=>{
+  const g=make({difficulty:'hard',edge:4,seed:9,rivals:['storm','','']}),s=g.state;
+  ok(g,{type:'mine'});
+  ok(g,{type:'recruit',id:guard,slot:48});
+  let h=g;
+  for(let i=0;i<30&&h.state.status==='playing';i++){
+    h.update(20);
+    if(i%7===3)h.command({type:'mine'});
+    if(i%3===0)h.command({type:'recruit',id:guard,slot:10+i});
+    if(i%10===9)h=resume(h.serialize());
+  }
+  const r=recording({state:h.state});
+  assert.equal(r.setup.direct,true);
+  const p=playback(r),end=p.advance(r.ticks);
+  assert.equal(end.muster.leaders[0].gold,h.state.muster.leaders[0].gold);
+  assert.equal(end.units.length,h.state.units.length);
+  assert.ok(s);
+});
+
+test('friend matches use the new rules and both players stay in step',()=>{
+  let time=0;
+  const handle=createReferee({teamSize:1,faction:'alliance',opponentFaction:'oath',seed:5,id:'direct',hostName:'Host',guestName:'Guest',now:()=>time});
+  const west=replica(handle(0,'sync')),east=replica(handle(3,'sync'));
+  const order=(seat,cmd)=>handle(seat,'order',{cmd});
+  order(0,{type:'mine'});order(3,{type:'mine'});
+  for(let i=1;i<=60;i++){
+    time+=1000;
+    for(const [seat,view] of [[0,west],[3,east]])view.sync(handle(seat,'sync',{after:view.offset}));
+  }
+  assert.equal(west.state.muster.direct,true);
+  for(const view of [west,east]){
+    assert.equal(view.state.muster.leaders[0].goldMines,1);
+    assert.equal(view.state.muster.leaders[3].goldMines,1);
+  }
+  assert.equal(west.state.gold,east.state.enemy.gold);
+});
+
+test('card countdowns name the income, and the town shows its miners',()=>{
+  const g=quiet(),l=me(g);
+  l.gold=g.state.gold=TROOPS.alliance[0].cost-20;
+  assert.match(recruitWait(l,guard,300,g.state.muster),/Income covers it in 4s/);
+  assert.equal(townCrew(l,0).length,0);
+  l.goldMines=4;
+  for(const tick of [0,57,301,9999])townCrew(l,tick).forEach((p,i)=>{
+    const pose=workerPose(p,i);
+    assert.ok(Number.isFinite(pose.x)&&Number.isFinite(pose.z));
+  });
+});

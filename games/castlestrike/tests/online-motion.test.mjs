@@ -8,7 +8,7 @@ import { BattleMotion } from '../src/render-motion.js';
 function battle(t, interval = 100, seat = 0) {
   t.mock.timers.enable({ apis:['setTimeout'] });
   let now = 0;
-  const referee = createReferee({
+  const referee = createReferee({direct:false, 
     teamSize:1, faction:'alliance', opponentFaction:'horde', seed:42,
     id:'motion', hostName:'Atlas', guestName:'Bea', now:() => now,
   });

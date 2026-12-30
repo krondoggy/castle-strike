@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { part, bakedMesh } from '../src/model-parts.js';
 import { syncInstances } from '../src/combat-effects.js';
 import { estate, estates, direction, ESTATE_WIDTH, ESTATE_DEPTH, ESTATE_X } from './board.js';
-import { MAX_CREW, workerPose } from './frontier.js';
+import { MAX_CREW, workerPose, townCrew, townHouses, townIndustry } from './frontier.js';
 import { teamSize } from './lineup.js';
 import { lamps, stampTown } from './town-ground.js';
 import { market, windmill, orchard, guildFrontage } from './town-props.js';
@@ -415,7 +415,7 @@ export function lightTown(field,leader,scale){
       smoke(chimney,-14.27,d<0?7.83:6.94);
     }
   }
-  for(let j=0;j<Math.min(3,leader.houses);j++){
+  for(let j=0;j<Math.min(3,townHouses(leader));j++){
     const [dx,dz]=plots[j],x=village.x+dx,z=village.z+dz;
     smoke(x+1.4,z-.9,5.51*(1+.16*Math.sin(j*4.85)));
     for(const d of [-1,1])glow(x+d*1.53,z+2,1.67,1.15,light,.45);
@@ -516,7 +516,7 @@ export function homesteads(scene,shaft,colors){
       const faction=l.faction??'alliance',style=craft(faction);
       frontage.geometry=style.frontage.geometry;
       const {house,smallHouse}=style;
-      const count=l.houses??1;
+      const count=l.houses===undefined?1:townHouses(l),folk=l.peasants?townCrew(l,s.muster.tick):[];
       const model=scale<3.2||field.overview&&scale<4.75?smallHouse:house;
       if(houses.count!==count||houses.geometry!==model.geometry){
         houses.geometry=model.geometry;
@@ -532,10 +532,10 @@ export function homesteads(scene,shaft,colors){
         artisan.children[1].rotation.x=hammerAngle(time);
       }
       sails.rotation.z=.71-time*.48;
-      const moving=s.status!=='preparation'&&l.peasants.some(p=>p.site==='gold');
+      const moving=s.status!=='preparation'&&folk.some(p=>p.site==='gold');
       for(const wheel of wheels)wheel.rotation.z=moving?time*1.4:0;
       for(const site of sites){
-        const {job,root}=site,rank=l.industry?.[job];
+        const {job,root}=site,rank=townIndustry(l,job);
         const shown=Number.isInteger(rank)&&rank>0&&rank<=3&&
           Math.abs(field.center.x-base.scale.x*root.position.x)<field.width*.5+7&&
           Math.abs(field.center.z-base.position.z-root.position.z)<field.viewHeight/scale*.75+10;
@@ -549,9 +549,9 @@ export function homesteads(scene,shaft,colors){
         }
         const mechanism=root.children[1];
         if(job==='gold')mechanism.position.y=2.25+(moving ? .42*Math.sin(time*1.7) : 0);
-        else mechanism.rotation.z=s.status!=='preparation'&&l.peasants.some(p=>p.site===job)?time*.83:0;
+        else mechanism.rotation.z=s.status!=='preparation'&&folk.some(p=>p.site===job)?time*.83:0;
       }
-      crew(field,s,l.peasants,scale,faction);
+      crew(field,s,folk,scale,faction);
     }
   };
 }
@@ -597,13 +597,13 @@ export function paintHomesteads(field,s,colors,shaft){
       return group;
     });
     for(const {job,x,z} of workshops){
-      const rank=l.industry?.[job];
+      const rank=townIndustry(l,job);
       if(!Number.isInteger(rank)||rank<1||rank>3)continue;
       draw(job+rank,x,z,12,16,()=>new THREE.Group().add(...(job==='gold'?headframe:sawmill)(rank)));
     }
     for(let j=plots.length-1;j>=0;j--){
       const x=village.x+plots[j][0],z=village.z+plots[j][1];
-      if(j<l.houses)draw('house-'+faction,x,z,7,14,()=>craft(faction).house);
+      if(j<townHouses(l))draw('house-'+faction,x,z,7,14,()=>craft(faction).house);
       else draw('orchard',x,z,7,12,orchard);
     }
     // Paint the standard in front of the last row of cottages at Keep III.
@@ -624,7 +624,7 @@ export function paintHomesteads(field,s,colors,shaft){
     }
     // Reuse a few rasterized poses of the same rig instead of rebuilding
     // each of the hundred workers on every Canvas frame.
-    if(k>2.7)l.peasants.forEach((p,j)=>{
+    if(k>2.7)townCrew(l,s.muster.tick).forEach((p,j)=>{
       const {x,z,mining,working,returning}=pose(p,j,s);
       const job=mining?'gold':'lumber',pace=guilds[faction].pace;
       const phase=field.reducedMotion?0:working?Math.round(4*strike(s.time*pace*(mining?1.42:1.12)+j*.357)):

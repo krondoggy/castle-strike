@@ -27,7 +27,7 @@ export function seatHero(l,unit,spot){
 export function draftHero(s,i,cmd){
   const l=s.muster.leaders[i];
   const no=message=>({ok:false,message});
-  if(!heroReady(s))return no('Choose a free hero when wave 5 marches.');
+  if(!heroReady(s))return no(s.muster.direct?'Heroes cannot be hired in this battle.':'Choose a free hero when wave 5 marches.');
   if(l.heroChoice)return no('You already chose a hero for this battle.');
   const d=HERO_OPTIONS[l.faction].find(h=>h.id===cmd.id);
   if(!d)return no('Choose a hero from your faction.');

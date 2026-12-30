@@ -22,8 +22,10 @@ test('Workshop kits survive export, practice and automatic formation refits',()=
   act(g,{type:'recruit',slot:40,id:'ballista',siegeKit:'ram'});
   const leader=g.state.muster.leaders[0];
   const layout=parseFormation(JSON.stringify(captureFormation(leader,'First through the wall')));
-  const practice=practiceBattle(teams,'horde',layout);
-  assert.equal(practice.state.muster.leaders[3].slots[40].siegeKit,'ram');
+  // Direct Strike battles field the engine without its workshop kit.
+  const practice=practiceBattle(teams,'horde',layout),engine=practice.state.muster.leaders[3].slots[40];
+  assert.equal(engine.id,'ballista');
+  assert.equal(engine.siegeKit,undefined);
   act(g,{type:'refit',slot:40,id:'crew'});
   const wallet=leader.gold;
   queueFormation(g.state,layout);

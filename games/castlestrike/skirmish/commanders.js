@@ -2,7 +2,8 @@ import { CARDS, TROOPS, unlock, HERO_OPTIONS, heroReady } from './armies.js';
 import { pointOf, fits, RANKS, FILES, fileOf, gridSlot, assignedFlank } from './board.js';
 import { forgeLevel, nextResearch, TECH, COSTS } from './forge.js';
 import { crewOrder, industryCost, HOUSE_COST, MAX_HOUSES, populationLimit, workers, lumberPrice, spendableGold, forecast } from './frontier.js';
-import { GROWTH } from './ai-tiers.js';
+import { GROWTH, DIRECT_PLAN } from './ai-tiers.js';
+import { mineCost, mineWait, HERO_COST } from './direct.js';
 import { valueOf } from './ledger.js';
 import { counterFor, summarizeMarch, threatOrder } from './matchups.js';
 import { MAX_SKILL } from './specials.js';
@@ -26,7 +27,7 @@ const intents={
   guard:{id:'guard',label:'Defending',detail:'I’ll reinforce the line with guards and support.'},
   counter:{id:'counter',label:'Countering',detail:'I’ll answer the troops we’ve spotted.'},
   siege:{id:'siege',label:'Siege',detail:'I’ll bring siege engines to breach their defenses.'},
-  economy:{id:'economy',label:'Building up',detail:'I’ll invest in workers and the Keep.'},
+  economy:{id:'economy',label:'Building up',detail:'I’ll invest in gold mines and the Keep.'},
 };
 // The match seed is fixed; bot personalities survive saves and replays
 // without consuming any of the shared simulation's random numbers.
@@ -253,6 +254,21 @@ function grow(s,i,l,n,level){
     // only matter when they raise the miners' loads.
     if(job==='gold'?size*11>=cost.gold:l.tradition==='runeworks')return {type:'industry',job};
   }
+}
+// Direct Strike rules: build gold mines behind a growing army, then save for
+// the hero. Returns an order to carry out, or 'save' to keep the gold.
+function develop(s,i,l,n,level,goal){
+  const m=s.muster,dir=i<3?1:-1,team=friendly(i);
+  const plan=level<0?DIRECT_PLAN.easy:level===0?DIRECT_PLAN.normal:DIRECT_PLAN.hard[Math.min(level,DIRECT_PLAN.hard.length)-1];
+  const siege=s.units.some(u=>u.hp>0&&u.team!==team&&u.x*dir<-34);
+  if(siege&&level>=1)return;
+  const cost=mineCost(l);
+  if(cost&&l.goldMines<plan.mines&&!mineWait(l,m.tick)&&n>=Math.floor(plan.army*l.goldMines)+(plan.army>1?1:0))
+    return l.gold>=cost?{type:'mine'}:'save';
+  // A hero costs as much as four troops, and is worth it once a line can
+  // stand in front of it.
+  if(!l.heroChoice&&heroReady(s)&&l.keep>=2&&n>=(level<0?12:goal==='attack'?6:7))
+    return l.gold>=HERO_COST?{type:'hero',id:heroFor(s,i,level<0?'easy':level===0?'normal':'hard').id}:'save';
 }
 function countByRole(units){
   const roles={};
@@ -519,7 +535,7 @@ export function heroFor(s,i,difficulty){
 export function commandAI(s,i,act,difficulty,ticksToMarch){
   const m=s.muster,l=m.leaders[i],level=rankOfBot(s,i,difficulty);
   const style=personality(s,i),goal=objective(s,i,style,level),asked=request(s,i);
-  if(heroReady(s)&&!l.heroChoice)act(i,{type:'hero',id:heroFor(s,i,difficulty).id});
+  if(heroReady(s)&&!l.heroChoice&&!(m.direct&&!m.practice))act(i,{type:'hero',id:heroFor(s,i,difficulty).id});
   const units=l.slots.filter(Boolean),n=units.length;
   const plan=objectiveFiles(s,i,level,asked,n+1);
   if(plan&&ticksToMarch<=20)rallyFile(l,i,act,plan,n);
@@ -534,13 +550,16 @@ export function commandAI(s,i,act,difficulty,ticksToMarch){
   // In a Hard team battle the player's allies grow like the Knight, too.
   const pace=!m.sharp?0:i<3&&s.difficulty==='hard'?Math.max(level,1):level;
   const sharp=pace>=1;
-  const labor=sharp?grow(s,i,l,paid,pace):economy(l,paid,level,style,goal);
-  if(labor){act(i,labor);return;}
+  const labor=m.direct?develop(s,i,l,paid,level,goal):sharp?grow(s,i,l,paid,pace):economy(l,paid,level,style,goal);
+  if(labor){if(labor!=='save')act(i,labor);return;}
   if(l.gold<50)return;
   const early=goal==='siege'||style==='architect';
   const keep2=asked==='siege'?2:early&&level>=1?3:4,keep3=early||level>=3?7:8;
   const crew=l.peasants.length/(sharp?GROWTH[pace-1].cap:1);
-  if(sharp?l.keep===1&&(n>=3&&crew>=.5||asked==='siege'&&n>=2)||l.keep===2&&n>=5&&crew>=.8:
+  if(m.direct){
+    // Tier II costs little more than two troops here. Tier III follows a hero.
+    if(l.keepAt===undefined&&(l.keep===1&&n>=(asked==='siege'?2:keep2)||l.keep===2&&n>=keep3+1)){act(i,{type:'keep'});return;}
+  }else if(sharp?l.keep===1&&(n>=3&&crew>=.5||asked==='siege'&&n>=2)||l.keep===2&&n>=5&&crew>=.8:
     l.keep===1&&n>=keep2||l.keep===2&&n>=keep3){act(i,{type:'keep'});return;}
   const full=paid+l.peasants.length>=populationLimit(l)||!l.slots.includes(null);
   // Commit to one hero and one engine before repeated training purchases.

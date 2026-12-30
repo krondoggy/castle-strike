@@ -100,7 +100,7 @@ export const TROOPS = Object.fromEntries(FACTION.map(f=>[f,profiles.filter(u=>u.
 export const HERO_OPTIONS=Object.fromEntries(FACTION.map(f=>[f,[TROOPS[f].find(d=>d.hero),
   ...Object.values(CHAMPIONS).filter(d=>d.faction===f)]]));
 export const ROSTERS=Object.fromEntries(FACTION.map(f=>[f,[...TROOPS[f],LEGEND[f],...HERO_OPTIONS[f].slice(1)]]));
-export const heroReady=s=>!!s.muster.heroDraft&&(s.wave>=5||!!s.muster.practice);
+export const heroReady=s=>!!s.muster.heroDraft&&(s.wave>=5||!!s.muster.direct||!!s.muster.practice);
 export const armyDeck=l=>l.heroChoice?TROOPS[l.faction].map(d=>d.hero?CARDS[l.heroChoice]:d):TROOPS[l.faction];
 export const price = id => CARDS[id].cost;
 const advanced=new Set(['knight','mage','ballista','ironmaw','tauren','demolisher','banshee','abomination','graveengine']);

@@ -19,7 +19,7 @@ const wire=value=>JSON.parse(JSON.stringify(value));
 // the clock, inventory, hero choices or combatants inside a game.
 function battle(opponentFaction='storm'){
   let tick=0;
-  const handle=createReferee({teamSize:1,faction:'alliance',opponentFaction,seed:111,
+  const handle=createReferee({direct:false, teamSize:1,faction:'alliance',opponentFaction,seed:111,
     hostName:'Host',guestName:'Guest',id:'bridge',now:()=>tick*100});
   const poll=(seat,after=0)=>wire(handle(seat,'sync',{after}));
   function advance(to){

@@ -12,7 +12,7 @@ const FACTION = 'alliance', RIVAL = 'horde';
 
 function friendHost() {
   let now = 0;
-  const handle = createReferee({teamSize:1, faction:FACTION, opponentFaction:RIVAL, seed:42,
+  const handle = createReferee({direct:false, teamSize:1, faction:FACTION, opponentFaction:RIVAL, seed:42,
     id:'orders', hostName:'Atlas', guestName:'Bea', now:() => now});
   return {
     send:async (seat, action, payload) => JSON.parse(JSON.stringify(handle(seat, action, payload))),
@@ -24,7 +24,7 @@ async function rankedArena(t) {
   let now = 1_000_000;
   const dir = mkdtempSync(path.join(tmpdir(), 'castle-orders-'));
   const picks = [FACTION, RIVAL];
-  const arena = createArena({file:path.join(dir, 'profiles.json'), now:() => now, pick:() => picks.shift()});
+  const arena = createArena({direct:false, file:path.join(dir, 'profiles.json'), now:() => now, pick:() => picks.shift()});
   t.after(() => { arena.close(); rmSync(dir, {recursive:true, force:true}); });
   const cookies = {};
   async function call(seat, action, payload = {}) {

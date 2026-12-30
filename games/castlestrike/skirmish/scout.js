@@ -6,7 +6,7 @@ import { portrait } from './cards.js';
 import { typeIcon } from '../src/unit-types.js';
 import { lumberPrice, spendableGold, population, populationLimit, populationMessage } from './frontier.js';
 import { LESSONS } from './specials.js';
-import { tradition } from './traditions.js';
+import { tradition, traditionText } from './traditions.js';
 import { TACTICS } from './battle-plans.js';
 import { tacticMark } from './battle-plan-ui.js';
 
@@ -90,7 +90,7 @@ export function initScout({match,show,inspect,edit,choose}){
     panel.dataset.house=faction;
     $('last-march').innerHTML='<i class="crest '+faction+'"></i><b>'+ARMIES[faction].name+
       '</b> · Wave '+wave+' · '+total+(total===1?' troop':' troops')+
-      (seenChoice?'<span class="seen-tradition" data-hint="'+seenChoice.text+'">'+seenChoice.name+'</span>':'');
+      (seenChoice?'<span class="seen-tradition" data-hint="'+traditionText(seenChoice,s.muster.leaders[i])+'">'+seenChoice.name+'</span>':'');
     list.innerHTML=threatOrder(groups,leader).map(({id,ranks,count,tier=0})=>{
       const d=CARDS[id],counter=CARDS[counterFor(id,leader)];
       const observed=orders.has(id)?'<small class="seen-orders">'+Array.from(orders.get(id),([k,n])=>

@@ -184,7 +184,7 @@ test('Winter Spear follows the firing line on both banks and Twin Moons seeks th
 
 test('East-side spell points and talents earned in combat match for the host, guest, reconnect and replay',()=>{
   let now=0;
-  const referee=createReferee({teamSize:1,faction:'alliance',opponentFaction:'storm',seed:87,id:'heroes',
+  const referee=createReferee({direct:false, teamSize:1,faction:'alliance',opponentFaction:'storm',seed:87,id:'heroes',
     hostName:'Ada',guestName:'Jax',now:()=>now});
   const west=replica(referee(0,'sync')),east=replica(referee(3,'sync'));
   const send=cmd=>referee(3,'order',{cmd});

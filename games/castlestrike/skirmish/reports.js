@@ -177,7 +177,7 @@ export function scoreboard(s,final){
         '<span><b>'+NAMES[i]+'</b><small>'+(a?ARMIES[l.faction].name+' · '+keepName(a.keep):'Unrevealed')+'</small></span></span>'+
         cell('K / L',r.kills+' / '+r.losses)+cell('Damage','<b>'+fmt(r.damage)+'</b><i class="damage-strip" style="width:'+100*r.damage/max+'%"></i>')+
         cell('Healed',fmt(r.healing))+cell('Absorbed',fmt(r.blocked+r.taken))+
-        cell('Army',a?fmt(a.value)+'g':'-')+cell('Income',a?'+'+a.income+'g'+(s.muster.frontier?'<br>+'+a.lumber+'L':''):'-')+cell('Upgrades',upgrades)+
+        cell('Army',a?fmt(a.value)+'g':'-')+cell('Income',a?'+'+a.income+'g'+(s.muster.frontier&&!s.muster.direct?'<br>+'+a.lumber+'L':''):'-')+cell('Upgrades',upgrades)+
         (final?cell('Dmg / 100g',r.spent?fmt(100*r.damage/r.spent):'—')+troopBreakdown(r,i):'')+'</div>';
     }).join('');
     const casts=side.reduce((sum,r)=>sum+(r.casts?.slice(1).reduce((n,v)=>n+v,0)||0),0);

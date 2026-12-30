@@ -104,7 +104,7 @@ test('Emperor trials require a win and their own objective. A replay can earn a 
     s.time=1200;s.status='victory';
     assert.equal(emperorFeat(s),false);
     assert.equal(encounterBonus(recordDuel(s,book,db)),50);
-    if(f==='alliance')towers[0].hp=towers[1].hp=1;
+    if(f==='alliance')towers[0].hp=1;
     if(f==='horde')s.time=1199.9;
     if(f==='undead')row.ultimates=1;
     if(f==='grove')row.healing=2000;

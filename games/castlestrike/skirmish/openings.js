@@ -1,10 +1,11 @@
 import { TROOPS, unlock } from './armies.js';
 import { RANKS, FILES } from './board.js';
 import { PEASANT_COST } from './frontier.js';
+import { MINE_COSTS } from './direct.js';
 
 // These are ordinary paid orders for a fresh custom battle. The briefing
 // only previews them, so backing out cannot change a saved game.
-export function openingPlan(faction,choice){
+export function openingPlan(faction,choice,direct=false){
   const orders=[];
   let gold=0;
   const hire=job=>{
@@ -21,8 +22,10 @@ export function openingPlan(faction,choice){
     return troop;
   };
   if(choice!=='settle'&&choice!=='strike')return {orders,gold,lumber:0};
-  hire('gold');
-  if(choice==='settle')hire('lumber');
+  if(direct){
+    if(choice==='settle'){orders.push({type:'mine'});gold+=MINE_COSTS[0];}
+  }else hire('gold');
+  if(choice==='settle'&&!direct)hire('lumber');
   const guard=recruit('frontline',RANKS-2);
   const ranged=choice==='strike'?recruit('ranged',RANKS-4):null;
   return {orders,gold,lumber:0,guard,ranged};

@@ -22,6 +22,7 @@ export function watchDefenses(){
 export function defenseLabel(target){
   if(target.kind==='castle')return 'Castle under attack';
   if(target.kind==='gate')return (target.id.endsWith('inner')?'Inner':'Outer')+' gate '+(target.hp>0?'under attack':'breached');
+  if(target.z===0)return 'Tower '+(target.hp>0?'under attack':'destroyed');
   const line=target.id.includes('inner')?'Inner':'Forward';
   return line+' tower '+(target.hp>0?'under attack':'destroyed');
 }

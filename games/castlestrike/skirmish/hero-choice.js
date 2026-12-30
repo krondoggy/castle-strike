@@ -10,6 +10,8 @@ import { rune } from './spell-art.js';
 import { marchWave } from './inspection.js';
 import { heroPlinth } from './regalia.js';
 import { KINGS, OATHS } from './lore.js';
+import { HERO_COST } from './direct.js';
+import { spendableGold } from './frontier.js';
 import { showLaneAura } from './hero-panel.js';
 
 const roles={
@@ -94,14 +96,15 @@ export function initHeroChoice({show,match,claim}){
     const game=match(),s=game?.state,m=s?.muster;
     if(!s||s.status!=='playing'||game.result||document.body.classList.contains('replaying'))return null;
     if(m.interlude?.kind==='pick')return s;
-    return m.practice&&heroReady(s)&&!m.leaders[0].heroChoice?s:null;
+    return (m.practice||m.direct)&&heroReady(s)&&!m.leaders[0].heroChoice?s:null;
   }
   // Preview the actual next sortie, including current Armory upgrades.
+  const cost=s=>s.muster.direct&&!s.muster.practice?HERO_COST:0;
   function compare(s){
     const wave=marchWave(s),l=s.muster.leaders[0];
     if(lastWave===wave)return;
     lastWave=wave;
-    arrival.textContent='Free · Joins your next march (wave '+wave+')';
+    arrival.textContent=(cost(s)?cost(s)+' gold':'Free')+' · Joins your next march (wave '+wave+')';
     const attrs=(d)=>{
       const p=profile(d.id,1,wave,false,l.forge,training(s.muster)?1:undefined);
       return [p.maxHp,Math.round(p.damage/p.attackSpeed),p.armor,p.range];
@@ -134,7 +137,7 @@ export function initHeroChoice({show,match,claim}){
     node('.draft-move').innerHTML=training(s.muster)?move('Signature',abilityIcon(d.id,0)+SPECIALS[d.id].name,skillText(d.id)):move('Signature',abilityIcon(d.id)+d.ability,d.text);
     node('.draft-ultimate').innerHTML=move(training(s.muster)?'Ultimate · Level 5':'Ultimate',rune(DUEL_SKILLS[d.id].r)+h.name,h.text);
     node('.draft-traits').classList.toggle('preview-duel',duelPreview);
-    confirm.textContent='Claim '+d.name;
+    confirm.textContent=(cost(s)?'Hire ':'Claim ')+d.name;
     lastWave=null;
     compare(s);
     draw();
@@ -159,6 +162,11 @@ export function initHeroChoice({show,match,claim}){
       if(d)waiting.querySelector('.draft-face').innerHTML=portrait(d.id)+frame(l.faction);
     }
     if(!locked)compare(s);
+    const short=cost(s)-spendableGold(l);
+    confirm.disabled=short>0;
+    const terms=short>0?'Need '+short+' more gold':cost(s)?'One hero per battle · Returns with your next march after falling':'Choose once · No Keep or population cost';
+    const line=arrival.nextElementSibling;
+    if(line.textContent!==terms)line.textContent=terms;
   }
   function open(){
     const s=current();
@@ -174,7 +182,7 @@ export function initHeroChoice({show,match,claim}){
     node('#hero-fallback').textContent=choices[0].name+' joins if time runs out.';
     node('#hero-summons').textContent=KINGS[faction]+' seeks a champion for the duel at wave 20';
     node('.crest').className='crest '+faction;
-    node('#hero-call').textContent=ARMIES[faction].name+(timed?' · Wave 5':' · Practice');
+    node('#hero-call').textContent=ARMIES[faction].name+(timed?' · Wave 5':s.muster.practice?' · Practice':'');
     options.innerHTML=choices.map(d=>
       '<button type="button" data-hero-pick="'+d.id+'" aria-controls="hero-detail">'+
       '<span class="draft-face">'+portrait(d.id)+frame(faction)+'</span>'+

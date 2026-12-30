@@ -24,6 +24,7 @@ export function recording(match){
   if(m.noCamps)setup.noCamps=true;
   if(m.sharp)setup.sharp=true;
   if(m.quickStart)setup.quickStart=true;
+  if(m.direct)setup.direct=true;
   const waves=m.ledger.timeline.filter(e=>!e.kind).map(e=>e.replayTick??Math.round(e.time*10));
   return {version:1,setup,log,east:seat>=3,...(seat%3?{seat}:{}),ticks:matchTick(m),waves,ending:ending(view),outcome:view.status};
 }
@@ -50,7 +51,8 @@ export function validRecording(r){
      (o.noCamps!==undefined&&typeof o.noCamps!=='boolean')||(o.noCamps&&!o.objectives)||
      (o.sharp!==undefined&&typeof o.sharp!=='boolean')||
      (o.quickStart!==undefined&&typeof o.quickStart!=='boolean')||
-     (o.gates!==undefined&&typeof o.gates!=='boolean')||!(o.gates?/^\d+(,\d+){13}$/:/^\d+(,\d+){9}$/).test(r.ending))return false;
+     (o.direct!==undefined&&typeof o.direct!=='boolean')||(o.direct&&o.gates)||
+     (o.gates!==undefined&&typeof o.gates!=='boolean')||!(o.direct?/^\d+(,\d+){3}$/:o.gates?/^\d+(,\d+){13}$/:/^\d+(,\d+){9}$/).test(r.ending))return false;
   let tick=0;
   if(r.waves!==undefined&&(!Array.isArray(r.waves)||r.waves.length>3000||
     !r.waves.every((t,i)=>Number.isInteger(t)&&t>(r.waves[i-1]||0)&&t<=r.ticks)))return false;
@@ -77,7 +79,7 @@ export function playback(r){
   const fail=()=>{throw Error('The recorded orders no longer match this version of the game.');};
   if(!validRecording(r))fail();
   // Replays saved before the draft used paid Keep III heroes.
-  const create=()=>teams({...r.setup,heroDraft:r.setup.heroDraft===true,gates:r.setup.gates===true,strongholds:r.setup.strongholds===true,objectives:r.setup.objectives===true,evolution:r.setup.evolution===true,battlePlans:r.setup.battlePlans===true,laneTraining:r.setup.laneTraining===true,duelPacing:r.setup.duelPacing===true,oneHero:r.setup.oneHero===true,noCamps:r.setup.noCamps===true,quickStart:r.setup.quickStart===true,swordplay:r.setup.swordplay===true,sharp:r.setup.sharp===true});
+  const create=()=>teams({...r.setup,heroDraft:r.setup.heroDraft===true,gates:r.setup.gates===true,strongholds:r.setup.strongholds===true,objectives:r.setup.objectives===true,evolution:r.setup.evolution===true,battlePlans:r.setup.battlePlans===true,laneTraining:r.setup.laneTraining===true,duelPacing:r.setup.duelPacing===true,oneHero:r.setup.oneHero===true,noCamps:r.setup.noCamps===true,quickStart:r.setup.quickStart===true,swordplay:r.setup.swordplay===true,sharp:r.setup.sharp===true,direct:r.setup.direct===true});
   let game=create(),pos=0,view;
   const seat=r.seat??(r.east?3:0);
   const tick=()=>matchTick(game.state.muster);

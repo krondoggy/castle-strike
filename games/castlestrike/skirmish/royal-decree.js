@@ -1,7 +1,7 @@
 import { CARDS } from './armies.js';
 import { portrait } from './cards.js';
 import { FIELD } from './board.js';
-import { isDuelWave, timeToWave, WAVE } from './lineup.js';
+import { isDuelWave, duelAt, timeToWave, WAVE } from './lineup.js';
 import { crowns, decree, rumor, OATHS } from './lore.js';
 
 // Seconds left in the wave when the kings call their champions to the bridge.
@@ -83,7 +83,7 @@ export function initRoyalDecree(audio){
 // The half circles carry the team colors and close as the time runs down.
 export function paintDuelGround(field,s){
   const m=s.muster;
-  if(!m.heroDraft||m.practice||m.interlude||s.status!=='playing'||!isDuelWave(s.wave+1))return;
+  if(m.interlude||s.status!=='playing'||!duelAt(m,s.wave+1))return;
   const k=field.viewWidth/field.width,r=Math.min(7.5,FIELD.bridgeZ-1.5);
   if(Math.abs(field.center.x)>field.width/2+r)return;
   const y=field.groundHeight(0,0),p=field.project(0,0,y);

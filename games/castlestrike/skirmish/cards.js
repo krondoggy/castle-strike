@@ -1,6 +1,7 @@
 import { veteran, benefits } from './veterans.js';
 import { keepName } from './lineup.js';
 import { lumberPrice } from './frontier.js';
+import { HERO_COST } from './direct.js';
 import { SPECIALS } from './specials.js';
 import { createDisplay } from './display.js';
 import { ARMIES, FACTION, TROOPS, ROSTERS, CARDS, unlock, profile } from './armies.js';
@@ -130,7 +131,7 @@ export function description(id,wave,{rank=1,paired=false,forge,tier=0,inspection
   }
   return '<div class="unit-info">'+
     '<div class="unit-identity"><div><strong>'+d.name+'</strong><small>'+role+'</small></div>'+
-      (frontier&&d.hero?tip('book-cost',statIcon('rank')+' Wave 5','Free hero','Choose one hero after wave five.'):
+      (frontier&&d.hero?tip('book-cost','<i class="coin"></i>'+HERO_COST,'Hero','Hire one hero per battle from the hero card.'):
       tip('book-cost',statIcon('gold')+d.cost+' '+statIcon('keep')+keepName(unlock(d)),d.cost+' gold',keepName(unlock(d))+' required.'+
         (d.legendary?' One per commander. Survives between waves until defeated.':'')))+'</div>'+
     '<div class="book-combat"><div class="vitals">'+statIcon('hp')+health+

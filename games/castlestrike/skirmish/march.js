@@ -8,6 +8,13 @@ const PACE = 2.15;
 // pier, returning to their exact formation after the last stonework.
 function roadZ(u, structures, shift) {
   const goal = u.rankZ + shift;
+  // A single tower stands in the middle of the road. File past on either side.
+  const lone = structures.find(b => b.kind === 'tower' && b.z === 0 && b.team === u.team && b.hp > 0);
+  if (lone && UNIT_MAP[u.unitId].role !== 'flying') {
+    const gap = 1.9 + bodyRadius(u), near = Math.min(1, (7 - Math.abs(u.x - lone.x)) / 4);
+    if (near <= 0 || Math.abs(goal) >= gap) return goal;
+    return goal + ((Math.sign(goal) || 1) * gap - goal) * near;
+  }
   let width = Math.abs(goal);
   if (UNIT_MAP[u.unitId].role === 'flying') return goal;
   const pier = TOWER_Z/3, radius = bodyRadius(u);

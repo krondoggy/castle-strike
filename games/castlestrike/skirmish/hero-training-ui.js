@@ -91,7 +91,7 @@ export function initHeroTraining({order,openTalents,notify,audio,match}){
   // the formation grid, so there it waits behind the level-up button.
   const narrow=matchMedia('(max-width:950px),(max-height:530px)');
   let wanted=null,editing,list=[],focus=-1,trayStamp,autoStamp,openedAt=0,casts=null;
-  const hint='Cast automatically in battle, and by you in duels.';
+  const hint='Cast automatically in battle.';
   function describe(i){
     focus=i;
     const o=list[i];

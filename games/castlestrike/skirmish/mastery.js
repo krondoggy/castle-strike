@@ -16,7 +16,7 @@ export const encounterBonus=({firstClear,emperorFeat,allFactions}={})=>
 
 export const honors=[
   ['victor','Castlebreaker','Win a battle.'],
-  ['wall','The Unbroken','Win with all four towers standing.'],
+  ['wall','The Unbroken','Win without losing a tower.'],
   ['healer','Lifebinder','Heal 2,500 health in a single battle.'],
   ['engine','Siege Master','Cast a legendary siege ability.'],
   ['streak','Unstoppable','Win three battles in a row.'],
@@ -97,7 +97,7 @@ export function earn(p,game,bonus){
   p.streak=won?p.streak+1:0;
   p.best=Math.max(p.best,p.streak);
   const criteria={
-    victor:won,wall:won&&s.structures.filter(t=>t.team==='player'&&t.kind==='tower'&&t.hp>0).length===4,
+    victor:won,wall:won&&s.structures.filter(t=>t.team==='player'&&t.kind==='tower'&&t.hp>0).length===(m.direct?1:4),
     healer:record?.healing>=2500,engine:record?.units[LEGEND[s.faction].id]?.casts?.[0]>0,
     streak:p.streak>=3,six:FACTION.every(f=>p.houses[f].wins>0),
     sweep:won&&ladder&&bonus?.allFactions,emperor:won&&ladder&&(ranked?game.tier:m.campaign)===5,feat:won&&ladder&&bonus?.emperorFeat,

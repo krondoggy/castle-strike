@@ -60,7 +60,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     gate.hidden=l.keep>=tier;
     if(gate.hidden)return;
     const name=skills?'Academy':'Armory';
-    const {cost,wood,available,need}=keepUpgrade(l);
+    const {cost,wood,available,need,building}=keepUpgrade(l);
     $('forge-requirement').textContent=name+' opens at '+keepName(tier);
     const reserve=l.gold-spendableGold(l);
     $('forge-shortfall').textContent=[need?'Need '+need:'',
@@ -69,7 +69,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     upgrade.disabled=!available;
     upgrade.dataset.hint=next+' for '+cost+' gold'+(wood?' and '+wood+' lumber':'');
     upgrade.setAttribute('aria-label',upgrade.dataset.hint);
-    upgrade.innerHTML='<span>'+next+'</span>'+price(cost,wood);
+    upgrade.innerHTML=building?'<span>'+keepName(l.keep+1)+' is being built</span>':'<span>'+next+'</span>'+price(cost,wood);
   }
   upgrade.onclick=()=>{
     const l=match().muster.leaders[0];

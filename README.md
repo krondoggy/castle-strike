@@ -2,15 +2,15 @@
 
 [Play Castle Strike](https://krondoggy.github.io/castle-strike/) · [Player guide](games/castlestrike/skirmish/README.md)
 
-Choose 1v1, 2v2 or 3v3. Defend four towers and a shared castle. The first wave marches after 30 seconds. After that, one commander per side marches every 35 seconds, so your army deploys every 35, 70 or 105 seconds. Each new match opens with a short briefing before the clock starts.
+Choose 1v1, 2v2 or 3v3. One tower and one castle guard each side. The first wave marches after 30 seconds. After that, one commander per side marches every 35 seconds, so your army deploys every 35, 70 or 105 seconds.
 
-In **vs AI → Custom battle**, choose any mix of friendly and enemy factions, including mirror matches. Leave slots on **Auto** for a surprise. The briefing offers three openings. **Manual** starts with one house, 10 population spaces and no workers. **Economy** hires a miner and a woodcutter and recruits one frontliner. **Vanguard** hires a miner and recruits a frontliner and a ranged troop. Both presets use the normal treasury and population limits.
+Gold arrives on its own: 50 every 10 seconds, plus 5 for each gold mine and 5 while your side holds the bridge. In **vs AI → Custom battle**, choose any mix of friendly and enemy factions, including mirror matches. The briefing offers three openings. **Manual** starts with 280 gold, **Economy** buys a gold mine and a frontline troop, and **Vanguard** buys a frontline and a ranged troop.
 
-Build more houses to make room for peasants and troops. Frontier is the only public mode. Older links open Frontier and leave previous Skirmish saves untouched.
+Frontier is the only public mode. Older links open Frontier and leave previous Skirmish saves untouched. The full rules are in the [battle guide](games/castlestrike/skirmish/README.md#direct-strike-rules).
 
 Select a placed recruit and open **[Orders](games/castlestrike/skirmish/README.md#battle-orders)** before the next horn. Try **Escort** on infantry beside a ram and **Siege focus** on the ram itself. Your troops carry out the plan automatically. Each faction has a [battlefield synergy](games/castlestrike/skirmish/README.md#faction-synergies), and each hero brings an aura that favors different troops.
 
-Pick a free hero at **wave 5**. Heroes fight automatically in the lane. Choose [talents](games/castlestrike/skirmish/README.md#hero-evolution) as the match unfolds and position troops before each march to contest [flank objectives](games/castlestrike/skirmish/README.md#flank-objectives). Take direct control for a [bridge duel](games/castlestrike/skirmish/README.md#bridge-duels) at **wave 20** and every 10 waves after. The winning team chooses a reward. Try any of the 30 heroes and their talents in **Heroes → Practice duel**.
+Hire a hero for 500 gold. Heroes fight automatically in the lane. Choose [talents](games/castlestrike/skirmish/README.md#hero-evolution) as the match unfolds. Hero duels are available under **Heroes → Practice duel**.
 
 Under **Battle effects**, **Graphics** defaults to **Auto**. It adjusts 3D resolution and detail to the display and recent frame times. Choose **Performance** for lighter rendering or **High** for more detail. All three modes follow the display refresh rate during play. The game remembers the selection in this browser.
 
@@ -39,6 +39,7 @@ Use Node 22 or newer. Run `npm install`, then `npm start`. The local game runs a
 - `npm run test:friends` checks two browsers on the static site with local signaling and a simulated relay.
 - `npm run test:arena` checks signup, matchmaking, a friend lobby, a challenge, shared orders, reconnect, resignation and ratings in two Chrome sessions with a temporary profile store.
 - `npm run test:frontier` exercises the offline game on desktop and mobile. `npm run test:skirmish` checks the archived rules in a private test fixture and the offline duel.
+- `npm run test:direct` plays the opening of a battle under the current rules. The gates, objectives, bridge, rewards, decree and frontier browser suites start battles from the menu and cover rules that new battles no longer use.
 - `npm run test:heroes` checks the timed hero draft, practice builds and talent choices. `npm run test:bridge` covers keyboard, mouse and touch controls for bridge duels.
 - `npm run test:rewards` checks the post-duel choice on desktop and touch screens. `npm run test:evolution-balance` reproduces the [hero and faction comparisons](games/castlestrike/tests/EVOLUTION-BALANCE.md). Append `-- --smoke` for a quick check or `-- --duels` to run only the hero matchups.
 - `npm run test:orders` checks the formation editor, scouting and aura previews. `npm run test:battle-plans` reproduces the [paired battle simulations](games/castlestrike/tests/BATTLE-PLAN-BALANCE.md). Append `-- --smoke` to run eight games or `-- --ladder` to compare all six ranks against the same twelve 1v1 matchups.

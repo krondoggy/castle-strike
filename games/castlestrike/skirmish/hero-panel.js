@@ -102,7 +102,7 @@ export function initHeroes({show,order,leader,practice,match}){
     }
     adopt.hidden=!owned||!!locked;
     adopt.disabled=!leaf;
-    const next=stage?'Next march · '+FORMS[stage]:'Preview · Free at wave 5';
+    const next=stage?'Next march · '+FORMS[stage]:'Preview';
     $('hero-next').innerHTML='<b>'+next+'</b><span>'+(locked?
       heroPath(id,locked).name+' → '+capstone(id,locked).name+' · Locked':
       owned?'Free choice · Permanent this match.':'Tap the recruited hero card to lock a path.')+'</span>';

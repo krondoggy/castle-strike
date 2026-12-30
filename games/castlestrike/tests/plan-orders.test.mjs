@@ -116,7 +116,7 @@ test('Legacy games never acquire new orders on resume, formation import or repla
 
 test('Both online seats preview their own orders and recover the same deployed tactics after reconnect and replay seeks',()=>{
   let now=0;
-  const ref=createReferee({teamSize:1,faction:'alliance',opponentFaction:'alliance',seed:44,
+  const ref=createReferee({direct:false, teamSize:1,faction:'alliance',opponentFaction:'alliance',seed:44,
     hostName:'Host',guestName:'Guest',id:'tactical-orders',now:()=>now});
   const poll=(seat,after=0)=>JSON.parse(JSON.stringify(ref(seat,'sync',{after})));
   const seats=[0,3],orders=['escort','aggressive'];

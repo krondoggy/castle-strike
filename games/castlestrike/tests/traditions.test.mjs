@@ -228,7 +228,7 @@ test('AI chooses a legal tradition for every active faction and deterministic sa
 
 test('A friendly match accepts each commander’s own choice and mirrors it on both clients',()=>{
   let now=0;
-  const host=createReferee({teamSize:1,faction:'alliance',opponentFaction:'grove',seed:31,id:'kingdoms',
+  const host=createReferee({direct:false, teamSize:1,faction:'alliance',opponentFaction:'grove',seed:31,id:'kingdoms',
     hostName:'Atlas',guestName:'Bea',now:()=>now});
   const views=[0,3].map(i=>replica(host(i,'sync')));
   const send=(i,cmd)=>host(i,'order',{cmd});

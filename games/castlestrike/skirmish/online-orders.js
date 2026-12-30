@@ -6,7 +6,7 @@ export const ONLINE_ORDERS = {
   tactic:['slot','id','group'],
   learn:['tier','choice'], reward:['id'],
   duel:['action','x','z'],
-  hire:['job'], assign:['job'], industry:['job'], house:[], keep:[], refundPeasant:[], dismissPeasant:['count'],
+  hire:['job'], assign:['job'], industry:['job'], house:[], mine:[], keep:[], refundPeasant:[], dismissPeasant:['count'],
   recruit:['id','slot','point','siegeKit'], move:['slot','to','point'], sell:['slot'], upgrade:['slot','branch'],
   skill:['id'], forge:['tech'], tradition:['id'], hero:['id'], talent:['id','branch','capstone'], formation:['id'],
   fortify:['id'], refit:['slot','id'],

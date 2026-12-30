@@ -1,6 +1,30 @@
 # Castle Strike
 
-[Play Castle Strike on GitHub Pages](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/). Defend two forward towers, two inner towers and one castle. Each commander has their own formation and treasury. **Full map** shows the friendly camps. Enemy formations stay hidden until their troops march.
+[Play Castle Strike on GitHub Pages](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/). Defend one tower and one castle. Each commander has their own formation and treasury. **Full map** shows the friendly camps. Enemy formations stay hidden until their troops march.
+
+## Direct Strike rules
+
+Every new battle, offline and online, uses these rules. They follow the pace and prices of the Warcraft 3 map Direct Strike, with Castle Strike's own factions, art and code. The numbers are in `direct.js` and `muster.direct` marks a battle that uses them.
+
+| Rule | Value |
+| --- | --- |
+| Starting gold | 280 |
+| Income | 50 gold every 10 seconds, one coin at a time |
+| Gold mines | Up to 4 at 150, 200, 250 and 300 gold. Each adds 5 gold every 10 seconds. 90 seconds between mines |
+| Bridge | 5 gold every 10 seconds for each commander. Stand there alone to take it. It stays yours until the enemy stands there alone |
+| Keep | Keep II costs 250 gold and Keep III costs 400. Each takes 45 seconds |
+| Troops | Bought once, march with every wave. Each copy fights for 130 seconds |
+| Refund | Full price until the troop has marched, then 75% |
+| Hero | 500 gold, one per commander. Stays until it falls and returns with your next march |
+| Defenses | One 3,600 HP tower and one 9,200 HP castle per side |
+| Tower bounty | 150 gold to every enemy commander |
+| Siege guns | From 30 minutes, only to end a stalemate |
+
+There are no peasants, houses, lumber, gates, flank objectives or bridge duels in these battles. The town traditions add to the flat income instead of deliveries (`TOWN_BONUS` in `direct.js`).
+
+All commanders share the same flat income, so the ranked AI tiers differ by how soon they build mines, how fast they decide and extra gold of 10% (Knight) to 50% (Emperor). See `DIRECT_BONUS` and `DIRECT_PLAN` in `ai-tiers.js`.
+
+Sections below that cover walls, flank objectives, castle defenses, the siege workshop, houses, peasants, the wave 5 draft, bridge duels and duel rewards describe battles saved before these rules. They still load and replay under their own rules.
 
 ## Starting a match
 
