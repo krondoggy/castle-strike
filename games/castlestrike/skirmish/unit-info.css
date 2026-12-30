@@ -55,3 +55,9 @@ body #details .unit-info{display:grid;gap:5px;text-align:left;font:500 12px/1.4 
 #details .hover-vitals svg:not(:first-child){margin-left:6px}
 #details .counter{color:#ffc29d}
 #details .unit-info strong{font:700 19px var(--serif);color:#ffe6b3}
+
+/* Attack and armor types, and each troop's own upgrade. */
+#details .hover-kinds{font-weight:700;color:#ffdc93}
+#details .hover-upgrade{padding-top:4px;border-top:1px solid #c79b5a55}
+.troop .stats .kinds{font-size:10px;letter-spacing:-.01em;white-space:nowrap}
+body #smithy #skill-next .unit-upgrade{cursor:default}

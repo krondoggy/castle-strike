@@ -1,4 +1,4 @@
-import { TROOPS, unlock } from './armies.js';
+import { troopsOf, unlock } from './armies.js';
 import { RANKS, FILES } from './board.js';
 import { PEASANT_COST } from './frontier.js';
 import { MINE_COSTS } from './direct.js';
@@ -13,7 +13,7 @@ export function openingPlan(faction,choice,direct=false){
     gold+=PEASANT_COST;
   };
   const recruit=(role,rank)=>{
-    const troop=TROOPS[faction].find(d=>d.role===role&&unlock(d)===1);
+    const troop=troopsOf({faction,direct}).find(d=>d.role===role&&unlock(d)===1);
     // Cinderclan fights on the flank. Keep each pair in the same file
     // within three deployment metres for shields and nearby abilities.
     const file=faction==='horde'?0:Math.floor((FILES-1)/2);

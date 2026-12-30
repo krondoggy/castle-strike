@@ -10,6 +10,8 @@ export const forgeLevel=forge=>TECH.reduce((n,t)=>n+forge[t.id],0);
 export const newForge=()=>({power:0,health:0,haste:0});
 export const multiplier=(forge,index)=>1+(forge?.[TECH[index].id]||0)*TECH[index].bonus/100;
 
+// Under Direct Strike rules each Keep level opens two more ranks of a path.
+export const forgeBlock=(l,tech)=>l.goldMines!==undefined&&l.forge[tech]>=2*l.keep;
 export function nextResearch(l){
   // Cycle through all three paths. Shield lines favor endurance, the clan
   // hits hard first, and the undead drill their swarms.

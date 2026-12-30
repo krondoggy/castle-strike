@@ -1,5 +1,5 @@
 import { heroBearer } from './hero-roster.js';
-import { CARDS } from './armies.js';
+import { CARDS, cardsOf } from './armies.js';
 import { isDirect } from './direct.js';
 import { loadBonus } from './traditions.js';
 import { estate, CAPACITY } from './board.js';
@@ -110,7 +110,7 @@ export function forecast(l,ticks){
 // Count only guaranteed deliveries strictly before this commander's march.
 // The first affordable tick is shared by the card countdown and tap hint.
 export function recruitTicks(l,id,turnTicks,pending,muster){
-  const gold=CARDS[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
+  const gold=cardsOf(l)[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
   if(gold<=0&&lumber<=0)return 0;
   pending??=forecast(l,turnTicks);
   if(gold>pending.gold||lumber>pending.lumber)return Infinity;
@@ -127,7 +127,7 @@ export function recruitTicks(l,id,turnTicks,pending,muster){
   return lo;
 }
 export function recruitWait(l,id,turnTicks,muster){
-  const gold=CARDS[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
+  const gold=cardsOf(l)[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
   if(gold<=0&&lumber<=0)return '';
   const need='Need '+[gold>0&&gold+' gold',lumber>0&&lumber+' lumber'].filter(Boolean).join(' and ')+'. ';
   if(!l.peasants.length&&!isDirect(l))return need+'Hire a peasant at the keep.';

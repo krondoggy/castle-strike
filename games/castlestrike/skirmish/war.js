@@ -14,7 +14,7 @@ import { initRanks, rankBadge, rankHint, rankPrice } from './rank-ui.js';
 import { ranges } from './ranges.js';
 import { costOf } from './specials.js';
 import { initSmithy } from './smithy.js';
-import { COSTS, TECH } from './forge.js';
+import { COSTS, TECH, forgeBlock } from './forge.js';
 import { initRadar } from './radar.js';
 import { initObjectiveUI } from './objective-ui.js';
 import { initBattlePlans, tacticMark } from './battle-plan-ui.js';
@@ -58,11 +58,11 @@ import { skyClock } from './sky-clock.js';
 import { initPresses } from './press.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
-import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile, placementHint } from './armies.js';
+import { ARMIES, SHOWN as UNIT_MAP, showRules, FACTION, pack, profile, placementHint } from './armies.js';
 import { initBook, portrait, factionButton, card, description, updateInspection } from './cards.js';
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
-  KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, firstWave, teams, teamSize, resume, price, unlock, duelAt,
+  KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, firstWave, teams, teamSize, resume, unlock, duelAt,
   KEEP_X, CAMPS, keepName, nextPair, marchPair, timeToTurn, factionOf, refund, fullRefund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
 } from './lineup.js';
 
@@ -76,13 +76,17 @@ const params=new URLSearchParams(location.search);
 // The entry page owns the ruleset. Bookmarked mode parameters cannot
 // switch the public game or change which match is resumed.
 const frontier=document.body.dataset.mode==='frontier';
+// New battles follow Direct Strike. A saved or replayed one brings its own rules.
+showRules({direct:frontier});
 const FIRST_WAVE=firstWave({quickStart:frontier});
+// Short enough for a recruit card on a phone.
+const KIND_LABELS={normal:'Normal',piercing:'Pierce',magic:'Magic',siege:'Siege',light:'Light',medium:'Med',heavy:'Heavy',unarmored:'None'};
 const lockedText=()=>'Buying opens when the battle starts, in '+pregame.seconds+'s.';
 const full=leader=>frontier&&population(leader)>=populationLimit(leader);
 const SAVE_KEY=frontier?FRONTIER_KEY:KEY;
 const costLabel=id=>{
   const wood=lumberPrice(id,game?.state.muster);
-  return price(id)+'g'+(wood?' '+wood+'L':'');
+  return UNIT_MAP[id].cost+'g'+(wood?' '+wood+'L':'');
 };
 document.body.classList.toggle('frontier',frontier);
 if(frontier){
@@ -423,10 +427,11 @@ $('war-archive').hidden=!frontier;
 $('heroes-menu').onclick=()=>heroes?.open(TROOPS[faction].find(d=>d.hero).id);
 let lastBoard,defenses,shownKeep=null;
 function roster(s){
+  showRules(s.muster);
   const l=s.muster.leaders[0],root=$('roster');
   const deck=frontier?[...armyDeck(l),LEGEND[s.faction]]:TROOPS[s.faction];
   root.dataset.hero=l.heroChoice||'';
-  root.innerHTML=deck.map((d,i)=>card(d,i,frontier,s.muster)).join('');
+  root.innerHTML=deck.map((d,i)=>card(UNIT_MAP[d.id],i,frontier,s.muster)).join('');
   for(const node of root.children){
     const d=UNIT_MAP[node.dataset.unit];
     node.dataset.hint=d.name+' · '+d.job+'\n'+d.ability+' · '+d.text+(d.legendary?'\nOne per commander. A survivor stays in battle until defeated.':'');
@@ -806,14 +811,14 @@ function pickCard(id,toggle=true){
   if(full(s.muster.leaders[0])){
     hover=recruit=null;details();workforce.openHousing();return;
   }
-  if(s.gold>=price(id)&&spendableGold(s.muster.leaders[0])<price(id)){
+  if(s.gold>=UNIT_MAP[id].cost&&spendableGold(s.muster.leaders[0])<UNIT_MAP[id].cost){
     base.openKeep('You have '+PEASANT_COST+' gold set aside for your first peasant.',false);return;
   }
   if(frontier){
     const wait=recruitWait(s.muster.leaders[0],id,Math.round(timeToTurn(s)*10),s.muster);
     if(wait){notify(wait);audio.play('deny');return;}
-  }else if(s.gold<price(id)){
-    notify('Need '+(price(id)-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;
+  }else if(s.gold<UNIT_MAP[id].cost){
+    notify('Need '+(UNIT_MAP[id].cost-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;
   }
   if(!field.editing||field.baseOnly)setView(true);
   if(u.hero&&me().some(p=>p&&UNIT_MAP[p.id].hero)){notify('You already have a hero.');return;}
@@ -826,7 +831,7 @@ function choose(j,shift=false,point){
   if(recruit&&!me()[j]){
     const id=recruit;
     if(order('recruit',{id,slot:j,point})){
-      if((repeat||shift)&&!UNIT_MAP[id].hero&&!UNIT_MAP[id].legendary&&!full(game.state.muster.leaders[0])&&spendableGold(game.state.muster.leaders[0])>=price(id)&&me().includes(null)&&
+      if((repeat||shift)&&!UNIT_MAP[id].hero&&!UNIT_MAP[id].legendary&&!full(game.state.muster.leaders[0])&&spendableGold(game.state.muster.leaders[0])>=UNIT_MAP[id].cost&&me().includes(null)&&
         (!frontier||game.state.muster.leaders[0].lumber>=lumberPrice(id,game.state.muster))){
         recruit=id;updateHud();
       }
@@ -881,7 +886,7 @@ $('rank').onclick=()=>{
   if(focus.rank===1){order('upgrade',{slot:selected});return;}
   const s=game.state,p=me()[selected],leader=s.muster.leaders[0];
   const bearer=heroBearer(leader,p.id),level=bearer?.heroXp!==undefined?heroLevel(bearer):undefined;
-  const promoted=profile(focus.id,3,focus.wave,pack(me(),selected),leader.forge,level);
+  const promoted=profile(focus.id,3,focus.wave,pack(me(),selected),leader.forge,level,leader);
   $('paths').dataset.house=s.faction;
   $('path-list').innerHTML=pathChoices(focus,rankPrice(p),promoted);
   show($('paths'));
@@ -929,7 +934,7 @@ function details(){
   const key=[hover,wave,forge.power,forge.health,forge.haste,skills[hover],level].join('/');
   if(tooltipKey===key)return;
   tooltipKey=key;
-  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,wave,{forge,tier:skills[hover],frontier,level}));
+  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,wave,{forge,tier:skills[hover],frontier,level,leader}));
 }
 document.addEventListener('keydown',e=>{
   if(cinema?.active||game?.state.muster.interlude)return;
@@ -1354,8 +1359,8 @@ function refreshRoster(leader,wave,board){
       continue;
     }
     const level=u.hero&&leader.heroXp!==undefined?heroLevel(leader):undefined;
-    const stats=recruited&&!leader.heroReserve?inspectUnit(game.state,{commander:0,slot:leader.slots.findIndex(p=>p?.id===u.id)}).stats:profile(u.id,1,wave,false,leader.forge,level);
-    setHTML(card.querySelector('.stats'),glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
+    const stats=recruited&&!leader.heroReserve?inspectUnit(game.state,{commander:0,slot:leader.slots.findIndex(p=>p?.id===u.id)}).stats:profile(u.id,1,wave,false,leader.forge,level,leader);
+    setHTML(card.querySelector('.stats'),u.upgrade?'<span class="kinds">'+KIND_LABELS[u.attackType]+' · '+KIND_LABELS[u.armorType]+'</span>':glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
     setHTML(card.querySelector('.skill-pips'),'<i></i>'.repeat(leader.skills[u.id]||0));
     card.classList.toggle('locked',lock||!!max&&!frontier);
     card.classList.toggle('talented',!!recruited);
@@ -1364,7 +1369,7 @@ function refreshRoster(leader,wave,board){
       card.dataset.recruitLabel??=card.getAttribute('aria-label');
       attr(card,'aria-label',recruited?u.name+' · '+(level?'Level '+level:FORMS[nextHeroStage(leader)])+' · Hero talents':card.dataset.recruitLabel);
     }
-    card.classList.toggle('poor',!recruited&&(atLimit||budget<price(u.id)||frontier&&leader.lumber<lumberPrice(u.id,game.state.muster)||lock||!!max));
+    card.classList.toggle('poor',!recruited&&(atLimit||budget<UNIT_MAP[u.id].cost||frontier&&leader.lumber<lumberPrice(u.id,game.state.muster)||lock||!!max));
     attr(card,'aria-pressed',String(recruit===u.id));
     const badge=card.querySelector('.copies');
     hide(badge,!copies);
@@ -1377,7 +1382,7 @@ function refreshRoster(leader,wave,board){
       if(soon)board.countdowns.push({node,at:game.state.muster.tick+due});
     }
     setHTML(card.querySelector('.purchase'),recruited?(level?'Lv '+level+(tier>=0?' ✦':' ›'):(game.state.muster.evolution?tier<0:leader.heroTalents)?'Hero '+['','I','II','III'][nextHeroStage(leader)]+' ›':'Talents ✦'):max?'Recruited':lock?'<i class="lock"></i>'+keepName(unlock(u)):
-      frontier?purchase(u.id,leader,price(u.id),game.state.muster):'<i class="coin"></i>'+price(u.id));
+      frontier?purchase(u.id,leader,UNIT_MAP[u.id].cost,game.state.muster):'<i class="coin"></i>'+UNIT_MAP[u.id].cost);
   }
 }
 function updateHud(){
@@ -1411,7 +1416,7 @@ function updateHud(){
   }
   if(m.direct&&shownKeep&&leaders[0].keep>shownKeep){
     audio.play('upgrade');
-    notify(leaders[0].keep===2?'Keep II is ready · New troops, the Armory and a tradition':'Keep III is ready · New troops and the Academy');
+    notify(leaders[0].keep===2?'Keep II is ready · New troops, upgrades and a tradition':'Keep III is ready · Your strongest troops and the last upgrades');
   }
   shownKeep=leaders[0].keep;
   const payment=frontier?leaders[0].delivery?.tick:Math.floor(m.tick/100);
@@ -1452,10 +1457,12 @@ function updateHud(){
     changeText('forge-wave',s.paused||first?next:'Wave '+nextTurnWave(s)+' in '+clock(Math.ceil(timeToTurn(s))));
   }
   const {forge,keep}=leaders[0],budget=spendableGold(leaders[0]);
-  const affordable=keep>=3&&leaders[0].slots.some(p=>p&&budget>=(costOf(p.id,leaders[0].skills[p.id]||0)??Infinity));
-  $('forge').classList.toggle('ready',affordable||keep>=2&&TECH.some(t=>budget>=COSTS[forge[t.id]]));
+  const {skills}=leaders[0],lesson=id=>UNIT_MAP[id].upgrade;
+  const affordable=m.direct?leaders[0].slots.some(p=>p&&!skills[p.id]&&lesson(p.id)?.tier<=keep&&budget>=lesson(p.id).cost):
+    keep>=3&&leaders[0].slots.some(p=>p&&budget>=(costOf(p.id,skills[p.id]||0)??Infinity));
+  $('forge').classList.toggle('ready',affordable||(m.direct||keep>=2)&&TECH.some(t=>!forgeBlock(leaders[0],t.id)&&budget>=COSTS[forge[t.id]]));
   const focus=me()[selected];
-  changeText('forge-count',keep===1?'Upgrades':keep===2?'Armory':focus?'Skills '+(leaders[0].skills[focus.id]||0)+'/3':'Upgrades');
+  changeText('forge-count',m.direct?focus&&lesson(focus.id)&&skills[focus.id]?'Upgraded':'Upgrades':keep===1?'Upgrades':keep===2?'Armory':focus?'Skills '+(leaders[0].skills[focus.id]||0)+'/3':'Upgrades');
   const pair=nextPair(s);
   const remaining=timeToTurn(s);
   $('orders').classList.toggle('imminent',!prep&&remaining<=10);

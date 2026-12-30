@@ -1,6 +1,7 @@
 import { counterFor, responseTo, summarizeMarch, threatOrder } from './matchups.js';
 export { counterFor, responseTo } from './matchups.js';
-import { ARMIES, CARDS } from './armies.js';
+import { ATTACK_NAMES, ARMOR_NAMES, DIRECT_DAMAGE, upgradeText } from '../src/direct-units.js';
+import { ARMIES, SHOWN as CARDS } from './armies.js';
 import { NAMES, COLORS, teamSize, timeToTurn, marchPair, nextPair } from './lineup.js';
 import { portrait } from './cards.js';
 import { typeIcon } from '../src/unit-types.js';
@@ -27,6 +28,14 @@ export function offerBlocker(leader,id,frontier,muster){
   return need.length?'Need '+need.join(' and ')+'.':'';
 }
 
+// Says why a counter works, from both sides of the damage table.
+export function matchText(d,enemy){
+  const deal=DIRECT_DAMAGE[d.attackType][enemy.armorType],take=DIRECT_DAMAGE[enemy.attackType][d.armorType];
+  const parts=[];
+  if(deal!==1)parts.push('Its '+ATTACK_NAMES[d.attackType].toLowerCase()+' attack deals '+Math.round(deal*100)+'% damage to '+ARMOR_NAMES[enemy.armorType].toLowerCase()+' armor.');
+  if(take!==1)parts.push('It takes '+Math.round(take*100)+'% damage in return.');
+  return parts.join(' ')||d.text;
+}
 export function initScout({match,show,inspect,edit,choose}){
   const panel=$('intel'),list=$('intel-list'),pick=$('answer-wave');
   const reason=document.createElement('div');
@@ -52,7 +61,7 @@ export function initScout({match,show,inspect,edit,choose}){
     for(const b of list.querySelectorAll('[data-against]')){
       b.setAttribute('aria-pressed',b.dataset.against===against);
     }
-    $('intel-tip').innerHTML='<b>Against '+CARDS[against].name+', try '+typeIcon(d.role)+d.name+'.</b> '+d.text;
+    $('intel-tip').innerHTML='<b>Against '+CARDS[against].name+', try '+typeIcon(d.role)+d.name+'.</b> '+(d.direct?matchText(d,CARDS[against]):d.text);
     pick.hidden=false;
     const wood=lumberPrice(d.id,s.muster);
     pick.innerHTML='<span>Select '+d.name+'</span><small>'+d.cost+' gold'+(wood?' · '+wood+' lumber':'')+'</small>';
@@ -96,7 +105,7 @@ export function initScout({match,show,inspect,edit,choose}){
       const observed=orders.has(id)?'<small class="seen-orders">'+Array.from(orders.get(id),([k,n])=>
         '<span>'+tacticMark(k)+TACTICS[k].name+(n<count?' ×'+n:'')+'</span>').join('')+'</small>':'';
       const levels='Rank '+ranks.map((n,j)=>n?['I','II','III'][j]+' ×'+n:'').filter(Boolean).join(' · ');
-      const latest=tier?'<small class="lesson">Academy '+['','I','II','III'][tier]+' · '+LESSONS[id][tier-1].name+'</small>':'';
+      const latest=tier?'<small class="lesson">'+(d.direct?d.upgrade.name+' · '+upgradeText(d.upgrade):'Academy '+['','I','II','III'][tier]+' · '+LESSONS[id][tier-1].name)+'</small>':'';
       return '<div class="sighting"><button data-sighting="'+id+'" data-tier="'+tier+'" aria-haspopup="dialog"><div>'+portrait(id)+typeIcon(d.role)+'</div><span><b>'+d.name+
         ' × '+count+'</b><small>'+d.job+' · '+levels+'</small>'+observed+latest+'</span><i aria-hidden="true">›</i></button>'+
         '<button data-against="'+id+'" aria-label="Try '+counter.name+' against '+d.name+'" aria-controls="intel-tip responses">'+

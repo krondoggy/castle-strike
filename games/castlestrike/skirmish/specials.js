@@ -1,3 +1,4 @@
+import { DIRECT_UNITS } from '../src/direct-units.js';
 import { veteran, cooldownOf } from './veterans.js';
 import { getAttackReach } from '../src/tactics.js';
 import { BLOOM, CARDS } from './armies.js';
@@ -457,7 +458,7 @@ export function castSpecial(s,u,target,tools,raiseFallen){
       for(const next of arcs)spell.hit(next,22);
       if(fork&&arcs.length)battleCue(s,'tempest',u,arcs);
     }
-    u.specialReady=s.time+cooldownOf(d.seconds,path);
+    u.specialReady=s.time+cooldownOf(d.seconds,path)*(1-((u.upgraded&&DIRECT_UNITS[id].upgrade.focus)||0)/100);
   }
   if(u.specialLevel){
     const at=s.time+LESSON_DELAY;

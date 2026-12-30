@@ -8,7 +8,9 @@ import {replica} from '../skirmish/online.js';
 import {forecast,recruitWait,townCrew,workerPose} from '../skirmish/frontier.js';
 import {MINE_COSTS,HERO_COSTS,TOWER_BOUNTY,TROOP_LIFE} from '../skirmish/direct.js';
 import {awardExperience} from '../skirmish/lane-training.js';
-import {TROOPS,HERO_OPTIONS} from '../skirmish/armies.js';
+import {TROOPS,HERO_OPTIONS,price} from '../skirmish/armies.js';
+import {DIRECT_UNITS,damageRatio,upgradeRatio} from '../src/direct-units.js';
+import {TECH} from '../skirmish/forge.js';
 
 const make=(options={})=>teams({frontier:true,direct:true,teamSize:1,...options});
 const quiet=options=>make({humans:[0,3],...options});
@@ -78,7 +80,7 @@ test('a troop refunds in full until it has marched',()=>{
   ok(g,{type:'recruit',id:guard,slot:49});
   run(g,31);
   ok(g,{type:'recruit',id:guard,slot:48});
-  const cost=TROOPS.alliance[0].cost;
+  const cost=price(guard,l);
   assert.equal(refund(g.state,l.slots[48]),cost);
   assert.equal(refund(g.state,l.slots[49]),Math.floor(cost*.75));
 });
@@ -253,7 +255,7 @@ test('friend matches use the new rules and both players stay in step',()=>{
 
 test('card countdowns name the income, and the town shows its miners',()=>{
   const g=quiet(),l=me(g);
-  l.gold=g.state.gold=TROOPS.alliance[0].cost-20;
+  l.gold=g.state.gold=price(guard,l)-20;
   assert.match(recruitWait(l,guard,300,g.state.muster),/Income covers it in 4s/);
   assert.equal(townCrew(l,0).length,0);
   l.goldMines=4;
@@ -261,4 +263,62 @@ test('card countdowns name the income, and the town shows its miners',()=>{
     const pose=workerPose(p,i);
     assert.ok(Number.isFinite(pose.x)&&Number.isFinite(pose.z));
   });
+});
+
+test('attack types beat some armor types and struggle against others',()=>{
+  assert.equal(damageRatio(true,'piercing','light'),2);
+  assert.equal(damageRatio(true,'magic','heavy'),2);
+  assert.equal(damageRatio(true,'normal','medium'),1.5);
+  assert.equal(damageRatio(true,'siege','fortified'),1.5);
+  assert.equal(damageRatio(true,'piercing','fortified'),.35);
+  for(const [faction,troops] of Object.entries(TROOPS)){
+    const rows=troops.map(t=>DIRECT_UNITS[t.id]).filter(Boolean);
+    for(const type of ['normal','piercing','magic','siege'])
+      assert.ok(rows.some(r=>r.attackType===type),faction+' has no '+type+' attack');
+    assert.deepEqual([...new Set(rows.map(r=>r.tier))].sort(),[1,2,3],faction);
+  }
+});
+
+test('stronger troops unlock with the Keep',()=>{
+  const g=quiet(),l=rich(g);
+  const [second,third]=[2,3].map(tier=>TROOPS.alliance.find(t=>DIRECT_UNITS[t.id]?.tier===tier).id);
+  for(const id of [second,third])assert.equal(g.command({type:'recruit',id,slot:3}).ok,false);
+  l.keep=2;
+  ok(g,{type:'recruit',id:second,slot:3});
+  assert.equal(g.command({type:'recruit',id:third,slot:4}).ok,false);
+  l.keep=3;
+  ok(g,{type:'recruit',id:third,slot:4});
+});
+
+test('each troop has one upgrade, bought once, and it survives a save',()=>{
+  const g=quiet(),l=rich(g),{upgrade}=DIRECT_UNITS[guard];
+  ok(g,{type:'recruit',id:guard,slot:4});
+  const before=l.gold;
+  ok(g,{type:'skill',id:guard});
+  assert.equal(l.gold,before-upgrade.cost);
+  assert.equal(g.command({type:'skill',id:guard}).ok,false);
+  const later=TROOPS.alliance.find(t=>DIRECT_UNITS[t.id]?.upgrade.tier===3).id;
+  assert.equal(g.command({type:'skill',id:later}).ok,false);
+  run(g,40);
+  const mine=s=>s.units.filter(u=>u.unitId===guard&&u.commander===0);
+  assert.ok(mine(g.state).length&&mine(g.state).every(u=>u.upgraded));
+  const back=resume(g.serialize());
+  assert.equal(back.state.muster.leaders[0].skills[guard],1);
+  run(g,20);run(back,20);
+  assert.equal(back.serialize(),g.serialize());
+});
+
+test('an upgrade changes the hits it names and no others',()=>{
+  const plain={unitId:'archer'},shield={unitId:'footman',upgraded:true};
+  assert.equal(upgradeRatio(plain,shield,'piercing'),.65);
+  assert.equal(upgradeRatio(plain,shield,'normal'),1);
+  const pike={unitId:'spearman',upgraded:true};
+  assert.equal(upgradeRatio(pike,{unitId:'archer'},'normal'),1.35);
+  assert.equal(upgradeRatio(pike,{unitId:'grunt'},'normal'),1);
+});
+
+test('each Keep level opens two more Armory ranks per path',()=>{
+  const g=quiet(),l=rich(g,20000),id=TECH[0].id;
+  const forge=()=>{for(let n=0;n<9&&g.command({type:'forge',tech:id}).ok;n++);return l.forge[id];};
+  assert.equal(forge(),2);l.keep=2;assert.equal(forge(),4);l.keep=3;assert.equal(forge(),6);
 });

@@ -5,7 +5,8 @@ import { lumberPrice } from './frontier.js';
 import { HERO_COST, HERO_COSTS } from './direct.js';
 import { SPECIALS } from './specials.js';
 import { createDisplay } from './display.js';
-import { ARMIES, FACTION, TROOPS, ROSTERS, CARDS, unlock, profile } from './armies.js';
+import { ATTACK_NAMES, ARMOR_NAMES, bane, upgradeText } from '../src/direct-units.js';
+import { ARMIES, FACTION, TROOPS, ROSTERS, SHOWN as CARDS, noCommander, unlock, profile } from './armies.js';
 import { legendPortrait } from './regalia.js';
 import { championPortrait } from './champion-art.js';
 import { typeIcon } from '../src/unit-types.js';
@@ -42,11 +43,14 @@ export function factionButton(f){
 export function card(d,i,frontier=false,muster){
   const wood=lumberPrice(d.id,muster);
   return '<button class="troop '+(d.legendary?'legendary':d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
-    'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(wood?' and '+wood+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
+    'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(wood?' and '+wood+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.'+(d.upgrade?' '+kinds(d)+'. Upgrade: '+d.upgrade.name+'. '+upgradeText(d.upgrade):'')+'">'+
     '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(d.legendary?'L':(i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i>'+
     (frontier?'<small class="recruit-eta" hidden></small>':'')+typeIcon(d.role)+'</div>'+
     '<b>'+(d.legendary?d.name.split(' ').at(-1):d.name)+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
+export const kinds=d=>ATTACK_NAMES[d.attackType]+' attack · '+ARMOR_NAMES[d.armorType]+(d.armorType==='unarmored'?'':' armor');
+// Name the attack type to bring as well as a troop that has it.
+const weakTo=(d,counter)=>'Weak to '+(d.direct&&d.upgrade?'<b>'+ATTACK_NAMES[bane(d.armorType)].toLowerCase()+'</b> attacks, such as ':'');
 function readout(focus,list){
   const {id,rank,stats:p,live,tier,readiness,nextLesson,xp,record}=focus;
   const d=CARDS[id],counter=CARDS[d.counter];
@@ -55,7 +59,7 @@ function readout(focus,list){
     tier===null?'Summoned':d.legendary?'':'Rank '+rank;
   const role=typeIcon(d.role)+d.job+(rankLabel?' · '+rankLabel:'');
   const effects=p.statuses.length?tip('conditions',p.statuses[0]+(p.statuses.length>1?' +'+(p.statuses.length-1):''),
-    'Active effects',p.statuses.join('\n')):'Weak to '+typeIcon(counter.role)+counter.name;
+    'Active effects',p.statuses.join('\n')):(d.upgrade?'Weak to '+ATTACK_NAMES[bane(d.armorType)].toLowerCase()+' · ':'Weak to ')+typeIcon(counter.role)+counter.name;
   const status=!current.known?'Unlearned':live&&current.key!=='trait'?readiness:current.meta;
   const totals=record?[record.kills,Math.round(record.damage),Math.round(record.healing)]:[];
   const tally=record?tip('unit-tally',statIcon('kill')+totals[0]+' '+statIcon('damage')+totals[1]+' '+statIcon('heal')+totals[2],
@@ -115,19 +119,20 @@ export function updateInspection(box,focus){
 const movePanel=(id,list)=>'<div class="skill-copy">'+moveBar(id,list,true)+
   '<div class="move-description"><b class="move-name"></b> <small></small><div class="move-text"></div></div></div>';
 
-export function description(id,wave,{rank=1,paired=false,forge,tier=0,inspection,linkCounter=false,frontier=false,level,abilities}={}){
-  const d=CARDS[id],p=inspection?.stats||profile(id,rank,wave,paired,forge,level);
+export function description(id,wave,{rank=1,paired=false,forge,tier=0,inspection,linkCounter=false,frontier=false,level,abilities,leader=noCommander()}={}){
+  const d=CARDS[id],p=inspection?.stats||profile(id,rank,wave,paired,forge,level,leader);
   const path=veteran(id,inspection?.branch),counter=CARDS[d.counter];
   const health=inspection?life(p):p.maxHp+' HP';
   const status=inspection?[inspection.live?'In battle':'Wave '+inspection.wave,
     d.hero?'Lv '+p.level:'Rank '+inspection.rank,...p.statuses].join(' · '):'';
-  const weakness='Weak to <span>'+typeIcon(counter.role)+counter.name+' ('+counter.job+')</span>';
+  const weakness=weakTo(d,counter)+'<span>'+typeIcon(counter.role)+counter.name+' ('+counter.job+')</span>';
   const role=typeIcon(d.role)+d.job;
   const list=abilities||moves(d,tier,inspection);
   if(!linkCounter){
     return '<div class="unit-info"><div class="unit-identity"><strong>'+d.name+'</strong><small>'+role+'</small></div>'+
       '<div class="hover-vitals">'+statIcon('hp')+health+' '+statIcon('attack')+round(p.damage)+' '+statIcon('armor')+p.armor+' '+statIcon('range')+p.range+'m '+statIcon('speed')+round(p.attackSpeed??p.attackInterval)+'s</div>'+
-      '<div class="hover-skills">'+moveBar(id,list)+'<b>'+d.ability+'</b></div><div>'+d.text+'</div>'+
+      (d.upgrade?'<div class="hover-kinds">'+kinds(d)+'</div>':'')+'<div class="hover-skills">'+moveBar(id,list)+'<b>'+d.ability+'</b></div><div>'+d.text+'</div>'+
+      (d.upgrade?'<div class="hover-upgrade"><b>'+d.upgrade.name+'</b> '+list.at(-1).meta.replace('Upgrade · ','')+'<br>'+upgradeText(d.upgrade)+'</div>':'')+
       '<div class="counter">'+weakness+'</div></div>';
   }
   return '<div class="unit-info">'+
@@ -164,7 +169,7 @@ export function initBook(show,listen,frontier=false){
       '<div class="unit-info"><div class="unit-identity"><strong>'+d.name+'</strong>'+typeIcon(d.role)+d.job+'</div>'+
       movePanel(id,list)+'</div>':
       description(id,wave,{rank:chosen?training.unit.rank:1,paired:chosen&&training.paired,forge:own?training.forge:null,
-        tier,inspection:focus,linkCounter:true,frontier,level,abilities:list});
+        tier,leader:own?training:undefined,inspection:focus,linkCounter:true,frontier,level,abilities:list});
     if(!lessonPreview)$('counter-link').onclick=()=>browse(counter.faction,counter.id);
     const section=entry.querySelector('.skill-copy');
     function describeMove(key){
@@ -178,7 +183,7 @@ export function initBook(show,listen,frontier=false){
       const b=e.target.closest('[data-move]');
       if(!b)return;
       describeMove(b.dataset.move);
-      display.preview(b.dataset.move==='trait'?'trait':+b.dataset.move);
+      display.preview(b.dataset.move==='trait'||d.direct&&b.dataset.move==='1'?'trait':+b.dataset.move);
     };
     describeMove(list.length===1?'trait':'0');
   }

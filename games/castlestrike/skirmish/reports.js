@@ -1,4 +1,4 @@
-import { CARDS, ARMIES } from './armies.js';
+import { SHOWN as CARDS, ARMIES } from './armies.js';
 import { OBJECTIVES } from './objectives.js';
 import { NAMES, COLORS, earnings, keepName, activeSeats, teamSize } from './lineup.js';
 import { impact, armyInfo } from './ledger.js';
@@ -50,7 +50,7 @@ export function serviceSheet(focus){
   }
   if(focus.tier!=null&&focus.spellRanks?.[3]!==0){
     for(const m of moves(d,focus.tier,focus)){
-      if(m.key==='trait'||!m.known)continue;
+      if(m.key==='trait'||!m.known||d.direct&&m.key===1)continue;
       addCast(abilityIcon(id,m.key),m.name,m.tag?'Academy '+m.tag:m.meta,r?.casts?.[m.key],m.text);
     }
   }

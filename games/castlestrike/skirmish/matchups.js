@@ -1,4 +1,5 @@
-import { CARDS, unlock } from './armies.js';
+import { CARDS, bestAnswer, cardsOf, troopsOf, unlock } from './armies.js';
+import { isDirect } from './direct.js';
 
 // Both the scout and the AI can reason about public deployments only.
 export function summarizeMarch(report,faction){
@@ -36,6 +37,7 @@ const needs=[d=>d.role==='flying',d=>d.role==='cavalry',d=>d.role==='siege',
   d=>d.role==='support'||d.role==='magic',d=>d.armorType==='heavy',d=>d.range>4,()=>true];
 
 export function counterFor(id,leader){
+  if(isDirect(leader))return bestAnswer(cardsOf(leader)[id],troopsOf(leader).filter(d=>!d.hero&&d.tier<=leader.keep));
   const enemy=CARDS[id];
   const available=choice=>{
     const d=CARDS[choice];

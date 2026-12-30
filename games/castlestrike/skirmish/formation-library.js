@@ -1,4 +1,4 @@
-import { CARDS, FACTION, ROSTERS, unlock } from './armies.js';
+import { CARDS, cardsOf, FACTION, ROSTERS, unlock } from './armies.js';
 import { CAPACITY, deploymentOrder, fits, isSlot, pointOf, canSwap } from './board.js';
 import { isDirect, MAX_HEROES } from './direct.js';
 import { heroesOf, heroBearer } from './hero-roster.js';
@@ -90,8 +90,8 @@ export function deleteFormation(plan,storage=localStorage){
 }
 export function formationCost(plan,muster){
   return plan.troops.reduce((c,p)=>({
-    gold:c.gold+valueOf(p)-(CARDS[p.id].hero?CARDS[p.id].cost:0),
-    lumber:c.lumber+(CARDS[p.id].hero?0:lumberPrice(p.id,muster)),keep:Math.max(c.keep,CARDS[p.id].hero?1:unlock(CARDS[p.id])),
+    gold:c.gold+valueOf(p,muster)-(CARDS[p.id].hero?CARDS[p.id].cost:0),
+    lumber:c.lumber+(CARDS[p.id].hero?0:lumberPrice(p.id,muster)),keep:Math.max(c.keep,CARDS[p.id].hero?1:unlock(cardsOf(muster)[p.id])),
   }),{gold:0,lumber:0,keep:1});
 }
 
@@ -149,12 +149,14 @@ function nextOrder(l,plan,draft){
   if(hero&&missing.length===heroes.length)return {blocked:'Choose '+CARDS[hero.p.id].name+' from the hero card, then resume.'};
   if(moves.length||missing.some(t=>!fits(slots,t.point,-1,t.p.id)))return {blocked:'Move the blocking troop, then resume.'};
   if(missing.length){
-    const {p,point}=missing.find(t=>!heroes.includes(t));
+    const cards=cardsOf(l),wanted=missing.filter(t=>!heroes.includes(t));
+    // Fill what this Keep allows before waiting for the next one.
+    const {p,point}=isDirect(l)&&wanted.find(t=>unlock(cards[t.p.id])<=l.keep)||wanted[0];
     if(population(l)>=populationLimit(l)){
       if(l.houses>=MAX_HOUSES)return {blocked:'Population full. Free a place, then resume.'};
       return {type:'house'};
     }
-    if(unlock(CARDS[p.id])>l.keep)return {type:'keep'};
+    if(unlock(cards[p.id])>l.keep)return {type:'keep'};
     const slot=slots[p.slot]?slots.indexOf(null):p.slot;
     const cmd={type:'recruit',id:p.id,slot};
     if(p.siegeKit&&!isDirect(l))cmd.siegeKit=p.siegeKit;
@@ -211,7 +213,7 @@ export const buildMessage=m=>waiting.get(m.blueprint)?.message||'';
 export function practiceBattle(teams,faction,raw){
   const plan=normalize(raw);
   const g=teams({faction,frontier:true,direct:true,teamSize:1,opponentFaction:plan.faction,humans:[0,3],evolution:false,battlePlans:true});
-  const s=g.state,m=s.muster,{gold,lumber}=formationCost(plan);
+  const s=g.state,m=s.muster,{gold,lumber}=formationCost(plan,m);
   m.practice=plan.name;
   for(const seat of [0,3]){
     const l=m.leaders[seat];
