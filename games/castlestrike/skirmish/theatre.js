@@ -287,13 +287,13 @@ export class WarField extends Battlefield {
       const single=baseOnly||this.split;
       // Reserve a rail above and below the yard for the title and tools.
       const phone=phoneShape();
-      const rails=phone==='wide'?44:phone?152:this.viewWidth<560?Math.min(140,Math.max(132,this.viewHeight*.4)):this.viewHeight<270?86:106;
+      const rails=phone==='wide'?44:phone?154:this.viewWidth<560?Math.min(140,Math.max(132,this.viewHeight*.4)):this.viewHeight<270?86:106;
       const height=baseOnly?27:Math.max(22.6,YARD_DEPTH*.77*this.viewHeight/Math.max(96,this.viewHeight-rails));
       // Sideways phones keep the views and tools beside the yard.
       const least=phone==='wide'?YARD_WIDTH*this.viewWidth/Math.max(150,this.viewWidth-218):phone?24.3:26;
       const width=Math.max(single?baseOnly?29:least:58,ratio*height);
       // The view tabs above a phone's yard are taller than the tools below it.
-      const drop=!baseOnly&&(phone||this.viewWidth<560)?-(phone==='wide'?12:15)*width/(.77*this.viewWidth):0;
+      const drop=!baseOnly&&(phone||this.viewWidth<560)?-(phone==='wide'?12:phone?17:15)*width/(.77*this.viewWidth):0;
       this.cameraTarget={x:baseOnly?this.sites.hall.x:this.split?CAMPS[0].x:-128.6,z:drop,width};
       if(this.frontier&&baseOnly)this.cameraTarget={x:ESTATE_X,z:-.65,width:this.townWidth};
     }else{

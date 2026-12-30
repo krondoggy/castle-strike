@@ -22,7 +22,7 @@ const awkward=()=>{
   for(const b of document.querySelectorAll('#arena button')){
     if(b.closest('#board,#mini,#sites,#camps,#roster,#inspection,#hero-tray,#hero-post'))continue;
     const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
-    if(r.width<2||r.height<2)continue;
+    if(r.width<2||r.height<2||getComputedStyle(b).visibility==='hidden')continue;
     const name=b.id||b.getAttribute('aria-label')||b.textContent;
     if(Math.min(r.width,r.height)<34)bad.push(name+' is '+Math.round(r.width)+'x'+Math.round(r.height));
     if(r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1)bad.push(name+' is off screen');
@@ -90,7 +90,7 @@ try{
     await page.touchscreen.tap(spot.x+spot.width/2,spot.y+spot.height/2);
     await page.waitForSelector('#actions:not([hidden])');
     assert.ok((await page.locator('#rank').boundingBox()).height>=40);
-    assert.deepEqual((await page.evaluate(awkward)).filter(b=>!/^(crystals|keep|forge) is covered$/.test(b)),[],name+' orders');
+    assert.deepEqual((await page.evaluate(awkward)),[],name+' orders');
 
     for(const view of ['town','battle','map']){
       await page.tap(view==='map'?'#map-view':'#go-'+view);

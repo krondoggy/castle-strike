@@ -57,6 +57,7 @@
   body.frontier #arena #command #actions:not([hidden]){
     grid-area:1/2/2/-1;z-index:2;display:grid;grid-template:minmax(0,1fr)/repeat(2,minmax(0,1fr));gap:4px;min-width:0;min-height:0;background:#0c1118
   }
+  body.frontier #arena #command:has(#actions:not([hidden])) :is(#lumber,#crystals,#keep,#forge){visibility:hidden}
   body.frontier #arena #command #actions button{min-width:0;white-space:normal;font-size:13px;line-height:1.15;min-height:44px;padding:2px 5px;grid-row:auto}
   body.frontier #arena #command #actions:has(#dismiss[hidden]) #rank{grid-column:1/-1}
   body.frontier #arena #actions #rank .rank-price{font-size:14px}
@@ -66,6 +67,7 @@
   body.frontier #arena #command #line{grid-area:2/1/3/-1;display:flex;min-width:0;min-height:0;padding:0;gap:3px;--frame-width:0px}
   body.frontier #arena #command #line header{justify-content:flex-end;height:36px;min-height:36px;padding:0;gap:5px;align-items:center}
   body.frontier #arena #command #line header button{height:34px;min-width:44px;padding:0 9px;font-size:12px}
+  body.frontier #arena #command #line header #close-unit{padding:0 14px}
   body.frontier #arena #command #line header #line-help{width:34px;min-width:34px;height:34px;margin:0;order:9}
   body.frontier #arena #command #line header #line-title{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis}
   body.frontier #arena #command #line header:has(#tactic-order:not([hidden])) #line-tip{display:none}
@@ -97,7 +99,7 @@
   body.frontier #arena #field.editing .tools{display:none}
   body.frontier #arena #formation-trim .rear-label,
   body.frontier #arena #field #rank-quick{display:none}
-  body.frontier #arena #field #formation-trim .formation-head{justify-content:flex-end;height:28px;font-size:11px}
+  body.frontier #arena #field #formation-trim .formation-head{justify-content:flex-end;margin-bottom:0;height:28px;font-size:11px}
   body.frontier #arena #field #formation-trim .formation-head strong{position:static;transform:none;height:28px;min-width:0;max-width:none;padding:0 10px;font-size:13px}
   body.frontier #arena #field #formation-trim .front-label{height:28px;visibility:visible}
   body.frontier #arena #formation-trim #formation-tools{gap:2px;padding:2px}
@@ -123,7 +125,8 @@
 
 @media(max-width:700px) and (orientation:portrait){
   body.frontier #arena #views button{height:42px}
-  body.frontier #arena #field :is(#crossing,#follow){top:52px}
+  body.frontier #arena #field :is(#crossing,#follow),
+  body.frontier #arena #field.editing #duel-call,body.frontier #arena #field #break{top:54px}
   body.frontier #arena #formation-trim #formation-tools{top:calc(100% + 11px)}
   body.frontier #arena #formation-trim #formation-tools button{width:min(44px,calc((100vw - 30px)/8));min-width:0;height:40px;padding:0}
   /* Heroes line up beside the heading, clear of the yard. */
@@ -164,16 +167,22 @@
   body.frontier #arena #roster .troop .stats{display:flex}
   body.frontier #arena #roster .troop kbd{display:none}
 
+  body.frontier #arena #command #inspection{height:172px;flex:none;align-self:flex-start;width:100%}
+  body.frontier #arena #inspection .attribute b{font-size:12px}
+  body.frontier #arena #inspection .standing{flex-wrap:wrap;gap:1px 6px}
+  body.frontier #arena #inspection .attribute svg{width:12px;height:12px}
+
   /* Places down the left edge, tools down the right, the yard between. */
   body.frontier #arena #field #views{flex-direction:column;top:4px;left:4px;right:auto}
-  body.frontier #arena #views button{width:62px;height:44px;font-size:10.5px}
+  body.frontier #arena #views button{width:64px;height:44px;padding:0;font-size:10.5px;letter-spacing:-.035em}
   body.frontier #arena #views button[aria-pressed=true]::after{display:none}
   body.frontier #arena #field #hero-post{top:8px!important;left:76px}
   body.frontier #arena #field #hero-tray{top:0}
   body.frontier #arena #field #hero-tray .tray-call{font-size:0;gap:0;padding:4px}
   body.frontier #arena #field.editing #hero-tray .tray-call{display:none}
   body.frontier #arena #field .tray-pick{width:min(330px,calc(64vw - 250px))}
-  body.frontier #arena #field .tray-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  body.frontier #arena #hero-tray .tray-row .plus{left:auto;right:1px}
+  body.frontier #arena #field .tray-row{grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:5px}
   body.frontier #arena #formation-trim #formation-tools{
     top:0;left:calc(100% + 11px);transform:none;display:grid;grid-template-columns:40px 40px
   }
@@ -188,6 +197,18 @@
   body.frontier #arena>.top{gap:3px;padding:0 3px}
   body.frontier #arena>.top>.icon,body.frontier #arena .top .time .icon{width:36px;min-width:36px}
   body.frontier #arena .top .time{padding:0;gap:2px}
+}
+
+@media(max-height:500px) and (min-width:560px) and (max-width:760px) and (orientation:landscape){
+  body.frontier #arena #command #line #line-help{display:none}
+  body.frontier #arena #command #line header{gap:3px}
+  body.frontier #arena #command #line header button{padding:0 6px}
+  body.frontier #arena #command #forge-count,body.frontier #arena #command .base-actions>button{font-size:11px}
+  body.frontier #arena #command #harvest .production small{letter-spacing:-.04em}
+  body.frontier #arena #inspection .attributes{grid-template-columns:1fr 1fr}
+  body.frontier #arena #inspection .attributes .attribute span{display:none}
+  body.frontier #arena #actions #rank:has(.rank-price) span:not(.rank-price){display:none}
+  body.frontier #arena #roster .troop .kinds{font-size:10.5px;letter-spacing:-.05em}
 }
 
 /* Windows. */
@@ -208,6 +229,11 @@
   body.frontier :is(input:not([type=range],[type=checkbox],[type=radio]),select,textarea){font-size:16px!important}
 }
 @media(max-height:500px) and (min-width:560px) and (orientation:landscape){
+  #pregame[open]{padding:8px 16px 10px;max-height:98dvh}
+  #pregame header{padding:6px 12px}
+  #pregame li{padding:4px;font-size:12.5px;line-height:1.35}
+  #pregame li b{font-size:14px}
+  #pregame :is(ol,p){margin-block:4px}
   #briefing[open]{width:min(94vw,640px);max-height:98dvh;padding:12px 18px 0}
   #briefing header{padding:8px 12px}
   #briefing header .crest{width:34px;height:34px}
