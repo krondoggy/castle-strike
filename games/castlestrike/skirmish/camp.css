@@ -1,5 +1,5 @@
 .gem{display:inline-block;width:.78em;height:1em;vertical-align:-.12em;margin-right:.28em;clip-path:polygon(50% 0,100% 32%,78% 100%,22% 100%,0 32%);background:linear-gradient(125deg,#f2dcff 0 28%,#b86dff 29% 58%,#7331c9 59%)}
-.crest.free{background-image:url(../assets/ui/free-crest.svg)}
+body .crest.free{background:url(../assets/ui/free-crest.svg) center/contain no-repeat}
 .direct #book-tabs{grid-template-columns:repeat(7,minmax(0,1fr))}
 .direct #book-tabs span{font-size:.86em}
 #book-tabs [hidden]{display:none!important}
@@ -51,7 +51,7 @@ body #camp [data-hire-merc][aria-pressed=true]{border-color:#ffe08c;box-shadow:i
 .camp-copy em{font-style:normal;color:#ffe29a;font-weight:650}
 .camp-stats{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-weight:650;margin-right:12px}
 .camp-copy p b{color:#8fd0ff}
-body #camp #camp-hire{flex:none;width:230px;min-height:52px;margin:0}
+body #camp #camp-hire{flex:none;font-size:15px;line-height:1.25;width:230px;min-height:52px;margin:0}
 @media(max-width:700px){
   .camp-list{grid-template-columns:1fr;gap:10px}
   .camp-heading p{display:none}

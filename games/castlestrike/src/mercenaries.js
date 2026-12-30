@@ -76,7 +76,7 @@ const list=[
   merc('filcher','reavers','Spell thief','magic',2,170,250,8,340,28,2,1.26,10,2.3,'magic','unarmored','Light fingers','necromancer'),
   merc('nullmage','reavers','Nullmage','magic',3,220,400,6,450,52,3,1.29,10,2.2,'chaos','unarmored','Mana burn','mage'),
   merc('powder','ogres','Powder ogre','frontline',1,200,300,5,900,29,0,1.35,1.9,2.2,'normal','heavy','Deathmark','ironmaw'),
-  merc('hurler','ogres','Boulder hurler','ranged',2,160,320,4,600,64,0,1.55,9,2,'siege','medium','Armor crusher','headhunter'),
+  merc('hurler','ogres','Boulder hurler','ranged',2,160,320,4,600,58,0,1.55,9,2,'siege','medium','Armor crusher','headhunter'),
   merc('brute','ogres','Ogre chief','frontline',3,450,900,2,1900,125,0,1.3,2.2,2.2,'chaos','heavy','Thick hide','tauren'),
   merc('mauler','bears','Bear mauler','frontline',1,150,230,6,510,45,3,1.8,1.9,2.6,'normal','medium','Heavy paws','ironmaw'),
   merc('totem','bears','Totem keeper','support',2,220,250,6,380,40,4,1.35,10,2.1,'magic','heavy','Cleansing totem','shaman'),
