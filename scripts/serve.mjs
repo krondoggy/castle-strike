@@ -1,6 +1,9 @@
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { musicPlaylistModule, scanMusicFiles } from './music-manifest.mjs';
 import { createArena } from './arena.mjs';
 import { PREGAME_MS } from '../games/castlestrike/skirmish/pregame.js';
@@ -15,6 +18,19 @@ const port = Number(process.env.PORT || 4173);
 const musicDirectory = path.join(root, 'assets', 'audio', 'music');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.webm': 'audio/webm', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
 mime['.webp']='image/webp';
+// The published files never change while the server runs, so compress and tag
+// each of them once. Players on slow connections wait for a quarter of the data.
+const squeeze = promisify(gzip), packed = new Map();
+const TEXT = new Set(['.html','.js','.css','.svg','.json','.ttf']);
+async function pack(file, data) {
+  if (!packed.has(file)) packed.set(file, {
+    tag:'"' + createHash('sha256').update(data).digest('base64url').slice(0, 22) + '"',
+    zipped:TEXT.has(path.extname(file).toLowerCase()) ? await squeeze(data, {level:9}) : null,
+  });
+  return packed.get(file);
+}
+// Built names such as war-OFJLX5CD.js change with their content.
+const HASHED = /-[A-Z0-9]{8}\.\w+$/;
 export const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
@@ -42,6 +58,19 @@ export const server = http.createServer(async (req, res) => {
       }
     }
     const headers = { 'Content-Type': mime[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes' };
+    if (published) {
+      const {tag, zipped} = await pack(file, data);
+      headers.ETag = tag;
+      if (HASHED.test(file)) headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+      if (zipped) headers.Vary = 'Accept-Encoding';
+      if (req.headers['if-none-match']?.split(/,\s*/).some(v => v.replace(/^W\//, '') === tag)) {
+        res.writeHead(304, headers).end(); return;
+      }
+      if (zipped && !req.headers.range && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+        data = zipped;
+        headers['Content-Encoding'] = 'gzip';
+      }
+    }
     // Native music playback needs a known length and byte ranges to report its
     // duration, seek, and advance through the playlist reliably.
     if (req.headers.range) {

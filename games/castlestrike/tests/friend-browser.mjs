@@ -138,14 +138,15 @@ async function challenge(relay){
   for(const p of players)await p.click('#pregame-start');
   await Promise.all(players.map(p=>p.waitForFunction(()=>castleStrike.game?.online&&castleStrike.state.muster.tick>0)));
   console.log('The invite opened a '+mode+' and waited for both players.');
-  for(const [p,army,job] of [[host,'alliance','gold'],[guest,'grove','lumber']]){
+  for(const [p,army,button] of [[host,'alliance','#build-mine'],[guest,'grove','#upgrade-keep']]){
     assert.deepEqual(await p.evaluate(()=>[castleStrike.state.faction,castleStrike.state.muster.teamSize]),[army,size]);
     await p.click('#keep');
-    await p.click('[data-hire="'+job+'"]');
-    await p.click('#keep-panel .close');
+    if(p===guest)await p.click('#keep-page');
+    await p.click(button);
+    if(p===host)await p.click('#keep-panel .close');
   }
-  for(const [p,job] of [[host,'lumber'],[guest,'gold']]){
-    await p.waitForFunction(expected=>castleStrike.state.muster.leaders[3].peasants[0]?.job===expected,job);
+  for(const [p,order] of [[host,'keepAt'],[guest,'goldMines']]){
+    await p.waitForFunction(order=>castleStrike.state.muster.leaders[3][order],order);
     assert.ok(await p.evaluate(()=>window.Peer===window.peerjs.Peer));
   }
   if(!relay)assert.deepEqual([...signaling.messages].sort(),['ANSWER','CANDIDATE','OFFER']);

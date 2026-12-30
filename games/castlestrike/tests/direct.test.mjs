@@ -422,3 +422,21 @@ test('a hired hero is summoned for 30 seconds and stops at level 10',()=>{
   assert.equal(heroLevel(l),10);
   assert.equal(resume(g.serialize()).serialize(),g.serialize());
 });
+
+test('each hero casts from its own spell ranks, and the battle still saves',()=>{
+  const g=quiet({opponentFaction:'horde'}),[a,b]=HERO_OPTIONS.alliance.map(h=>h.id),l=rich(g);
+  l.keep=2;
+  ok(g,{type:'hero',id:a});
+  ok(g,{type:'hero',id:b});
+  // Only the second hero learns a spell.
+  ok(g,{type:'learn',tier:5,choice:1,id:b});
+  g.state.enemy.gold=g.state.muster.leaders[3].gold=5000;
+  for(let slot=0;slot<12;slot+=2)ok(g,{type:'recruit',id:TROOPS.horde[0].id,slot},3);
+  const cast=new Set();
+  for(let t=0;t<150;t++){
+    g.update(1);
+    for(const u of g.state.units)if(u.laneSpells?.q)cast.add(u.unitId);
+    assert.equal(resume(g.serialize()).serialize(),g.serialize());
+  }
+  assert.deepEqual([...cast],[b]);
+});

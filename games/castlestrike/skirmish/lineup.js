@@ -6,7 +6,7 @@ import { advanceFormation, validLibrary } from './formation-library.js';
 import { ROSTERS, HERO_OPTIONS, enlisted } from './armies.js';
 import { MERCS } from '../src/mercenaries.js';
 import { createDuel, stepDuel, duelOrder, validateDuel } from './duel-combat.js';
-import { heroesOf, heroBearer } from './hero-roster.js';
+import { heroesOf, heroBearer, ownHero } from './hero-roster.js';
 import { draftHero, seatHero, validDraft } from './hero-draft.js';
 import { autoCast, castAlternate, validLaneSpells } from './lane-spells.js';
 import { learn, trainBot, validBuild, activeBuild, trainHero, refreshHero } from './evolution.js';
@@ -1024,7 +1024,7 @@ function attach({state:s,spawn,teamLimit}) {
   }
   const raiseFallen=(source,percent,receive)=>raise(spawn,source,percent,receive,m.direct?cardsOf(m):undefined);
   // The signature point unlocks both the active innate and its Academy chain.
-  const canActivate=u=>!u.heroStage||!training(m)||!!leaders[u.commander].spellRanks?.[3];
+  const canActivate=u=>!u.heroStage||!training(m)||!!ownHero(m,u).spellRanks?.[3];
   function cast(u,target,tools){
     // A ram, troop carrier or repair crew has no artillery to fire.
     if(u.siegeKit&&u.siegeKit!=='trebuchet'){

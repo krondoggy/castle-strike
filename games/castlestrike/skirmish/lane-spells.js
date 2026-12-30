@@ -7,6 +7,7 @@ import { lanePower } from './alternate-ultimates.js';
 // heroes also have basic attacks, their innate ability and Academy combos.
 // Share the spell definitions and targeting shapes, scale the lane impact.
 import { training, hasUltimate, BASICS, ranks } from './lane-training.js';
+import { ownHero } from './hero-roster.js';
 export { BASICS };
 const duration=skill=>Math.ceil(skill.cooldown*1.45);
 const recharge=(skill,arcane,rank)=>Math.ceil(duration(skill)*(arcane?.75:1)*(1-.12*(rank-1)));
@@ -33,7 +34,7 @@ export function validLaneSpells(m,u){
   if(!m.heroDraft||!u.heroStage||!timers||typeof timers!=='object'||Array.isArray(timers))return false;
   const kit=DUEL_SKILLS[u.unitId];
   return !!kit&&['next',...BASICS].every(k=>Number.isSafeInteger(timers[k])&&timers[k]>=0&&
-    (!training(m)||!timers[k]||k==='next'||ranks(m.leaders[u.commander])[BASICS.indexOf(k)]>0)&&
+    (!training(m)||!timers[k]||k==='next'||ranks(ownHero(m,u))[BASICS.indexOf(k)]>0)&&
     timers[k]<=m.tick+(k==='next'?10:duration(kit[k])));
 }
 
@@ -122,7 +123,7 @@ function strike(u,targets,skill,key,tools,scalePower=scale){
 // Called by the simulation, never by a player order. All timers belong to
 // this deployment and use the lane clock, which stops for drafts and duels.
 export function autoCast(s,u,target,tools){
-  const learned=training(s.muster)?ranks(s.muster.leaders[u.commander]):null;
+  const learned=training(s.muster)?ranks(ownHero(s.muster,u)):null;
   if(learned&&!learned[0]&&!learned[1]&&!learned[2])return;
   const tick=s.muster.tick,kit=fighterKit(u);
   if(!kit||u.hp<=0||u.stunTime>0||u.castAt||u.laneSpells?.next>tick)return;
