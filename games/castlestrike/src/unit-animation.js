@@ -161,8 +161,8 @@ function punchPose(data,p,alternate,alert,walk,tight){
 
 const slammers=new Set(['oak','golem','mogran']);
 const twins=new Set(['sera','vargul']);
-// These champions already fill their frame and lean on a huge weapon.
-const giants=new Set(['ossian','vargul','sera','bryn','drogan','abomination','blademaster','tauren','ironmaw','garron','faelan']);
+// These champions hide their colors or leave the frame if they lean further.
+const giants=new Set(['ossian','vargul','sera','bryn']);
 
 // One half-cycle is one planted step. Use the actual joint offsets, including
 // the forward bend built into the meshes, to solve both bones to the sole.
@@ -449,7 +449,7 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
   const sink=(heavy?.115:.076)*w+.069*drive+.056*follow+down*.33+.075*brace+.034*shift;
   // Commit the whole body to a blow: sink and coil over the back leg, then
   // drop onto the lead foot and stay low before coming back to the guard.
-  const power=melee&&!mounted?(giants.has(data.model)?.3:id==='spearman'?.6:heavy?1.35:ghoul?.45:1.4)*(1-.3*close):0;
+  const power=melee&&!mounted?(giants.has(data.model)?.3:id==='spearman'?.6:heavy?1.3:ghoul?.45:1.4)*(1-.3*close):0;
   const hunt=id==='headhunter'?1:0;
   const plant=alert*(ghost||mounted?0:1);
   const lean=(heavy?.087:.064)*weight+.098*step-.067*w;
