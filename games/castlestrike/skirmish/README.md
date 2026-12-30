@@ -15,9 +15,10 @@ Every new battle, offline and online, uses these rules. They follow the pace and
 | Keep | Keep II costs 250 gold and Keep III costs 400. Each takes 45 seconds |
 | Troops | Bought once, march with every wave. Each copy fights for 130 seconds |
 | Refund | Full price until the troop has marched, then 75% |
-| Heroes | Up to three different heroes per commander at 500, 450 and 400 gold. The second needs Keep II and the third Keep III. Each stays until it falls and returns with your next march. Nearby heroes split experience |
+| Heroes | Up to three different heroes per commander at 500, 450 and 400 gold. The second needs Keep II and the third Keep III. A new hero takes 30 seconds to arrive. Each stays until it falls and returns with your next march. Heroes stop at level 10. Stronger enemies give more experience, melee heroes learn 10% faster and nearby heroes split it |
 | Defenses | One 2,400 HP tower and one 8,000 HP castle per side |
-| Tower bounty | 150 gold to every enemy commander |
+| Tower bounty | 150 gold and 75 crystals to every enemy commander |
+| Crystals | 100 at 2:00, then 100 a minute for every commander. They only pay for mercenaries |
 | Siege guns | From 30 minutes, only to end a stalemate |
 
 ### Troops, counters and upgrades
@@ -31,8 +32,13 @@ Troop numbers live in `src/direct-units.js`. Prices follow each troop's closest 
 | Magic | 125% | 75% | 200% | 35% | 50% | 100% |
 | Siege | 100% | 50% | 100% | 150% | 50% | 150% |
 | Hero | 100% | 100% | 100% | 50% | 100% | 100% |
+| Chaos | 100% | 100% | 100% | 100% | 100% | 100% |
 
 Each troop unlocks at Keep I, II or III and has one upgrade of its own, bought once under **Upgrades → Unit upgrades** for every copy. It starts with the next march. The Armory opens at Keep I, and each Keep level allows two more ranks per path. Never tune these numbers after release without a new match flag, because saves and replays run the battle again.
+
+### Mercenaries
+
+Twelve mercenaries from four camps are open to every faction (key **C**). They cost gold and crystals, unlock at Keep I, II and III, and each kind has a limit per commander. They march with every wave like other troops, but take no ranks, traditions or upgrades. Stats, traits and specials are in `src/mercenaries.js`, figures in `src/look-free.js`. `node scripts/render-mercs.mjs out.png` paints the portrait sheet from those figures. Convert it to `assets/war-mercs.webp`.
 
 There are no peasants, houses, lumber, gates, flank objectives or bridge duels in these battles. The town traditions add to the flat income instead of deliveries (`TOWN_BONUS` in `direct.js`).
 

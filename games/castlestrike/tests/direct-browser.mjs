@@ -128,6 +128,20 @@ try{
     await page.keyboard.press('f');
     await page.waitForTimeout(700);
     await shot('board');
+    // Crystals pay for mercenaries, hired from one card and placed like troops.
+    await page.evaluate(()=>{const s=castleStrike.state,l=s.muster.leaders[0];while(s.muster.tick<1210)castleStrike.game.update(5);s.gold=l.gold=2000;l.crystals=500;});
+    await page.click('#crystals');
+    await page.waitForSelector('#camp[open]');
+    assert.equal(await page.locator('#camp [data-hire-merc]').count(),12);
+    await page.click('[data-hire-merc=hatchet]');
+    await shot('camp');
+    await page.click('#camp-hire');
+    const spots=page.locator('#board .square:not(.occupied)');
+    for(let i=60;i<90&&!await page.evaluate(()=>castleStrike.state.muster.leaders[0].slots.some(p=>p?.id==='hatchet'));i++)
+      await spots.nth(i).click({force:true,timeout:2000}).catch(()=>{});
+    assert.ok(await page.evaluate(()=>{const l=castleStrike.state.muster.leaders[0];return l.slots.some(p=>p?.id==='hatchet')&&l.crystals<350;}));
+    assert.equal(await page.textContent('[data-camps] .copies'),'1');
+    await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(()=>castleStrike.state.structures.length),4);
     assert.deepEqual(errors,[]);
     await page.close();
