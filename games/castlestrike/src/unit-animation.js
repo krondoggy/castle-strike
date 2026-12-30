@@ -161,6 +161,8 @@ function punchPose(data,p,alternate,alert,walk,tight){
 
 const slammers=new Set(['oak','golem','mogran']);
 const twins=new Set(['sera','vargul']);
+// These champions hide their colors or leave the frame if they lean further.
+const giants=new Set(['ossian','vargul','sera','bryn']);
 
 // One half-cycle is one planted step. Use the actual joint offsets, including
 // the forward bend built into the meshes, to solve both bones to the sole.
@@ -187,13 +189,16 @@ function stepLeg(hip,knee,foot,phase,walk,length,lift,stance=0,spread=0,step=0) 
 
 function mount(l,t,gait,walk,idle,pose,down,wolf,length) {
   const {windup:w,strike:k,follow}=pose;
-  const bound=cos(2*gait-.31),load=sin(gait)*walk;
-  const bounce=-(.091+.058*bound)*walk-.045*w-.056*follow;
+  // Gallop: the hind legs gather and push together, then the front pair
+  // reaches and lands. The back rocks once per stride between the two.
+  const rock=sin(gait-.35),load=sin(gait)*walk;
+  const bounce=-(.091+.062*cos(2*gait-.31))*walk-.045*w-.056*follow;
+  const pitch=rock*walk*(wolf?.15:.125)-w*.27+k*.1;
   l.horse.position.y+=bounce-down*.52+.024*idle*(1-walk);
-  l.horse.position.x-=.051*load;
-  l.horse.rotation.z=.069*load;
-  l.horse.rotation.x=sin(gait*(wolf?1:2))*walk*(wolf?.092:.058)-w*.143+k*.084+down*.34;
-  l.beast.rotation.x=idle*.074+sin(gait*2-.68)*walk*.146+k*(wolf?.402:.172)-.086*follow;
+  l.horse.position.x-=.02*load;
+  l.horse.rotation.z=.028*load;
+  l.horse.rotation.x=pitch+down*.34;
+  l.beast.rotation.x=idle*.074+(.1-.2*sin(gait-1))*walk+k*(wolf?.402:.172)-.086*follow;
   l.beast.rotation.y=.079*load+.091*idle*(1-walk);
   l.beast.position.z+=k*(wolf?.423:.165)+.077*sin(2*gait-.95)*walk;
   l.tail.rotation.set(.13+walk*(.26+.17*sin(gait*2-1.2))+idle*.093+.24*follow,
@@ -201,9 +206,9 @@ function mount(l,t,gait,walk,idle,pose,down,wolf,length) {
   for(const d of sides){
     for(const f of sides){
       const key=side(d)+(f>0?'F':'B');
-      const p=gait+(d===f?0:PI)+(wolf?(f>0?.63:0):0);
+      const p=gait+(f>0?PI+(d<0?.6:0):d>0?.7:0);
       const hip=l['hoof'+key];
-      hip.position.y+=bounce-down*.47+(f>0?w*.056-(wolf?.02*walk:0):0);
+      hip.position.y+=bounce-down*.47+(f>0?w*.12-(wolf?.02*walk:0):0)-.3*f*(pitch+w*.27-k*.1)-.05*walk;
       stepLeg(hip,l['hock'+key],l['foot'+key],p,walk,length,f>0?.32:.22,d*f*.09);
     }
     if(!l['leg'+side(d)])continue;
@@ -220,10 +225,10 @@ function flyer(l,id,t,walk,pose,down,phase){
   // A quicker power stroke, a folding recovery and a trailing wing tip.
   const cycle=t*wingRate[id]+phase;
   const beat=cycle-(owl?.43:angel?.12:.26)*sin(cycle);
-  const flap=sin(beat);
+  const flap=sin(beat)*(1-down);
   const stroke=angel?.36:owl?.428:id==='roc'?.603:.535;
   const dive=angel?.146:eagle?.503:.316;
-  l.body.rotation.set(.121*walk-w*.291+k*dive+.055*sin(cycle-.7)-.13*follow,
+  l.body.rotation.set(.121*walk-w*.44+k*dive+.055*sin(cycle-.7)-.13*follow,
     .061*sin(cycle*.5),.052*flap);
   l.body.position.z+=k*.371-w*.155;
   l.head.rotation.x=-.114*walk-w*.321+k*.293-.074*sin(cycle-1.1);
@@ -253,7 +258,10 @@ function crawler(l,gait,walk,idle,w,k,down){
 
 function siege(l,id,model,t,walk,angle,progress,w,k,down){
   for(const axle of ['wheelLF','wheelRF','wheelLB','wheelRB'])l[axle].rotation.x=angle;
-  l.body.rotation.x=.014*walk*sin(angle*4)+.051*k;
+  // The frame squats as it is wound, kicks up at the shot and rocks to rest.
+  const shake=progress>.44&&progress<1?sin((progress-.44)*24)*(1-ease((progress-.44)/.5)):0;
+  l.body.rotation.x=.014*walk*sin(angle*4)-.045*w+.09*k+.05*shake;
+  l.body.position.y+=.035*abs(shake);
   l.body.position.z+=.058*w-.268*k;
   l.body.position.y-=down*.255;
   if(model==='belfry'){
@@ -438,8 +446,14 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
   const rise=sin(gait-.18)**2;
   const hips=ghoul?walk*(.104*rise-.062):-.026+walk*((heavy?.085:.107)*rise-.123);
   const brace=alert*(1-a)*(1-.72*walk), shift=brace*(.5+.5*sin(t*4.1+data.phase));
-  const sink=(heavy?.115:.076)*w+.069*drive+.056*follow+down*.33+.039*brace+.022*shift;
+  const sink=(heavy?.115:.076)*w+.069*drive+.056*follow+down*.33+.075*brace+.034*shift;
+  // Commit the whole body to a blow: sink and coil over the back leg, then
+  // drop onto the lead foot and stay low before coming back to the guard.
+  const power=melee&&!mounted?(giants.has(data.model)?.3:id==='spearman'?.6:heavy?1.3:ghoul?.45:1.4)*(1-.3*close):0;
+  const hunt=id==='headhunter'?1:0;
+  const plant=alert*(ghost||mounted?0:1);
   const lean=(heavy?.087:.064)*weight+.098*step-.067*w;
+  const dip=power*(.07*w+.13*drive+.05*follow)+hunt*(.05*w+.13*drive);
   if(mounted){
     mount(l,t,gait,walk,idle,pose,down,id==='raider',length);
     // Absorb the mount's rise in the saddle, a fraction of a beat later.
@@ -449,19 +463,20 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
     const s=side(d),hip=l['leg'+s];
     const lead=d<0?step:0;
     hip.position.x-=.51*lean;
-    hip.position.y+=hips-sink;
+    hip.position.y+=hips-sink-dip;
     hip.position.z+=(.131-.058*close)*step-.058*w+.024*brace;
     stepLeg(hip,l['shin'+s],l['boot'+s],gait+(d>0?PI:0),walk,length,
-      ghoul?.224:heavy?.228:.256,-d*.124+.226*lead,d*(heavy?.115:.054),lead);
+      ghoul?.224:heavy?.228:.256,-d*(.124+.1*plant)+(.226+.17*power+.2*hunt)*lead,d*(heavy?.115:.054)+d*.05*plant,lead);
   }
   const sway=idle*.021+roll*(heavy?.081:.063);
   const breath=idle*(1-.73*walk)*(1-a);
   l.body.position.x-=lean+.035*breath+.034*shift;
-  l.body.position.y+=(mounted||ghost?0:hips)+breath*.033-sink-(ghoul?.072:0);
+  l.body.position.y+=.09*power*w+(mounted||ghost?0:hips)+breath*.033-sink-dip-(ghoul?.072:0);
   // Keep the helmets apart at close range. Extend from the shoulder
   // and hips instead of moving the whole model through an opponent.
   l.body.position.z+=-.139*w+(.192-.172*close)*drive+.041*follow+.042*brace;
-  l.body.rotation.set((monk?.13:ghoul?.629:heavy?.227:.071)+walk*.113-w*.217+drive*(.176-.19*close)+follow*.055+stun+down*.422+.058*brace
+  l.body.rotation.set((monk?.13:ghoul?.629:heavy?.227:.071)+walk*(heavy?.15:mounted?.113:.21)-w*(.217+.13*power+.2*hunt)
+      +drive*(.176-.19*close+.25*power+.42*hunt)+follow*(.055+.1*power)+stun+down*.422+.058*brace
       -.024*breath+(mounted?-.83*l.horse.rotation.x:.033*sin(2*gait-.58)*walk),
     stride*.161+(w*.314-drive*.269),sway-.165*turn+.082*accent*drive);
   if(l.plume)l.plume.rotation.set(idle*.095+sin(gait*2-.98)*.19*walk-w*.217+k*.346+follow*.187,0,
@@ -538,6 +553,12 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
     l.spark.visible=a>.001;
     l.spark.rotation.y=t*5;
     l.spark.scale.setScalar(1.17*a);
+    // Rise into the spell, then fall in behind it with the cloak streaming.
+    const surge=ghost?.6:1;
+    l.body.position.y+=surge*(.12*w-.06*drive);
+    l.body.rotation.x+=surge*(-.1*w+.21*drive+.12*follow);
+    l.body.position.z+=.1*surge*drive;
+    if(l.cape)l.cape.rotation.x+=.42*drive+.24*follow;
     if(ghost)l.body.rotation.z+=.171*sin(t*2.91+data.phase);
   }else if(id==='spearman'||id==='headhunter'){
     const thrower=id==='headhunter';
@@ -561,6 +582,11 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
     l.armR.position.z+=alternate?-.21*k:.19*k;
     l.armL.position.z+=alternate?.19*k:-.21*k;
     l.body.rotation.y=(alternate?-1:1)*(.208*w-.31*drive-.217*follow)+.095*stride;
+    if(!monk){
+      l.body.rotation.x+=.24*walk+.13*walk*sin(2*gait-.4)-.42*w+.2*(1-close)*drive;
+      l.body.position.y+=.12*w-.1*drive;
+      for(const s of ['L','R'])l['arm'+s].rotation.x-=.3*walk-.2*walk*sin(2*gait-.4);
+    }
     if(monk)l.head.position.z-=.24;
     else l.head.position.z+=.21*k-.29*close*drive;
   }else{
@@ -578,6 +604,8 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
       l.body.rotation.z+=(alternate?-.113:.113)*(w-k);
       if(data.model==='mogran')l.body.rotation.y+=.329*w-.44*k;
     }else l.body.rotation.y+=arc*(.204*w-.185*drive-.269*follow);
+    if(!smash&&!twins.has(data.model))l.body.rotation.y+=(reverse?-.22:.34)*w*min(1,power)-(reverse?-.12:.2)*drive*min(1,power);
+    if(mounted)l.body.rotation.x+=.14*drive-.14*w;
     l.armR.rotation.order='YXZ';
     l.armR.rotation.z+=w*(reverse?-.18:smash?.541:arc)+k*(cleave?.287:.088);
     l.armR.rotation.y+=reverse?-.195*w-.22*k+.285*follow:.24*w-.06*k-arc*.264*follow;
@@ -648,6 +676,85 @@ function fighter(data,u,t,gait,walk,idle,pose,down,length,turn,alert,attackIndex
   }
 }
 
+// Each build dies in its own way. Light troops are thrown off their feet,
+// heavies buckle, sway and topple, and mounts go down on their side. All of
+// them hit the ground, bounce once and lie still before they fade.
+function fallPose(root,data,m,phase){
+  const {limbs:l,type}=data,{front,side}=m.fall,t=m.death;
+  const heavy=(data.heavy||data.legendary)&&type!=='flying';
+  const mounted=!!l.horse,air=type==='flying';
+  const recoil=sin(PI*min(1,t/.26)),lag=heavy?.24:mounted?.1:0;
+  const land=heavy?.6:mounted?.48:.44;
+  // Accelerate into the ground instead of easing onto it.
+  const f=min(1,max(0,(t-lag)/(land-lag))),fall=f*f*(1.6-.6*f);
+  const bounce=t>land?sin(PI*min(1,(t-land)/.14)):0;
+  const angle=1.46*fall-.11*bounce+.1*recoil*(1-fall);
+  let lift=.12*fall;
+  if(mounted){
+    const roll=side||(sin(phase)>0?1:-1);
+    root.rotation.z=(roll>0?1:-1)*angle*.98;
+    root.rotation.x=.24*sin(PI*fall);
+    lift=.3*fall;
+    if(l.body){
+      // The rider is pitched out of the saddle.
+      l.body.position.y+=.3*sin(PI*fall)-.1*fall;
+      l.body.position.z+=.34*fall;
+      l.body.rotation.x+=.6*fall;
+    }
+  }else if(air){
+    // Wings fold, the nose drops and it rolls onto its back in the air.
+    root.rotation.x=.7*sin(PI*fall)-.15*recoil;
+    root.rotation.z=(sin(phase)>0?1:-1)*2.75*fall;
+    lift=.62*fall;
+  }else{
+    // Heavies pitch onto their face when struck from the front.
+    const way=heavy?-1:1;
+    root.rotation.x=-angle*front*way;
+    root.rotation.z=angle*(side*way+.15*sin(phase));
+    if(!heavy)lift+=.34*sin(PI*min(1,t/land));
+    if(heavy)lift+=.5*fall;
+    // Straighten the fighting crouch, so the body ends up flat.
+    else l.body.rotation.x-=fall*max(0,front)*(data.rig==='ghoul'?1.15:.62);
+    root.rotation.y+=(heavy?.12:.55)*sin(phase*3)*fall;
+  }
+  const knees=heavy?ease(t/.3):ease(t/.2)*.6,limp=ease(t/land);
+  for(const [leg,shin,d] of [['legL','shinL',-1],['legR','shinR',1]])if(l[leg]&&!mounted){
+    l[leg].rotation.x-=.5*knees*(1-.5*fall)+.18*d*limp;
+    l[shin].rotation.x+=.8*knees*(1-.6*fall);
+  }
+  if(l.head){l.head.rotation.x+=.34*recoil-.3*limp*(heavy?-1:1);l.head.rotation.z+=.2*sin(phase)*limp;}
+  if(l.armL){l.armL.rotation.z-=.5*recoil+.95*limp;l.armL.rotation.x-=.5*limp*(1-.4*bounce);}
+  if(l.armR){l.armR.rotation.z+=.4*recoil+.8*limp;l.armR.rotation.x-=.7*limp*(1-.4*bounce);}
+  return lift;
+}
+
+// Engines jolt, drop onto a broken axle and settle. Spiders flip onto their
+// backs and fold their legs.
+function wreckPose(root,data,m,phase){
+  const l=data.limbs,t=m.death,way=sin(phase)>0?1:-1;
+  const f=min(1,max(0,(t-.1)/.34)),fall=f*f*(1.6-.6*f);
+  const bounce=t>.44?sin(PI*min(1,(t-.44)/.16)):0;
+  if(data.type==='spider'){
+    root.rotation.z=way*(2.95*fall-.16*bounce);
+    const curl=ease((t-.3)/.35),twitch=curl*(1-ease((t-.6)/.2))*sin(t*46);
+    for(const s of ['L','R'])for(let i=0;i<4;i++){
+      const d=s==='R'?1:-1;
+      l['leg'+s+i].rotation.z+=d*(.35*curl+.09*twitch);
+      l['tip'+s+i].rotation.z-=d*(.75*curl+.12*twitch);
+    }
+    return 1.5*fall+.5*sin(PI*f);
+  }
+  root.rotation.z=way*(.34*fall-.07*bounce);
+  root.rotation.x=.2*fall-.05*bounce-.1*sin(PI*min(1,t/.2));
+  const broken=way>0?['wheelRF','wheelLB']:['wheelLF','wheelRB'];
+  for(const [i,name] of broken.entries())if(l[name]){
+    l[name].rotation.z+=way*(i?-.5:.95)*fall;
+    l[name].position.x+=way*(i?-.2:.34)*fall;
+  }
+  if(l.weapon)l.weapon.rotation.x+=.5*fall-.12*bounce;
+  return .16*sin(PI*min(1,t/.24));
+}
+
 // The simulation owns the attack clock. Both the guide and the battlefield
 // evaluate this pose at contact (.44), even at accelerated playback speeds.
 export function animateUnit(root,unit,time,reduced=false) {
@@ -674,12 +781,12 @@ export function animateUnit(root,unit,time,reduced=false) {
   const step=Math.floor(data.stridePhase/PI);
   const consecutive=!absolute||Math.abs((data.stridePhase-previous)*length/PI-travel)<.001;
   data.pushOff=walk>.65&&consecutive&&step!==Math.floor(previous/PI)
-    ? (step%2?l.bootL||l.footLB:l.bootR||l.footRB) : null;
+    ? (step%2?l.bootL||l.footLB:l.bootR||(data.legendary?l.footRB:l.footRF)) : null;
   data.wheelAngle=absolute?m.travel/baseScale/.578:(data.wheelAngle||0)+travel/.578;
   const gait=data.stridePhase,pose=attackPose(m.attack),{windup:w,strike:k}=pose;
   const breath=t*(2.39+.19*cos(phase))+phase;
   const idle=.82*sin(breath)+.18*sin(breath*2-.69);
-  const hit=reduced?0:ease((1-m.hit)/.22)*ease(m.hit/.78),down=ease(m.death);
+  const hit=reduced?0:ease((1-m.hit)/.22)*ease(m.hit/.78),down=ease(m.death/(m.fall?.55:1));
   const turn=reduced?0:(m.turn||0)*(1-down);
   const alert=reduced||unit.stunTime>0?0:(m.ready||0)*(1-down);
   const attackIndex=m.attackIndex||unit.attacks||1;
@@ -715,6 +822,12 @@ export function animateUnit(root,unit,time,reduced=false) {
   else{
     fighter(data,unit.motion?unit:{...unit,motion:m},t,gait,walk,idle,pose,down,length,turn,alert,attackIndex);
     if(type==='ghost')y=.495+idle*.17+.285*w;
+    else if(id==='ghoul'&&data.model!=='monk'&&data.model!=='spore'){
+      // Spring up with both claws and come down on the target. On the move
+      // it bounds from its hands to its feet.
+      const p=m.attack;
+      y=.34*ease((p-.2)/.13)*(1-ease((p-.35)/.09));
+    }
   }
   if(l.horse){l.horse.rotation.z-=.098*turn;l.beast.rotation.y+=.23*turn;}
   if(!reduced&&!down){
@@ -724,20 +837,13 @@ export function animateUnit(root,unit,time,reduced=false) {
   if(l.armL&&!data.legendary&&!reduced&&m.ability>=0&&m.ability<1&&!down)gesture(l,id,m.ability);
   root.rotation.order='YXZ';
   root.rotation.x=0;
+  const rigid=type==='siege'||type==='spider';
   root.rotation.z=down*(type==='siege'?-.355:type==='spider'?-.171:-1.249);
-  if(down&&!reduced&&m.fall&&type!=='siege'&&type!=='spider'){
-    // Carry the last blow through the shoulders, then let the knees give.
-    // The body settles before the model sinks into the ground.
-    const {front,side}=m.fall;
-    const t=m.death,fall=ease(t/.73);
-    const recoil=sin(PI*min(1,t/.36));
-    const angle=1.29*fall+.13*recoil-.09*sin(PI*ease((t-.73)/.22));
-    root.rotation.x=-angle*front;
-    root.rotation.z=angle*(side+.15*sin(phase));
-    if(l.head)l.head.rotation.x+=.24*recoil;
-    if(l.armL)l.armL.rotation.z-=.38*recoil;
-    if(l.armR)l.armR.rotation.z+=.28*recoil;
-  }
-  root.position.y=lerp(y,.119-.595*ease((m.death-.695)/.305),down);
-  root.scale.setScalar(baseScale*(.846+.154*m.spawn)*(1-ease((m.death-.703)/.297)*.783));
+  let ground=.119,rest=ease((m.death-.8)/.2);
+  if(down&&!reduced&&m.fall&&!rigid){
+    ground=fallPose(root,data,m,phase);
+    y*=1-ease(m.death/.5);
+  }else if(rigid&&down&&!reduced&&m.fall)ground=wreckPose(root,data,m,phase);
+  root.position.y=(m.fall&&!reduced?y+ground:lerp(y,ground,down))-(m.fall&&!reduced?1.15:.595)*rest*(m.death?1:0);
+  root.scale.setScalar(baseScale*(.846+.154*m.spawn)*(1-(m.death?rest:0)*(m.fall&&!reduced?.25:.783)));
 }
