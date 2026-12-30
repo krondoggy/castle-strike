@@ -1,4 +1,4 @@
-import { CARDS, bestAnswer, cardsOf, troopsOf, unlock } from './armies.js';
+import { CARDS, bestAnswer, cardsOf, odds, troopsOf, unlock } from './armies.js';
 import { isDirect } from './direct.js';
 
 // Both the scout and the AI can reason about public deployments only.
@@ -53,4 +53,40 @@ export function responseTo(report,leader){
   if(!report?.total)return null;
   const against=threatOrder(report.groups,leader)[0].id;
   return {id:counterFor(against,leader),against};
+}
+
+// The enemy army a commander faces: the last march of every rival, by troop.
+export function enemyField(s,seat=0){
+  const field=new Map(),{leaders,teamSize=1}=s.muster,start=seat<3?3:0;
+  for(const l of leaders.slice(start,start+teamSize))for(const {id} of l.lastMarch?.troops||[]){
+    const group=field.get(id)||{id,count:0,gold:0};
+    group.count++;group.gold+=cardsOf(s.muster)[id].cost;field.set(id,group);
+  }
+  return [...field.values()].sort((a,b)=>b.gold-a.gold);
+}
+const CLEAR=.15;
+export const beats=(a,b)=>odds(a,b)>CLEAR;
+// How one of our troops fares against that army: the share of its gold in
+// troops this one beats, less the share in troops that beat it. Null when
+// there is nothing to go by, such as before the first march.
+export function outlook(id,field){
+  const met=field.filter(g=>odds(id,g.id)!==undefined);
+  if(!met.length)return null;
+  const wins=met.filter(g=>beats(id,g.id)),loses=met.filter(g=>beats(g.id,id));
+  const gold=list=>list.reduce((n,g)=>n+g.gold,0),score=(gold(wins)-gold(loses))/gold(met);
+  return {score,verdict:score>=.3?'good':score<=-.3?'bad':'even',wins:wins.map(g=>g.id),loses:loses.map(g=>g.id)};
+}
+// Whether the formation holds enough troops that beat an enemy group.
+export function answered(group,leader){
+  const cards=cardsOf(leader),worth=leader.slots.reduce((n,p)=>n+(p&&beats(p.id,group.id)?cards[p.id].cost:0),0);
+  return worth>=group.count*cards[group.id].cost*.6;
+}
+// Names a troop's counter from the side that would face it: the player's own
+// army for an enemy, and the enemy's army for the player's troops.
+let facing=null;
+export const showSides=muster=>{facing=muster?.direct?muster.leaders:null;};
+export function namedCounter(d){
+  if(!facing||!d.upgrade)return null;
+  const own=d.faction===facing[0].faction,l=own?facing[3]:facing[0];
+  return bestAnswer(d,troopsOf(l).filter(t=>!t.hero&&t.tier<=(own?Math.max(2,d.tier):Math.max(l.keep,d.tier))));
 }

@@ -1,4 +1,5 @@
 import { heroBearer } from './hero-roster.js';
+import { namedCounter } from './matchups.js';
 import { veteran, benefits } from './veterans.js';
 import { keepName } from './lineup.js';
 import { lumberPrice } from './frontier.js';
@@ -53,16 +54,25 @@ export function card(d,i,frontier=false,muster){
   const wood=lumberPrice(d.id,muster);
   return '<button class="troop '+(d.legendary?'legendary':d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
     'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(wood?' and '+wood+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.'+(d.upgrade?' '+kinds(d)+'. Upgrade: '+d.upgrade.name+'. '+upgradeText(d.upgrade):'')+'">'+
-    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(d.legendary?'L':(i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i>'+
+    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(d.legendary?'L':(i+1)%10)+'</kbd><i class="match" hidden aria-hidden="true"></i><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i>'+
     (frontier?'<small class="recruit-eta" hidden></small>':'')+typeIcon(d.role)+'</div>'+
     '<b>'+(d.legendary?d.name.split(' ').at(-1):d.name)+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
 export const kinds=d=>ATTACK_NAMES[d.attackType]+' attack · '+ARMOR_NAMES[d.armorType]+(d.armorType==='unarmored'?'':' armor');
 // Name the attack type to bring as well as a troop that has it.
-const weakTo=(d,counter)=>'Weak to '+(d.direct&&d.upgrade?'<b>'+ATTACK_NAMES[bane(d.armorType)].toLowerCase()+'</b> attacks, such as ':'');
+const counterTo=d=>CARDS[namedCounter(d)||d.counter];
+const weakTo=(d,counter)=>'Weak to '+(d.direct&&d.upgrade?'<b>'+ATTACK_NAMES[bane(d.armorType)].toLowerCase()+'</b> attacks'+
+  (counter.attackType===bane(d.armorType)?', such as ':' and to '):'');
+// How a troop fares against the army the enemy last marched, in names.
+export function outlookLine(view){
+  if(!view)return '';
+  const names=ids=>ids.slice(0,3).map(id=>CARDS[id].name).join(', ')+(ids.length>3?' and '+(ids.length-3)+' more':'');
+  return [view.wins.length&&'<b class="good">▲ Beats their '+names(view.wins)+'.</b>',
+    view.loses.length&&'<b class="bad">▼ Loses to their '+names(view.loses)+'.</b>'].filter(Boolean).join(' ')||'An even match for their army.';
+}
 function readout(focus,list){
   const {id,rank,stats:p,live,tier,readiness,nextLesson,xp,record}=focus;
-  const d=CARDS[id],counter=CARDS[d.counter];
+  const d=CARDS[id],counter=counterTo(d);
   const current=list.find(m=>m.key===(nextLesson||0))||list[0];
   const rankLabel=d.hero?'Lv '+p.level+(xp?(xp.needed?' · '+xp.earned+'/'+xp.needed+' XP':' · Max'):''):
     tier===null?'Summoned':d.camp?CAMPS[d.camp].name:d.legendary?'':'Rank '+rank;
@@ -130,7 +140,7 @@ const movePanel=(id,list)=>'<div class="skill-copy">'+moveBar(id,list,true)+
 
 export function description(id,wave,{rank=1,paired=false,forge,tier=0,inspection,linkCounter=false,frontier=false,level,abilities,leader=noCommander()}={}){
   const d=CARDS[id],p=inspection?.stats||profile(id,rank,wave,paired,forge,level,leader);
-  const path=veteran(id,inspection?.branch),counter=CARDS[d.counter];
+  const path=veteran(id,inspection?.branch),counter=counterTo(d);
   const health=inspection?life(p):p.maxHp+' HP';
   const status=inspection?[inspection.live?'In battle':'Wave '+inspection.wave,
     d.hero?'Lv '+p.level:'Rank '+inspection.rank,...p.statuses].join(' · '):'';
@@ -166,7 +176,7 @@ export function initBook(show,listen,frontier=false){
   function choose(id){
     for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
     const d=CARDS[id];
-    const counter=CARDS[d.counter];
+    const counter=counterTo(d);
     display(d,id===inspectedId?inspectedTeam:undefined,id===inspectedId?training?.inspection:null);
     const own=d.faction===training?.faction;
     const chosen=own&&training.unit?.id===id;

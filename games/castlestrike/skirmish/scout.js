@@ -1,4 +1,4 @@
-import { counterFor, responseTo, summarizeMarch, threatOrder } from './matchups.js';
+import { answered, counterFor, responseTo, summarizeMarch, threatOrder } from './matchups.js';
 export { counterFor, responseTo } from './matchups.js';
 import { ATTACK_NAMES, ARMOR_NAMES, DIRECT_DAMAGE, upgradeText } from '../src/direct-units.js';
 import { ARMIES, SHOWN as CARDS } from './armies.js';
@@ -107,7 +107,7 @@ export function initScout({match,show,inspect,edit,choose}){
       const levels='Rank '+ranks.map((n,j)=>n?['I','II','III'][j]+' ×'+n:'').filter(Boolean).join(' · ');
       const latest=tier?'<small class="lesson">'+(d.direct?d.upgrade.name+' · '+upgradeText(d.upgrade):'Academy '+['','I','II','III'][tier]+' · '+LESSONS[id][tier-1].name)+'</small>':'';
       return '<div class="sighting"><button data-sighting="'+id+'" data-tier="'+tier+'" aria-haspopup="dialog"><div>'+portrait(id)+typeIcon(d.role)+'</div><span><b>'+d.name+
-        ' × '+count+'</b><small>'+d.job+' · '+levels+'</small>'+observed+latest+'</span><i aria-hidden="true">›</i></button>'+
+        ' × '+count+'</b><small>'+d.job+' · '+levels+'</small>'+(d.direct?'<small class="cover" data-cover="'+(answered({id,count},leader)?'good">▲ Your army answers this':'bad">▼ Needs an answer')+'</small>':'')+observed+latest+'</span><i aria-hidden="true">›</i></button>'+
         '<button data-against="'+id+'" aria-label="Try '+counter.name+' against '+d.name+'" aria-controls="intel-tip responses">'+
         '<small>Counter</small><strong>'+typeIcon(counter.role)+counter.name+'</strong></button></div>';
     }).join('');

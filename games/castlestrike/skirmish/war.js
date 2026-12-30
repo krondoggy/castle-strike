@@ -62,7 +62,8 @@ import { initPresses } from './press.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
 import { ARMIES, SHOWN as UNIT_MAP, showRules, FACTION, pack, profile, placementHint } from './armies.js';
-import { initBook, portrait, factionButton, card, description, updateInspection } from './cards.js';
+import { enemyField, outlook, showSides } from './matchups.js';
+import { outlookLine, initBook, portrait, factionButton, card, description, updateInspection } from './cards.js';
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
   KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, firstWave, teams, teamSize, resume, unlock, duelAt,
@@ -438,7 +439,7 @@ $('war-archive').hidden=!frontier;
 $('heroes-menu').onclick=()=>heroes?.open(TROOPS[faction].find(d=>d.hero).id);
 let lastBoard,defenses,shownKeep=null;
 function roster(s){
-  showRules(s.muster);
+  showRules(s.muster);showSides(s.muster);
   const l=s.muster.leaders[0],root=$('roster');
   const deck=frontier?[...armyDeck(l),LEGEND[s.faction]]:TROOPS[s.faction];
   root.dataset.hero=l.heroChoice||'';
@@ -950,10 +951,11 @@ function details(){
   if(box.hidden)return;
   const leader=game.state.muster.leaders[0],{forge,skills}=leader,wave=nextTurnWave(game.state);
   const level=UNIT_MAP[hover].hero&&leader.heroXp!==undefined?heroLevel(heroBearer(leader,hover)||{}):undefined;
-  const key=[hover,wave,forge.power,forge.health,forge.haste,skills[hover],level].join('/');
+  const view=isDirect(leader)?outlook(hover,enemyField(game.state)):null,line=outlookLine(view);
+  const key=[hover,wave,forge.power,forge.health,forge.haste,skills[hover],level,line].join('/');
   if(tooltipKey===key)return;
   tooltipKey=key;
-  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,wave,{forge,tier:skills[hover],frontier,level,leader}));
+  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,wave,{forge,tier:skills[hover],frontier,level,leader})+(line?'<div class="outlook">'+line+'</div>':''));
 }
 document.addEventListener('keydown',e=>{
   if(cinema?.active||game?.state.muster.interlude)return;
@@ -1362,7 +1364,19 @@ function refreshRoster(leader,wave,board){
     setHTML(camps.querySelector('.purchase'),gem+crystalText(leader,game.state.muster.tick,game.state.muster.practice));
   }
   const pending=frontier&&!atLimit&&(leader.peasants.length||isDirect(leader))?forecast(leader,turnTicks):null;
+  const foes=isDirect(leader)?enemyField(game.state):[];
   for(const card of $('roster').children){
+    const mark=card.querySelector('.match');
+    if(mark){
+      const view=foes.length?outlook(card.dataset.unit,foes):null,verdict=view?.verdict;
+      const shown=verdict&&verdict!=='even'?verdict:'';
+      if((mark.dataset.verdict||'')!==shown){
+        mark.dataset.verdict=shown;mark.hidden=!shown;
+        mark.textContent=shown==='good'?'▲':shown?'▼':'';
+        if(shown)card.setAttribute('aria-description',(shown==='good'?'Strong':'Weak')+' against the army the enemy last marched.');
+        else card.removeAttribute('aria-description');
+      }
+    }
     if(!card.dataset.unit)continue;
     const u=UNIT_MAP[card.dataset.unit],offer=u.hero&&game.state.muster.heroDraft;
     const lock=offer?!heroReady(game.state):unlock(u)>leader.keep;

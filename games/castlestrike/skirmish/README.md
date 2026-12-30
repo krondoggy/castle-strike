@@ -23,7 +23,7 @@ Every new battle, offline and online, uses these rules. They follow the pace and
 
 ### Troops, counters and upgrades
 
-Troop numbers live in `src/direct-units.js`. Prices follow each troop's closest Direct Strike counterpart. Health and damage are about double, to match this game's heroes and castles.
+Troop numbers live in `src/direct-units.js`. Prices follow each troop's closest Direct Strike counterpart. Health and damage started at about double, to match this game's heroes and castles, and were then fitted so that counters win at equal gold. `scripts/measure-counters.mjs` fights every pair and writes `odds.js`. The scout, the AI, the unit guide and the shop's green and red arrows read it, so run the script again after changing a troop.
 
 | Attack | Light | Medium | Heavy | Fortified | Hero | Unarmored |
 | --- | --- | --- | --- | --- | --- | --- |

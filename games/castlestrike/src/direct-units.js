@@ -1,7 +1,8 @@
 // Troops under Direct Strike rules (state.muster.direct). Each one has an
 // attack type, an armor type, a Keep level that unlocks it and one upgrade.
-// Prices match the troop's closest counterpart there. Health and damage are
-// about double, the scale this game's heroes, spells and castles use.
+// Prices match the troop's closest counterpart there. Health and damage began
+// at about double, then were fitted so that each counter wins at equal gold in
+// small and large armies. After a change, run scripts/measure-counters.mjs.
 // Never tune a number here once it is live without a new match flag: saves
 // and replays run the battle again.
 import { UNIT_MAP, DAMAGE_MULTIPLIERS } from './data.js';
@@ -116,8 +117,9 @@ export function upgradeText(u){
   const text=parts.join(', ')+'.';
   return text[0].toUpperCase()+text.slice(1);
 }
+const RAISE='Raises a skeleton every 12s in combat. Up to two last for 22s each.';
 export const directCard=d=>({...d,direct:true,
-  ...(d.hero?{attackType:'hero',armorType:'hero'}:DIRECT_UNITS[d.id])});
+  ...(d.hero?{attackType:'hero',armorType:'hero'}:DIRECT_UNITS[d.id]),...(d.id==='necromancer'?{text:RAISE,abilityDescription:RAISE}:{})});
 export const DIRECT_MAP=Object.fromEntries(Object.values(UNIT_MAP).map(d=>[d.id,directCard(d)]));
 
 export const underDirect=state=>!!state.muster?.direct;
