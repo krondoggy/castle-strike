@@ -36,6 +36,7 @@ try{
     await page.keyboard.press('b');
     await page.waitForTimeout(700);
     await shot('town');
+    assert.equal(await page.locator('#sites .unbuilt').count(),0,'the Armory opens at Keep I');
     // Nothing from the old economy is left on screen.
     for(const id of ['#harvest [data-assign=lumber]','#sites [data-assign=lumber]','#sites [data-work=village]'])
       assert.ok(await page.isHidden(id),id);

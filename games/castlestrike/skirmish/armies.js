@@ -7,6 +7,7 @@ import { LEGEND, LEGENDS } from '../src/legends.js';
 import { CHAMPIONS } from '../src/champions.js';
 import { UNIT_MAP } from '../src/data.js';
 import { MERCS } from '../src/mercenaries.js';
+import { ODDS } from './odds.js';
 import { DIRECT_DAMAGE, DIRECT_UNITS, directCard } from '../src/direct-units.js';
 import { unitType } from '../src/unit-types.js';
 
@@ -106,9 +107,18 @@ export function edge(a,b){
   return DIRECT_DAMAGE[a.attackType][b.armorType]**2/back;
 }
 const worth=d=>d.damage/d.attackSpeed*d.hp/d.cost**2;
-// The best answer to a troop from a list. Value for gold settles close calls.
+// How a troop fares against another at equal gold, from -1 to 1. Troops were
+// measured in real fights. Mercenaries, heroes and engines have no record.
+const rows=Object.keys(ODDS);
+export function odds(a,b){
+  const at=rows.indexOf(b),row=ODDS[a];
+  return row&&at>=0?parseInt(row[at],36)/17.5-1:undefined;
+}
+// The best answer to a troop from a list. Between troops that win about as
+// clearly, the right attack and armor types decide.
 export const bestAnswer=(d,list)=>list.reduce((best,t)=>{
-  const score=edge(t,d)*worth(t)**.25;
+  const suits=edge(t,d)*worth(t)**.25,record=odds(t.id,d.id);
+  const score=record===undefined?suits:2+Math.min(record,.6)+Math.min(suits,4)*.08;
   return score>best.score?{score,id:t.id}:best;
 },{score:0}).id;
 export const DIRECT_CARDS=Object.fromEntries(Object.values(CARDS).map(d=>[d.id,directCard(d)]));

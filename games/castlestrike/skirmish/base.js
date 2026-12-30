@@ -93,7 +93,7 @@ export function initBase({show,order,match,openForge,workforce}){
     }
     if(workforce)$('keep-page').classList.toggle('ready',canBuy);
     const choosing=!!workforce&&keep>=2&&!leader().tradition;
-    const key=keep+'-'+canBuy+'-'+choosing+'-'+timer;
+    const key=isDirect(leader())+'-'+keep+'-'+canBuy+'-'+choosing+'-'+timer;
     if(last===key)return;
     last=key;
     $('keep').textContent=keepName(keep)+(timer?' · '+timer+'s':choosing?' ✦':cost?' ↑':'');
@@ -105,12 +105,14 @@ export function initBase({show,order,match,openForge,workforce}){
     hall.classList.toggle('ready',canBuy||choosing);
     hall.classList.toggle('choice-ready',choosing);
     for(const b of buildings){
-      const active=keep>=b.tier,node=site(b.key);
+      // Direct Strike battles open both from Keep I.
+      const direct=isDirect(leader()),active=direct||keep>=b.tier,node=site(b.key);
+      const upgrades=direct&&b.key==='academy',name=upgrades?'Unit upgrades':b.name,detail=upgrades?'Teach each troop its own upgrade.':b.detail;
       node.classList.toggle('unbuilt',!active);
       const requirement=active?'':'<i class="lock" aria-hidden="true"></i><small>'+['','I','II','III'][b.tier]+'</small>';
-      node.innerHTML=(workforce?townIcon(b.key):'')+'<span>'+b.name+requirement+'</span>';
-      node.dataset.hint=(active?'':'Opens at '+keepName(b.tier)+'. ')+b.detail;
-      node.setAttribute('aria-label',b.name+(active?'':' · Opens at '+keepName(b.tier)));
+      node.innerHTML=(workforce?townIcon(b.key):'')+'<span>'+name+requirement+'</span>';
+      node.dataset.hint=(active?'':'Opens at '+keepName(b.tier)+'. ')+detail;
+      node.setAttribute('aria-label',name+(active?'':' · Opens at '+keepName(b.tier)));
     }
   }
   return {openKeep,refresh};

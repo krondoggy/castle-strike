@@ -468,8 +468,10 @@ function makeEngine(state, rules) {
       const allies = nearby(u, u.team, rule.radius).filter(v => v !== u).sort((a, b) => b.damage - a.damage || a.id.localeCompare(b.id)).slice(0, rule.targets);
       if (allies.length) { for (const v of allies) v.hasteTime = rule.duration; effect('rally', u, u, 1, undefined, { semanticKind: 'rally', radius: rule.radius }); u.abilityCooldown = rule.cooldown; }
     } else if (def.abilityId === 'raise' && target && distance(u, target) < rule.radius) {
-      if (state.units.filter(v => v.summonedBy === u.id && v.hp > 0).length <= rule.limit - rule.summons) {
-        for (const offset of [-1, 1]) spawn('skeleton', u.team, u.x + (u.team === 'player' ? 2 : -2), clamp(u.z + offset, -13, 13), u.id);
+      // Direct Strike rules raise one at a time, so ranged troops can break the screen.
+      const direct = underDirect(state), limit = direct ? 2 : rule.limit, bodies = direct ? [0] : [-1, 1];
+      if (state.units.filter(v => v.summonedBy === u.id && v.hp > 0).length <= limit - bodies.length) {
+        for (const offset of bodies) spawn('skeleton', u.team, u.x + (u.team === 'player' ? 2 : -2), clamp(u.z + offset, -13, 13), u.id);
         effect('magic', u, u, .9, undefined, { semanticKind: 'revive' });
       }
       u.abilityCooldown = rule.cooldown;
