@@ -16,7 +16,7 @@ const server=http.createServer((_,res)=>res.writeHead(200,{'content-type':'text/
 await new Promise(done=>server.listen(0,'127.0.0.1',done));
 const url='http://127.0.0.1:'+server.address().port+'/';
 try{
-  for(const [name,width,height,touch] of [['desktop',1440,900],['phone',390,844,true]]){
+  for(const [name,width,height,touch] of [['desktop',1440,900],['phone',390,844,true]].filter(([n])=>!process.env.ONLY||n===process.env.ONLY)){
     const errors=[],page=await browser.newPage({viewport:{width,height},hasTouch:!!touch,isMobile:!!touch});
     page.on('pageerror',e=>errors.push(e.message));
     page.setDefaultTimeout(20000);
@@ -60,6 +60,30 @@ try{
     assert.ok((await me()).hero);
     await page.evaluate(()=>{for(let i=0;i<3;i++)castleStrike.game.update(15);});
     await page.waitForFunction(()=>castleStrike.state.muster.leaders[0].keep===2);
+    // Cards name each troop's attack and armor, and it has one upgrade.
+    await page.keyboard.press('f');
+    await page.waitForTimeout(600);
+    assert.match(await page.textContent('#roster [data-unit] .kinds'),/ · /);
+    if(!touch){await page.hover('#roster [data-unit]:nth-child(2)');await page.waitForSelector('#details .hover-kinds');}
+    await shot('cards');
+    const starter=await page.evaluate(()=>castleStrike.state.muster.leaders[0].slots.find(p=>p&&!p.hero).id);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('g');
+    await page.waitForSelector('#smithy[open]');
+    await shot('armory');
+    await page.click('#skill-tab');
+    await page.click('#skill-grid [data-student="'+starter+'"]');
+    assert.equal(await page.locator('#skill-next .unit-upgrade').count(),1);
+    await shot('upgrade');
+    await page.click('#train-skill');
+    assert.equal(await page.evaluate(id=>castleStrike.state.muster.leaders[0].skills[id],starter),1);
+    assert.match(await page.textContent('#train-skill'),/learned/);
+    await page.click('#smithy .close');
+    await page.evaluate(()=>document.querySelector('.codex').click());
+    await page.waitForSelector('#codex[open]');
+    await page.waitForTimeout(500);
+    await shot('guide');
+    await page.click('#codex .close');
     // Two more heroes, each from the same card.
     const team=()=>page.evaluate(()=>{const l=castleStrike.state.muster.leaders[0];
       return [l,...(l.heroes||[])].map(h=>({id:h.heroChoice,ranks:h.spellRanks||null}));});

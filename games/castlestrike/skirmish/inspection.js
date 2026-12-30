@@ -2,7 +2,7 @@ import { heroBearer } from './hero-roster.js';
 import { fighterRecord } from './ledger.js';
 import { veteran,veteranStats } from './veterans.js';
 import { getUnitStats } from '../src/unit-stats.js';
-import { CARDS, pack, profile } from './armies.js';
+import { CARDS, cardsOf, pack, profile } from './armies.js';
 import { combatTradition, marchShield, rageBonus, tradition } from './traditions.js';
 import { teamSize, turnsUntil } from './lineup.js';
 import { heroStats, nextHeroStage, FORMS, heroPath } from './heroes.js';
@@ -55,7 +55,7 @@ export function inspectUnit(s,target){
       ...(u.heroStage?{heroStage:u.heroStage,heroTalents:u.heroTalents,ultimateUsed:u.ultimateUsed}:{}),
       ...(u.heroStage&&s.muster.heroDraft?{autoSpells:Object.fromEntries(BASICS.map(k=>
         [k,Math.max(0,(u.laneSpells?.[k]||0)-s.muster.tick)/10]))}:{}),
-      tier:u.summonedBy?null:u.specialLevel,nextLesson:lesson?.tier,stats,
+      tier:u.summonedBy?null:s.muster.direct?Number(!!u.upgraded):u.specialLevel,nextLesson:lesson?.tier,stats,
       readiness:u.summonedBy?'Summoned':u.castAt?'Casting':seconds?seconds+'s':'Ready'};
   }
   // The map renders placeholder figures in friendly camps. Use
@@ -64,7 +64,7 @@ export function inspectUnit(s,target){
   if(!Number.isInteger(commander)||commander<0||commander>=teamSize(s))return null;
   const leader=s.muster.leaders[commander],unit=leader.slots[slot];
   if(!unit)return null;
-  const {id,rank}=unit,d=CARDS[id],wave=marchWave(s,commander);
+  const {id,rank}=unit,d=cardsOf(leader)[id],wave=marchWave(s,commander);
   const paired=pack(leader.slots,slot),shield=marchShield(leader,slot);
   const perk=combatTradition(leader,slot),statuses=paired?['Pack hunt']:shield===70?['Sunwall']:[];
   const aura=s.muster.battlePlans&&AURAS[id],near=s.muster.battlePlans&&formationAura(leader,slot);
@@ -75,7 +75,7 @@ export function inspectUnit(s,target){
   const h=heroBearer(leader,id)||leader;
   const stage=d.hero&&s.muster.frontier?nextHeroStage(h):0;
   const level=stage&&training(s.muster)?heroLevel(h):undefined;
-  const p=fittedProfile(heroStats(veteranStats(profile(id,rank,wave,paired,leader.forge,level),veteran(id,unit.branch)),id,stage,h.heroTalents),unit.siegeKit,leader.skills[id]);
+  const p=fittedProfile(heroStats(veteranStats(profile(id,rank,wave,paired,leader.forge,level,leader),veteran(id,unit.branch)),id,stage,h.heroTalents),unit.siegeKit,leader.skills[id]);
   const build=stage?activeBuild(h,wave):undefined;
   trainHero(p,build);
   if(shrineBoost(s.muster,'player',wave)){

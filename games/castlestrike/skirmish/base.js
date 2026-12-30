@@ -1,7 +1,7 @@
 import { COLORS, KEEP_COST, keepCost, keepName, TROOPS, unlock } from './lineup.js';
 import { KEEP_WOOD, spendableGold } from './frontier.js';
 import { DIRECT_KEEP_COST, KEEP_TICKS, isDirect, upgradeWait } from './direct.js';
-import { ARMIES } from './armies.js';
+import { ARMIES, SHOWN } from './armies.js';
 import { portrait } from './cards.js';
 import { price, townIcon } from './workforce.js';
 import { paintKeep } from './settlement.js';
@@ -43,9 +43,12 @@ export function initBase({show,order,match,openForge,workforce}){
     $('keep-title').textContent=keepName(keep);
     $('keep-note').hidden=!!workforce&&!reason;
     $('keep-note').textContent=reason||'Upgrade your keep to unlock new buildings and recruits for your army.';
-    $('keep-levels').innerHTML=buildings.map(({tier,name,key,detail})=>{
+    const direct=isDirect(leader());
+    $('keep-levels').innerHTML=buildings.map(({tier,name:old,key,detail:oldDetail})=>{
+      const name=direct&&key==='academy'?'Unit upgrades':old;
+      const detail=direct?(key==='armory'?'Boost damage, health and speed for the whole army.':'Teach each troop its own upgrade.'):oldDetail;
       const available=keep>=tier;
-      const recruits=TROOPS[faction].filter(d=>unlock(d)===tier&&(!workforce||!d.hero));
+      const recruits=TROOPS[faction].map(d=>SHOWN[d.id]).filter(d=>unlock(d)===tier&&(!workforce||!d.hero));
       const title=available||!workforce?'<strong>'+name+'</strong>':
         '<button class="inspect-building" data-open="'+key+'" data-hint="'+detail+'" aria-label="Preview '+name+'">'+name+' ›</button>';
       const level='<b class="tier">'+keepName(tier)+'</b>';
@@ -53,7 +56,7 @@ export function initBase({show,order,match,openForge,workforce}){
         price((isDirect(leader())?DIRECT_KEEP_COST:KEEP_COST)[tier-1],lumberCost(tier-1));
       return '<section class="'+(available?'built':tier===keep+1?'next':'locked')+'" data-building="'+key+'">'+
         '<header>'+level+title+action+'</header>'+
-        '<p>'+(key==='armory'?(workforce?'Army upgrades &amp; one tradition':'Army damage, health &amp; speed'):'3 new skills per unit')+'</p>'+
+        '<p>'+(isDirect(leader())?(key==='armory'?'Stronger troops, Armory ranks III and IV, unit upgrades &amp; one tradition':'The strongest troops, Armory ranks V and VI &amp; the last unit upgrades'):key==='armory'?(workforce?'Army upgrades &amp; one tradition':'Army damage, health &amp; speed'):'3 new skills per unit')+'</p>'+
         '<div class="unlocks">'+recruits.map(d=>'<span>'+portrait(d.id)+d.name+'</span>').join('')+'</div></section>';
     }).join('');
     refreshWallet();

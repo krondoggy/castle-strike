@@ -1,13 +1,17 @@
-import { CARDS, ROSTERS } from './armies.js';
+import { cardsOf, ROSTERS } from './armies.js';
 import { forgeLevel } from './forge.js';
 import { veteran } from './veterans.js';
 import { output } from './frontier.js';
 
 const stats=()=>({damage:0,healing:0,taken:0,blocked:0,kills:0,losses:0});
 export const impact=t=>t.damage+t.healing+(t.taken+t.blocked)*.5;
-export const valueOf=p=>CARDS[p.id].cost*(p.rank===3?2:1)+(p.rank>=2?Math.ceil(CARDS[p.id].cost*.7):0);
+// Prices depend on the match rules, so pass its commander or muster.
+export const valueOf=(p,rules)=>{
+  const {cost}=cardsOf(rules)[p.id];
+  return cost*(p.rank===3?2:1)+(p.rank>=2?Math.ceil(cost*.7):0);
+};
 export function armyInfo(l){
-  return {value:l.slots.reduce((n,p)=>n+(p?valueOf(p):0),l.heroReserve?valueOf(l.heroReserve):0),
+  return {value:l.slots.reduce((n,p)=>n+(p?valueOf(p,l):0),l.heroReserve?valueOf(l.heroReserve,l):0),
     ...(l.peasants?{lumber:output(l,'lumber')}:{}),
     keep:l.keep,armory:forgeLevel(l.forge),academy:Object.values(l.skills).reduce((n,v)=>n+v,0),
     veterans:l.slots.filter(p=>p?.branch).length};
@@ -28,7 +32,7 @@ export function waveTotals(s){
       total.absorbed+=r.taken+r.blocked;total.kills+=r.kills;
     }
     const troops=m.leaders[start+pair]?.lastMarch?.troops||[];
-    return {...total,sent:troops.length,value:troops.reduce((n,p)=>n+valueOf(p),0)};
+    return {...total,sent:troops.length,value:troops.reduce((n,p)=>n+valueOf(p,m),0)};
   });
 }
 

@@ -1,4 +1,4 @@
-import { CARDS } from './armies.js';
+import { SHOWN as CARDS, noCommander } from './armies.js';
 import { upgrade } from './lineup.js';
 import { benefits, veteran } from './veterans.js';
 
@@ -15,7 +15,7 @@ export function rankBadge(unit){
   return '<em class="rank-badge" data-rank="'+unit.rank+'" aria-hidden="true">'+numerals[unit.rank]+'</em>';
 }
 
-export const rankPrice=unit=>unit.rank===3?0:upgrade(unit);
+export const rankPrice=unit=>unit.rank===3?0:upgrade(unit,noCommander());
 
 export function rankHint(unit){
   if(CARDS[unit.id].legendary)return 'Legendary · Upgrade at the Armory';

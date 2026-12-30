@@ -41,13 +41,13 @@ export function fallen(engines,unit,healGroup){
       (engine.fallen??=[]).push(unit.unitId);
   }
 }
-export function raise(spawn,source,percent,receive){
+export function raise(spawn,source,percent,receive,cards=UNIT_MAP){
   while(source.fallen?.length){
     const id=source.fallen[0],n=source.fallen.length;
     const recruit=spawn(id,source.team,source.x,Math.max(-15,Math.min(15,source.z+(n-2)*1.5)),source.id);
     if(!recruit)break;
     source.fallen.shift();
-    recruit.hp=recruit.maxHp=Math.round(UNIT_MAP[id].hp*percent/100);
+    recruit.hp=recruit.maxHp=Math.round(cards[id].hp*percent/100);
     recruit.lifespan=20;
     recruit.returned=true;
     receive(recruit);

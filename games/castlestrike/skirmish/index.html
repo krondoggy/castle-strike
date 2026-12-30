@@ -118,7 +118,7 @@
         <div id="mines"><button data-mine="0"></button><button data-mine="1"></button></div>
         <div class="base-actions">
           <button id="keep" aria-haspopup="dialog"></button>
-          <button id="forge" aria-haspopup="dialog" data-hint="Armory and Academy (G) · Select a troop to see its training."><span id="forge-count"></span></button>
+          <button id="forge" aria-haspopup="dialog" data-hint="Upgrades (G) · Select a troop to see its own upgrade."><span id="forge-count"></span></button>
         </div>
       </aside>
       <section id="line">
@@ -587,10 +587,12 @@
           <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l8-7 8 7M4 20l8-7 8 7"/></svg>Upgrades &amp; skills</summary>
           <p><b>Promote</b> a troop in formation for 32% more base health and damage per rank. Choose its permanent path at Rank III.</p>
           <p><b>Keep upgrades.</b> Keep II costs 250 gold and Keep III costs 400. Each takes 45 seconds to build.</p>
-          <p><b>Keep II · Armory.</b> Raise damage, health and attack speed across your army. Each has six levels.</p>
+          <p><b>Attack and armor types.</b> Every troop has both. Normal attacks beat medium armor, piercing beats light and unarmored, magic beats heavy, and siege beats buildings and unarmored troops. Press and hold a troop's attack or armor in the unit guide to see the numbers.</p>
+          <p><b>Unlocks.</b> Keep I has basic infantry, archers and casters. Keep II adds siege engines and support. Keep III adds your strongest infantry or cavalry and your flyers.</p>
+          <p><b>Unit upgrades.</b> Each troop has one of its own for 50 to 150 gold, such as shields against arrows or attacks that splash. It reaches every copy for the rest of the match.</p>
+          <p><b>Armory.</b> Raise damage, health and attack speed across your army. Each has six ranks, two for every Keep level.</p>
           <p class="village-chapter"><b>Keep II · Traditions.</b> Choose a permanent battle or economy bonus at the Keep. Each commander gets one choice per match.</p>
-          <p><b>Keep III · Academy.</b> Teach each troop type three new moves. Training applies to every copy you send for the rest of the match.</p>
-          <p><b>In combat.</b> After its first attack, a recruit uses its special, then learned moves 0.9 seconds apart. Losing a target delays the next move. The sequence resets when the special is ready again. Summons use basic attacks.</p>
+          <p><b>In combat.</b> After its first attack, a recruit uses its special whenever it is ready. Summons use basic attacks.</p>
         </details>
         <details class="village-chapter">
           <summary><i data-icon="flag"></i>Heroes</summary>
@@ -664,7 +666,7 @@
         <dt>Absorbed</dt><dd>Damage taken or blocked by shields</dd>
         <dt>Army</dt><dd>Gold value including promotions</dd>
         <dt>Income</dt><dd id="income-key">Gold per 10s, including bridge and mine bonuses</dd>
-        <dt>Upgrades</dt><dd>Armory / Academy / veterans</dd>
+        <dt>Upgrades</dt><dd>Armory / Units / veterans</dd>
         <dt class="live-key">Enemy intel</dt><dd class="live-key">Economy and upgrades at last march</dd>
         <dt class="final-key">Dmg / 100g</dt><dd class="final-key">Uses net gold spent, including buildings</dd>
         <dt class="final-key">Honors</dt><dd class="final-key">Damage + healing + half of damage absorbed. Top troop combines each commander’s copies.</dd>

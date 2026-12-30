@@ -161,7 +161,7 @@ test('Practice deploys the saved faction against any selected faction and keeps 
     const g=practiceBattle(teams,'storm',p),s=g.state,m=s.muster;
     assert.equal(s.enemyFaction,faction);assert.equal(s.faction,'storm');
     assert.equal(m.practice,'Field drill');assert.equal(m.campaign,undefined);
-    assert.equal(s.gold,formationCost(p).gold+PEASANT_COST);
+    assert.equal(s.gold,formationCost(p,m).gold+PEASANT_COST);
     assert.equal(m.leaders[0].keep,3);assert.equal(m.leaders[3].slots[18].branch,1);
     assert.equal(resume(g.serialize()).serialize(),g.serialize());
     g.update(35);

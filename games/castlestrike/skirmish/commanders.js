@@ -1,10 +1,10 @@
 import { heroesOf } from './hero-roster.js';
-import { CARDS, TROOPS, unlock, HERO_OPTIONS, heroReady } from './armies.js';
+import { CARDS, TROOPS, cardsOf, troopsOf, unlock, HERO_OPTIONS, heroReady } from './armies.js';
 import { pointOf, fits, RANKS, FILES, fileOf, gridSlot, assignedFlank } from './board.js';
-import { forgeLevel, nextResearch, TECH, COSTS } from './forge.js';
+import { forgeLevel, nextResearch, TECH, COSTS, forgeBlock } from './forge.js';
 import { crewOrder, industryCost, HOUSE_COST, MAX_HOUSES, populationLimit, workers, lumberPrice, spendableGold, forecast } from './frontier.js';
 import { GROWTH, DIRECT_PLAN, DIRECT_HEROES } from './ai-tiers.js';
-import { mineCost, mineWait, heroCost, heroBlock } from './direct.js';
+import { mineCost, mineWait, heroCost, heroBlock, isDirect } from './direct.js';
 import { valueOf } from './ledger.js';
 import { counterFor, summarizeMarch, threatOrder } from './matchups.js';
 import { MAX_SKILL } from './specials.js';
@@ -241,9 +241,9 @@ function grow(s,i,l,n,level){
   const cutters=size<4?0:Math.max(roots,l.lumber<70?Math.ceil(size/4):l.lumber<200?Math.ceil(size/9):0);
   if(wood!==cutters)return {type:'assign',job:wood<cutters?'lumber':'gold'};
   if(n+size>=populationLimit(l)-1&&l.houses<MAX_HOUSES&&l.lumber>=HOUSE_COST.lumber)return {type:'house'};
-  const army=l.slots.reduce((sum,p)=>sum+(p?valueOf(p):0),0);
+  const army=l.slots.reduce((sum,p)=>sum+(p?valueOf(p,l):0),0);
   const report=m.leaders[distant(i)].lastMarch;
-  const rival=report?report.troops.reduce((sum,p)=>sum+valueOf(p),0):0;
+  const rival=report?report.troops.reduce((sum,p)=>sum+valueOf(p,m),0):0;
   const siege=s.units.some(u=>u.hp>0&&u.team!==team&&u.x*dir<-34);
   if(n<(size<3?0:1)+Math.floor(s.wave*.3)||army<rival*plan.guard||siege&&army<rival)return;
   const target=Math.min(plan.cap,Math.round(3+plan.hire*s.wave));
@@ -340,11 +340,11 @@ const answers={
   alliance:'spearman',horde:'ironmaw',undead:'skeleton',grove:'oak',storm:'golem',oath:'templar',
 };
 function reinforcement(l,units,goal,level,field,asked){
-  const roster=TROOPS[l.faction],n=units.length;
+  const roster=troopsOf(l),cards=cardsOf(l),n=units.length;
   const available=d=>d&&!d.hero&&unlock(d)<=l.keep;
   const byRole=role=>roster.find(d=>d.role===role&&available(d));
   const guard=byRole('frontline'),bow=byRole('ranged');
-  if(!n)return l.faction==='undead'?CARDS.skeleton:guard;
+  if(!n)return l.faction==='undead'?cards.skeleton:guard;
   if(n===1)return bow;
   const roles=countByRole(units);
   // A coordinated push commits the next available recruit to the request.
@@ -362,12 +362,12 @@ function reinforcement(l,units,goal,level,field,asked){
   // Give Conduction an early caster against clustered ground troops.
   if(!asked&&l.faction==='storm'&&n===2&&!roles.magic)return byRole('magic');
   // A Firecaller gives the flankers haste once both packs are in place.
-  if(!asked&&l.faction==='horde'&&l.keep===2&&n===4&&!roles.support)return CARDS.shaman;
+  if(!asked&&l.faction==='horde'&&l.keep===2&&n===4&&!roles.support)return cards.shaman;
   if((goal==='counter'||n%3===2||level>=4&&n%2===0)&&field.response){
-    const answer=CARDS[field.response];
+    const answer=cards[field.response];
     if(available(answer)&&!answer.legendary&&units.filter(p=>p.id===answer.id).length<Math.ceil(n*.35))return answer;
   }
-  if(level>=0&&field.mounted&&!units.some(p=>p.id===answers[l.faction])&&available(CARDS[answers[l.faction]]))return CARDS[answers[l.faction]];
+  if(level>=0&&field.mounted&&!units.some(p=>p.id===answers[l.faction])&&available(cards[answers[l.faction]]))return cards[answers[l.faction]];
   if(l.keep>1&&!roles.siege&&(goal==='siege'||n>=6))return byRole('siege');
   if(l.keep===3&&!roles.flying&&n>=10)return byRole('flying');
   if((roles.frontline||0)<n*(goal==='guard'?.35:.21)){
@@ -480,16 +480,34 @@ function deployPoint(s,i,l,def,n,goal,level,field,kit,plan){
 // An Armory rank strengthens the whole army by a few percent. The strongest
 // tiers buy it once that is worth more than spending the same on troops.
 function worthForging(l,units,tech){
-  const army=units.reduce((sum,p)=>sum+valueOf(p),0);
+  const army=units.reduce((sum,p)=>sum+valueOf(p,l),0);
   return COSTS[l.forge[tech]]<=army*TECH.find(t=>t.id===tech).bonus/100;
 }
+// An upgrade reaches every copy of its troop, so buy it once enough of the
+// army carries it. It is worth about a sixth of their price.
+function lessonFor(l,units,level){
+  const cards=cardsOf(l),spent=new Map();
+  for(const p of units)if(!l.skills[p.id]&&cards[p.id].upgrade?.tier<=l.keep)
+    spent.set(p.id,(spent.get(p.id)||0)+valueOf(p,l));
+  let best=null,top=level<0?.6:1;
+  for(const [id,gold] of spent){
+    const worth=gold*.17/cards[id].upgrade.cost;
+    if(worth>=top){best=id;top=worth;}
+  }
+  return best;
+}
 function train(l,units,level,full,thrifty){
-  if(l.keep<2)return;
+  const direct=isDirect(l);
+  if(l.keep<2&&!direct)return;
+  if(direct){
+    const id=lessonFor(l,units,level);
+    if(id)return {type:'skill',id};
+  }
   const n=units.length,ranks=units.reduce((v,p)=>v+p.rank-1,0);
   const regular=units.filter(p=>!CARDS[p.id].legendary);
   const finished=full&&ranks===regular.length*2;
   const goal=Math.floor(n/(level<0?7:4))+Math.floor(ranks/5);
-  if(l.keep===3&&(finished||Object.values(l.skills).reduce((sum,n)=>sum+n,0)<goal)){
+  if(!direct&&l.keep===3&&(finished||Object.values(l.skills).reduce((sum,n)=>sum+n,0)<goal)){
     const weights=new Map();
     for(const p of regular)if((l.skills[p.id]||0)<MAX_SKILL){
       weights.set(p.id,(weights.get(p.id)||0)+p.rank/(1+(l.skills[p.id]||0)));
@@ -498,7 +516,7 @@ function train(l,units,level,full,thrifty){
     if(best)return {type:'skill',id:best[0]};
   }
   const tech=nextResearch(l),target=Math.floor(n/5)+Math.floor(ranks/3);
-  if(tech&&(finished||(thrifty?worthForging(l,units,tech):forgeLevel(l.forge)<target&&(level>=0||full))))return {type:'forge',tech};
+  if(tech&&!forgeBlock(l,tech)&&(finished||(thrifty?worthForging(l,units,tech):forgeLevel(l.forge)<target&&(level>=0||full))))return {type:'forge',tech};
   if(!full&&(level<0||n<7||l.plan%4!==3))return;
   let slot=-1,best=-1;
   l.slots.forEach((p,j)=>{
@@ -601,7 +619,7 @@ export function commandAI(s,i,act,difficulty,ticksToMarch){
     if(level<4||priority||ticksToMarch>70||n<2)return;
     const loads=forecast(l,ticksToMarch);
     if(budget+loads.gold>=choice.cost&&l.lumber+loads.lumber>=lumberPrice(choice.id,m))return;
-    choice=TROOPS[l.faction].find(d=>unlock(d)===1&&affords(d));
+    choice=troopsOf(l).find(d=>unlock(d)===1&&affords(d));
     if(!choice)return;
   }
   const kit=m.strongholds&&canRefit(choice.id)?siegeEquipment(s,i,units,style,level,field):undefined;
