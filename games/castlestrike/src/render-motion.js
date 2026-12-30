@@ -27,6 +27,8 @@ for (const [rig, ids] of Object.entries({archer:['aurelia','linnet','astrid'],he
   for (const id of ids) muzzles[id] = muzzles[rig];
 // Everything in the arrow family except spinning axes and drumbeats sticks.
 const lodges=id=>!!id&&!['razka','drummer','engineer','cryptfiend','wyvern'].includes(id);
+// A body falls, bounces and lies still before the ground mark replaces it.
+export const fallTime=1.3;
 const lodging=.3; // seconds an arrow stays in whatever it struck
 export function launchPoint(unit, tx, tz) {
   const def = UNIT_MAP[unit?.unitId];
@@ -96,6 +98,12 @@ function swing(pose, time, beat) {
   }
   const t = clamp01((time-pose.releaseAt) / Math.max(.001,pose.recoveryAt-pose.releaseAt));
   return .44 + .56 * (t + (.34-.27*beat)*t*(1-t));
+}
+
+// Direct Strike's fighters take around .4 s from the first move to the hit.
+// Our blows are released sooner, so borrow the rest from the cooldown.
+function lead(windup, busy) {
+  return Math.max(windup, Math.min(.42, windup + busy * .3));
 }
 
 // A ward timing out and the tiny ticks of ongoing poison aren't blows.
@@ -205,7 +213,7 @@ export class BattleMotion {
       if (seen.has(id)) continue;
       if (isPreview(record.current) || preparation || reset) { this.units.delete(id); continue; }
       if (record.deathAt === null) record.deathAt = this.authoritative ? tick : tick - SIMULATION_STEP;
-      if (this.time - record.deathAt >= .85) { this.units.delete(id); continue; }
+      if (this.time - record.deathAt >= fallTime + .1) { this.units.delete(id); continue; }
       const dead = this.time + 1e-8 >= record.deathAt;
       if (dead && !record.fall) {
         record.fall = { at:record.deathAt, front:1, side:0 };
@@ -332,6 +340,12 @@ export class BattleMotion {
     let attack = (this.time - record.attackAt) / attackDuration;
     if (this.authoritative) {
       attack = Infinity;
+      if (pose && pose.startedAt !== record.pose?.startedAt) {
+        record.pose = pose;
+        record.windup = pose.releaseAt - pose.startedAt;
+        // Carry on from a raised weapon instead of starting over.
+        record.carry = record.raised > 0 && this.time < pose.releaseAt ? { at:this.time, from:record.raised } : null;
+      }
       if (pose && !(discrete.stunTime > 0) && this.time >= pose.startedAt && this.time < pose.recoveryAt) {
         if (record.swingNumber !== attackIndex) {
           record.swingNumber = attackIndex;
@@ -340,7 +354,24 @@ export class BattleMotion {
           for (let i=0;i<b.id.length;i++) seed = Math.imul(seed,31) + b.id.charCodeAt(i);
           record.beat = Math.imul(seed, 0x9e3779b1) / 0x80000000;
         }
-        attack = swing(pose, this.time, record.beat);
+        const { carry } = record;
+        attack = carry && this.time < pose.releaseAt
+          ? lerp(carry.from, .44, clamp01((this.time - carry.at) / (pose.releaseAt - carry.at)))
+          : swing(pose, this.time, record.beat);
+        record.raised = 0;
+      } else {
+        // A fighter already in a melee raises the weapon while the last of
+        // the cooldown runs out. Only the pose starts early. If the target
+        // falls first, the arm comes back down.
+        const waits = record.windup > 0 && discrete.action === 'attack' && !(discrete.stunTime > 0) && discrete.hp > 0 && !this.ended;
+        const release = (discrete.nextAttackAt ?? Infinity) + record.windup;
+        const start = release - lead(record.windup, record.pose ? record.pose.recoveryAt - record.pose.startedAt : 0);
+        if (waits && this.time > start && this.time < release && (!record.pose || start >= record.pose.recoveryAt - 1e-8)) {
+          attack = Math.min(.25, swing({ startedAt:start, releaseAt:release, recoveryAt:release }, this.time, 0));
+          record.raisedFor = ((waiting ? a : b).attacks || 0) + 1;
+        } else if (record.raised > 0) attack = record.raised - delta * 1.1;
+        if (!(attack > 0)) attack = Infinity;
+        record.raised = attack < .44 ? attack : 0;
       }
     }
     // The same rig progress drives workshop actions in both renderers.
@@ -371,13 +402,13 @@ export class BattleMotion {
       armorBreak: discrete.armorBreak,
       x, z, heading:record.finalHeading ?? record.facing,
       motion: {
-        delta, distance, travel:record.travel, turn, ready:record.ready, attackIndex,
+        delta, distance, travel:record.travel, turn, ready:record.ready, attackIndex:record.raised > 0 ? record.raisedFor : attackIndex,
         walk: this.ended ? 0 : lerp(a.action === 'walk' ? 1 : 0, b.action === 'walk' ? 1 : 0, ease(alpha)),
         speed: span > 1e-6 && !teleported ? Math.hypot(b.x - a.x, b.z - a.z) / span : b.speed || 2,
         attack,
         hit, impact:hit ? record.impact : undefined, fall:record.fall,
         charge:runUp && !discrete.stunTime ? ease(discrete.chargeDistance / runUp) : 0,
-        death: record.deathAt === null ? 0 : clamp01((this.time - record.deathAt) / .72),
+        death: record.deathAt === null ? 0 : clamp01((this.time - record.deathAt) / fallTime),
         spawn: ease((this.time - record.bornAt) / .22),
       },
     };
@@ -390,8 +421,9 @@ export function attackPose(progress) {
   if (!(progress>0 && progress<1)) return { windup:0, strike:0, strength:0, drive:0, follow:0 };
   const release=ease((progress-.265)/.175);
   const windup=ease(progress/.255)*(1-release);
-  const strike=release*(1-ease((progress-.44)/.49));
-  const drive=ease((progress-.17)/.235)*(1-ease((progress-.44)/.39));
+  // Stay in the blow for a beat, so its weight reads before the recovery.
+  const strike=release*(1-ease((progress-.53)/.42));
+  const drive=ease((progress-.17)/.235)*(1-ease((progress-.53)/.38));
   const follow=ease((progress-.405)/.15)*(1-ease((progress-.555)/.395));
   return { windup, strike, strength:windup+strike, drive, follow };
 }
