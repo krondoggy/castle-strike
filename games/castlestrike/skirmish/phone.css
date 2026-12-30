@@ -1,0 +1,268 @@
+/* Phones. Keep both queries the same as in phone.js.
+   Upright: one slim row of gold, crystals, Keep and upgrades above the troop
+   cards, so the field gets the rest of the screen. Sideways: the same panel
+   stands to the right of the field instead of under it. */
+@media(max-width:700px) and (orientation:portrait),(max-height:500px) and (min-width:560px) and (orientation:landscape){
+  #arena{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+
+  /* One line of finger-sized buttons across the top. */
+  body.frontier #arena>.top{
+    display:flex;align-items:center;gap:5px;min-height:0;height:48px;padding:0 5px
+  }
+  body.frontier #arena>.top>.icon,body.frontier #arena .top .time .icon{width:40px;height:40px;min-width:40px;font-size:14px}
+  body.frontier #arena .top .icon svg{width:18px;height:18px}
+  body.frontier #arena .top .time{
+    order:0;display:flex;align-items:center;gap:4px;height:48px;margin:0;padding:0 4px;flex:none
+  }
+  body.frontier #arena .top .time #score-toggle{--seal:40px;display:flex;align-items:center;gap:4px;min-height:44px;padding:0}
+  body.frontier #arena .top #score-toggle #wave-seal{--seal:40px}
+  body.frontier #arena .top #next-clock{min-width:50px;min-height:0;gap:1px}
+  body.frontier #arena .top #score-toggle #clock{font-size:17px!important}
+  body.frontier #arena .top #score-toggle small{font-size:11px;letter-spacing:0;white-space:nowrap}
+  body.frontier #arena .top #wave-seal small,body.frontier #arena .top #day-clock,body.frontier #arena .top #match-clock{display:none}
+  body.frontier #arena .top #wave-number{font-size:18px}
+  body.frontier #arena .top .side{flex:1 1 0;min-width:0;min-height:44px;padding:0 1px;align-items:center}
+  body.frontier #arena .top .side :is(.crest,small,.row b){display:none}
+  body.frontier #arena .top .side .fort{width:100%}
+  body.frontier #arena .top .side .row{justify-content:center;min-height:0}
+  body.frontier #arena .top .side .hp{font-size:12px;text-align:center}
+  body.frontier #arena .top .side .track{margin-top:3px;height:8px}
+
+  /* Purse, crystals, Keep and upgrades. */
+  body.frontier #arena #command{
+    display:grid;grid-template-columns:1.25fr 1.05fr .95fr 1fr;grid-template-rows:44px auto;gap:4px;padding:4px 5px max(4px,env(safe-area-inset-bottom));min-width:0
+  }
+  body.frontier #arena #command>aside,
+  body.frontier #arena #command :is(#harvest,.base-actions){display:contents!important}
+  body.frontier #arena #command :is(#homeland,#march,#mini,#orders>.track){display:none}
+  body.frontier #arena #command :is(#harvest>button,.base-actions>button){
+    grid-row:1;width:auto;min-width:0;height:44px;min-height:0;padding:2px 4px
+  }
+  body.frontier #arena #command #harvest>button:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  body.frontier #arena #command #harvest>[data-assign=gold]{grid-column:1}
+  body.frontier #arena #command #harvest>:is([data-assign=lumber],#crystals){grid-column:2}
+  body.frontier #arena #command #keep{grid-column:3}
+  body.frontier #arena #command #forge{grid-column:4}
+  body.frontier.direct #arena #command #harvest>[data-assign=lumber]{display:none}
+  body.frontier #arena #harvest .stock{justify-content:center;width:auto;font-size:16px;line-height:1.1}
+  body.frontier #arena #harvest .stock b{font-size:16px}
+  body.frontier #arena #harvest .production{display:block;width:auto;line-height:1}
+  body.frontier #arena #harvest .production small{font:650 11px/1 Inter,system-ui;white-space:nowrap}
+  body.frontier #arena #harvest .production>b{display:none}
+  body.frontier #arena #command .base-actions>button{font-size:13px;line-height:1.1;white-space:normal;text-align:center}
+  body.frontier #arena #command #forge svg{display:none}
+  body.frontier #arena #command #forge-count{font-size:12px}
+
+  /* A chosen troop's own orders take the place of the shop buttons. */
+  body.frontier #arena #command #actions:not([hidden]){
+    grid-area:1/2/2/-1;z-index:2;display:grid;grid-template:minmax(0,1fr)/repeat(2,minmax(0,1fr));gap:4px;min-width:0;min-height:0;background:#0c1118
+  }
+  body.frontier #arena #command:has(#actions:not([hidden])) :is(#lumber,#crystals,#keep,#forge){visibility:hidden}
+  body.frontier #arena #command #actions button{min-width:0;white-space:normal;font-size:13px;line-height:1.15;min-height:44px;padding:2px 5px;grid-row:auto}
+  body.frontier #arena #command #actions:has(#dismiss[hidden]) #rank{grid-column:1/-1}
+  body.frontier #arena #actions #rank:has(.rank-price) span:not(.rank-price){display:none}
+  body.frontier #arena #actions #rank .rank-price{font-size:14px}
+  body.frontier #arena #actions #rank .promotion-mark{width:16px;height:16px}
+
+  /* The march clock shares a line with the shop's own buttons. */
+  body.frontier #arena #command #line{grid-area:2/1/3/-1;display:flex;min-width:0;min-height:0;padding:0;gap:3px;--frame-width:0px}
+  body.frontier #arena #command #line header{justify-content:flex-end;height:36px;min-height:36px;padding:0;gap:5px;align-items:center}
+  body.frontier #arena #command #line header button{height:34px;min-width:44px;padding:0 9px;font-size:12px}
+  body.frontier #arena #command #line header #close-unit{padding:0 14px}
+  body.frontier #arena #command #line header #line-help{width:34px;min-width:34px;height:34px;margin:0;order:9}
+  body.frontier #arena #command #line header #line-title{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+  body.frontier #arena #command #line header:has(#tactic-order:not([hidden])) #line-tip{display:none}
+  body.frontier #arena #command #line header #line-tip{font-size:11px}
+  body.frontier #arena #orders :is(.wave-title,#turn){
+    grid-area:2/1/3/3;align-self:start;pointer-events:none;z-index:1;margin:0;padding:0 2px;height:18px;min-height:0;line-height:18px
+  }
+  body.frontier #arena #orders .wave-title{display:flex;justify-content:flex-start;align-items:center;gap:7px}
+  body.frontier #arena #orders .wave-title b{font-size:13px}
+  body.frontier #arena #orders #eta{margin:0;font-size:14px}
+  body.frontier #arena #orders #turn{margin-top:17px;font-size:11px;text-align:left;white-space:nowrap}
+  body.frontier #arena #orders:not(:has(#turn:not(:empty))) .wave-title{height:36px}
+  body.frontier #arena #command:not(:has(#close-unit:not([hidden]))) #line :is(#line-title,#line-tip){display:none}
+  body.frontier #arena #command:has(#close-unit:not([hidden])) :is(.wave-title,#turn){display:none}
+  body.frontier #arena #command:has(#close-unit:not([hidden])) #line-help{display:none}
+
+  /* Troop cards. */
+  body.frontier #arena #roster .troop>b{font-size:11.5px;line-height:1.15}
+  body.frontier #arena #roster .troop .stats{font-size:11px}
+  body.frontier #arena #roster .troop .kinds{font-size:11px;letter-spacing:-.03em}
+  body.frontier #arena #roster .troop .purchase{font-size:13px}
+  body.frontier #arena #roster .troop .copies{font-size:12px}
+  body.frontier #arena #roster .troop .recruit-eta{font-size:11px}
+
+  /* The selected troop. */
+  body.frontier #arena #inspection :is(.attribute small,.attribute span,.technique-now){font-size:11px}
+
+  /* Formation tools. */
+  body.frontier #arena #field.editing .tools{display:none}
+  body.frontier #arena #formation-trim .rear-label,
+  body.frontier #arena #field #rank-quick{display:none}
+  body.frontier #arena #field #formation-trim .formation-head{justify-content:flex-end;margin-bottom:0;height:28px;font-size:11px}
+  body.frontier #arena #field #formation-trim .formation-head strong{position:static;transform:none;height:28px;min-width:0;max-width:none;padding:0 10px;font-size:13px}
+  body.frontier #arena #field #formation-trim .front-label{height:28px;visibility:visible!important}
+  body.frontier #arena #formation-trim #formation-tools{gap:2px;padding:2px}
+  body.frontier #arena #formation-trim #formation-tools svg{width:19px;height:19px}
+  #arena #board{outline-width:2px}
+  #board .marker.touch{--lift-badge:14px;--badge-size:24px}
+
+  /* Battlefield controls. */
+  body.frontier #arena #field .tools .icon{width:40px;height:40px}
+  body.frontier #arena #field #follow{min-height:36px;padding:0 10px;font-size:12px}
+  body.frontier #arena #field #lane button{width:44px;height:40px}
+  body.frontier #arena #field :is(#message,#wave-flash,#preview-label){font-size:12px}
+  body.frontier #arena #field #crossing strong{font-size:11px}
+  body.frontier #arena #field #preview-label{min-height:36px}
+  body.frontier #arena #field #sites button{min-height:36px;font-size:12px}
+  body.frontier #arena #field #break button{min-height:36px;font-size:13px}
+
+  /* Heroes and their choices. */
+  body.frontier #arena #hero-tray .tray-later{width:40px;height:34px}
+  body.frontier #arena #hero-tray .tray-row button>span:not(.rank-marks){font-size:11px}
+  body.frontier #arena #hero-mates{gap:7px}
+}
+
+@media(max-width:700px) and (orientation:portrait){
+  body.frontier #arena #views button{height:42px}
+  body.frontier #arena #field :is(#crossing,#follow),
+  body.frontier #arena #field.editing #duel-call,body.frontier #arena #field #break{top:54px}
+  body.frontier #arena #formation-trim #formation-tools{top:calc(100% + 11px)}
+  body.frontier #arena #formation-trim #formation-tools button{width:min(44px,calc((100vw - 30px)/8));min-width:0;height:40px;padding:0}
+  /* Heroes line up beside the heading, clear of the yard. */
+  body.frontier #arena #field.editing #hero-post{top:55px;left:10px;display:flex;gap:7px}
+  body.frontier #arena #field.editing #hero-post[hidden]{display:none}
+  body.frontier #arena #field.editing #hero-post :is(#hero-training,#hero-mates button){width:34px;height:34px}
+  body.frontier #arena #field.editing #hero-post .xp-track,
+  body.frontier #arena #field.editing #hero-post output{display:none}
+  body.frontier #arena #field.editing #hero-mates{display:flex;gap:7px;width:auto;margin:0}
+  body.frontier #arena #field.editing #hero-mates[hidden]{display:none}
+  body.frontier #arena #field.editing #hero-tray{left:0;top:36px}
+  body.frontier #arena #field.editing #hero-tray .tray-call{display:none}
+  body.frontier #arena #field.editing #hero-tray .tray-pick{width:calc(100vw - 14px)}
+}
+
+@media(max-height:500px) and (min-width:560px) and (orientation:landscape){
+  body.frontier #arena{
+    min-height:0;grid-template:auto minmax(0,1fr)/minmax(0,1fr) clamp(236px,36vw,310px);
+    padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)
+  }
+  body.frontier #arena:not(:has(>#command:not([hidden]))){grid-template-columns:minmax(0,1fr)}
+  body.frontier #arena>.top,body.frontier #arena .top .time{height:44px}
+  body.frontier #arena>.top{grid-area:1/1}
+  body.frontier #arena .top :is(.side,.time #score-toggle){min-height:40px;height:40px}
+  body.frontier #arena>#field{grid-area:2/1;min-height:0}
+  body.frontier #arena #command{
+    grid-area:1/2/3/3;grid-template-rows:44px minmax(0,1fr);border-top:0;border-left:2px solid #b99556;
+    padding-bottom:max(4px,env(safe-area-inset-bottom))
+  }
+  body.frontier #arena #command #line header{display:flex}
+  body.frontier #arena #command .command-deck{flex:1;min-height:0}
+  body.frontier #arena #command #roster{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;grid-auto-flow:row;align-content:start;
+    gap:5px;overflow:hidden auto;height:100%;overscroll-behavior:contain;scrollbar-width:none
+  }
+  body.frontier #arena #roster .troop{touch-action:pan-y;min-width:0}
+  body.frontier #arena #roster .troop .portrait{height:48px}
+  body.frontier #arena #roster .troop .stats{display:flex}
+  body.frontier #arena #roster .troop kbd{display:none}
+
+  body.frontier #arena #command #inspection{height:172px;flex:none;align-self:flex-start;width:100%}
+  body.frontier #arena #inspection .attribute b{font-size:12px}
+  body.frontier #arena #inspection .standing{flex-wrap:wrap;gap:1px 6px}
+  body.frontier #arena #inspection .attribute svg{width:12px;height:12px}
+
+  /* Places down the left edge, tools down the right, the yard between. */
+  body.frontier #arena #field #views{flex-direction:column;top:4px;left:4px;right:auto}
+  body.frontier #arena #views button{width:68px;height:44px;padding:0;font-size:10.5px;letter-spacing:-.035em}
+  body.frontier #arena #views button[aria-pressed=true]::after{display:none}
+  body.frontier #arena #field #hero-post{top:8px!important;left:80px}
+  body.frontier #arena #field #hero-tray{top:0}
+  body.frontier #arena #field #hero-tray .tray-call{font-size:0;gap:0;padding:4px}
+  body.frontier #arena #field.editing #hero-tray .tray-call{display:none}
+  body.frontier #arena #field .tray-pick{width:min(330px,calc(64vw - 250px))}
+  body.frontier #arena #hero-tray .tray-row .plus{left:auto;right:1px}
+  body.frontier #arena #field .tray-row{grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:5px}
+  body.frontier #arena #formation-trim #formation-tools{
+    top:0;left:calc(100% + 11px);transform:none;display:grid;grid-template-columns:40px 40px
+  }
+  body.frontier #arena #formation-trim #formation-tools button{width:40px;height:40px;min-width:0;padding:0}
+  body.frontier #arena #field #formation-trim .formation-head{left:-5px;right:-5px;width:auto;transform:none;bottom:calc(100% + 7px);margin:0;height:24px}
+  body.frontier #arena #field #formation-trim .formation-head :is(strong,.front-label){height:24px}
+  body.frontier #arena #field #crossing{left:50%;top:5px}
+  body.frontier #arena #field #lane{left:82px;right:52px;width:auto;transform:none}
+}
+
+@media(max-width:380px) and (orientation:portrait){
+  body.frontier #arena>.top{gap:3px;padding:0 3px}
+  body.frontier #arena>.top>.icon,body.frontier #arena .top .time .icon{width:36px;min-width:36px}
+  body.frontier #arena .top .time{padding:0;gap:2px}
+}
+
+@media(max-height:500px) and (min-width:560px) and (max-width:760px) and (orientation:landscape){
+  body.frontier #arena #command #line #line-help{display:none}
+  body.frontier #arena #command #line header{gap:3px}
+  body.frontier #arena #command #line header button{padding:0 6px}
+  body.frontier #arena #command #forge-count,body.frontier #arena #command .base-actions>button{font-size:11px}
+  body.frontier #arena #command #harvest .production small{letter-spacing:-.04em}
+  body.frontier #arena #inspection .attributes{grid-template-columns:1fr 1fr}
+  body.frontier #arena #inspection .attributes .attribute span{display:none}
+  body.frontier #arena #roster .troop .kinds{font-size:10.5px;letter-spacing:-.05em}
+}
+
+/* Windows. */
+@media(max-width:700px) and (orientation:portrait),(max-height:500px) and (min-width:560px) and (orientation:landscape){
+  body.frontier dialog .icon.close,body.frontier dialog .close{min-width:42px;min-height:42px}
+  body.frontier .building [role=tab],body.frontier #keep-pages button,body.frontier #forge-tabs button{min-height:42px!important}
+  body.frontier #keep-panel .inspect-building{min-height:36px}
+  body.frontier dialog .hint-seal{min-width:34px;min-height:34px}
+  body.frontier dialog .building-content .tip-toggle,body.frontier #codex .tip-toggle{min-height:28px}
+  body.frontier dialog :is(.eyebrow,small),
+  body.frontier #keep-panel :is(.gold-stock,#keep-wave,.forecast) small,
+  body.frontier #codex :is(#book-units span,.attribute small,.attribute span,p),
+  body.frontier #hero-choice :is(small,span,em),
+  body.frontier #smithy :is(#skill-grid span,#skill-unit,.tip-toggle span,.price),
+  body.frontier dialog .tradition-pair small{font-size:11px}
+  body.frontier dialog .tradition-pair small{letter-spacing:.08em}
+  /* Safari zooms the whole page into any field with smaller type. */
+  body.frontier :is(input:not([type=range],[type=checkbox],[type=radio]),select,textarea){font-size:16px!important}
+}
+@media(max-height:500px) and (min-width:560px) and (orientation:landscape){
+  #pregame[open]{padding:8px 16px 10px;max-height:98dvh}
+  #pregame header{padding:6px 12px}
+  #pregame li{padding:4px;font-size:12.5px;line-height:1.35}
+  #pregame li b{font-size:14px}
+  #pregame :is(ol,p){margin-block:4px}
+  #briefing[open]{width:min(94vw,640px);max-height:98dvh;padding:12px 18px 0}
+  #briefing header{padding:8px 12px}
+  #briefing header .crest{width:34px;height:34px}
+  #briefing h2{font-size:22px;margin:0}
+  #briefing .brief-actions{position:sticky;bottom:0;margin-top:6px;padding:6px 0 12px;background:#0d0b12}
+  #briefing #brief-timing{padding:6px 3px;margin-block:6px}
+  #briefing #brief-status:not(:empty){margin-top:6px}
+  body.frontier dialog.building[id]{width:min(98vw,840px);max-height:98dvh}
+  body.frontier .building .banner{padding-block:2px;min-height:0}
+  body.frontier .building .building-content{padding-block:6px}
+  body.frontier #smithy #forge-tabs{margin-top:5px}
+  body.frontier #smithy .scope{display:none}
+  body.frontier .building [role=tab],body.frontier #keep-pages button,body.frontier #forge-tabs button{min-height:36px!important}
+  body.frontier #camp .camp-heading{padding:0 4px 4px}
+  body.frontier #camp .camp-list{padding-block:6px}
+  body.frontier #camp .camp-face{height:42px}
+  body.frontier #camp{padding:8px 12px}
+  body.frontier #camp #camp-hire{font-size:12px}
+  body.frontier #smithy #tech{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  body.frontier #smithy .tech{grid-template:auto auto auto/minmax(0,1fr);gap:4px;padding:7px;min-height:0;text-align:center;justify-items:center}
+  body.frontier #smithy .tech>*{grid-area:auto;width:auto;max-width:100%}
+  body.frontier #smithy .tech svg{display:none}
+  body.frontier #smithy .tech button{width:100%;height:42px}
+  body.frontier #smithy #forge-preview{margin-block:0 6px;padding-block:2px}
+  body.frontier #keep-panel #traditions header{margin-bottom:6px}
+  body.frontier #keep-panel #traditions header .crest{display:none}
+  body.frontier #keep-panel #traditions{padding:7px 12px}
+  body.frontier .tradition-pair article{grid-template:auto auto/auto 1fr auto;padding:0 10px 8px}
+  body.frontier .tradition-pair .tradition-seal{height:44px;padding-top:4px}
+  body.frontier .tradition-pair button{grid-area:1/3}
+  body.frontier .tradition-pair p{grid-column:1/-1}
+}

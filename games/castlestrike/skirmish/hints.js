@@ -71,12 +71,17 @@ export function initHints(passEscape=()=>false){
     const el=anchor||pending;
     if(!pinned&&e.pointerType==='mouse'&&el&&el.contains(e.target)&&!el.contains(e.relatedTarget))clear();
   });
+  // Opening a window focuses its first button. After a tap nobody asked for its tip.
+  let tapped=false;
+  document.addEventListener('keydown',()=>{tapped=false;},true);
   document.addEventListener('focusin',e=>{
+    if(tapped)return;
     const el=hit(e);
     if(el?.matches(':focus-visible:not([data-unit])'))reveal(el);
   });
   document.addEventListener('focusout',e=>{if(anchor===e.target)clear();});
   document.addEventListener('pointerdown',e=>{
+    tapped=e.pointerType==='touch';
     swallow=null;
     const el=hit(e);
     if(el&&el===anchor&&toggle(el))return;

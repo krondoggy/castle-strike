@@ -1,3 +1,4 @@
+import { phoneShape } from './phone.js';
 import { heroesOf, heroBearer } from './hero-roster.js';
 import { RenderBudget } from './render-budget.js';
 import { primeGraphics, yieldToBrowser } from './loading.js';
@@ -1153,7 +1154,7 @@ function layout(){
     hide(b,!showSites||p.x<32||p.x>field.viewWidth-32||y<20||(!atHome&&y+18>field.viewHeight));
     if(b.hidden)continue;
     // Leave room for the widest locked label without measuring each button per frame.
-    const inset=field.viewWidth<600?45:74;
+    const inset=field.viewWidth<600?45:74,start=phoneShape()==='wide'?118:inset;
     if(outside&&b.dataset.work!=='hall'){
       const side=Math.sign(site.z);
       const rail=field.viewHeight/2+side*Math.min(field.viewHeight*.31,scale*34);
@@ -1162,7 +1163,7 @@ function layout(){
       b.classList.toggle('above',side<0);
       b.style.setProperty('--point',p.x-left+'px');
       b.style.setProperty('--stem',Math.max(12,Math.abs(rail-p.y)-scale*5-15)+'px');
-    }else at(b,frontier?Math.max(inset,Math.min(field.viewWidth-inset,p.x)):p.x,atHome?Math.min(y,field.viewHeight-19):y);
+    }else at(b,frontier?Math.max(start,Math.min(field.viewWidth-inset,p.x)):p.x,atHome?Math.min(y,field.viewHeight-19):y);
     b.style.setProperty('--model',Math.max(28,scale*(frontier?offset+3.2:4.4))+'px');
   }
 }
@@ -1293,7 +1294,7 @@ function formation(s){
       (coarsePointer.matches?'Hold a card for its role. Tap to select, then tap open ground.':
         'Hover a card for its role. Select it, then click open ground to recruit.'));
   }
-  hide($('scout'),prep||field.viewWidth<550&&(edit||!!focus));
+  hide($('scout'),prep||field.viewWidth<550&&(!!recruit||!!focus));
   hide($('follow'),prep||edit);
   attr($('follow'),'aria-pressed',String(!!field.following));
   changeText('follow',field.following?'Following':'Follow');
