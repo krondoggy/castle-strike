@@ -169,8 +169,8 @@ export function recordDuel(s,book,storage){
   return {firstClear,emperorFeat:feat,allFactions,personalBest,unlocked:promotion.unlocked};
 }
 export const WAVE=350; // tenths of a second per opposing pair
-// New battles send the first wave after 30 seconds. Later waves keep the full
-// interval. Saves and replays without the flag keep their first 35 seconds.
+// Older quick-start games send wave one at 30s. New field battles use the
+// entire 35s interval from the first horn onward.
 export const QUICK_START=50;
 const head=m=>m.quickStart?QUICK_START:0;
 export const waveAt=(m,wave)=>wave*WAVE-head(m);

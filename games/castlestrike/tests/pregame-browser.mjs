@@ -64,7 +64,8 @@ try{
     }else await page.click('#pregame-start');
     await page.waitForFunction(()=>castleStrike.state.muster.tick>0);
     assert.equal(await page.textContent('#clock-label'),'First wave');
-    // Reading the instructions took nothing from the first wave's 30 seconds.
+    // The separate pregame hold does not consume the opening wave timer.
+    assert.match(await page.textContent('#pregame-march-note'),/35 seconds/);
     assert.ok(await tick(page)<100);
     assert.ok(await page.evaluate(()=>castleStrike.game.command({type:'mine'}).ok));
     if(name==='desktop'){

@@ -505,7 +505,9 @@ function train(l,units,level,full,thrifty){
     if(id)return {type:'skill',id};
   }
   const n=units.length,ranks=units.reduce((v,p)=>v+p.rank-1,0);
-  const regular=units.filter(p=>!CARDS[p.id].legendary);
+  // Earlier recordings counted unpromotable mercenaries as rank candidates.
+  const promotable=p=>!CARDS[p.id].legendary&&!(l.fieldV2&&CARDS[p.id].camp);
+  const regular=units.filter(promotable);
   const finished=full&&ranks===regular.length*2;
   const goal=Math.floor(n/(level<0?7:4))+Math.floor(ranks/5);
   if(!direct&&l.keep===3&&(finished||Object.values(l.skills).reduce((sum,n)=>sum+n,0)<goal)){
@@ -521,7 +523,7 @@ function train(l,units,level,full,thrifty){
   if(!full&&(level<0||n<7||l.plan%4!==3))return;
   let slot=-1,best=-1;
   l.slots.forEach((p,j)=>{
-    if(!p||p.rank===3||CARDS[p.id].legendary)return;
+    if(!p||p.rank===3||!promotable(p))return;
     const score=(3-p.rank)*4+Number(CARDS[p.id].role==='frontline')+2*Number(CARDS[p.id].hero);
     if(score>best){slot=j;best=score;}
   });

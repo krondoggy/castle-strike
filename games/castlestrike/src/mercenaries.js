@@ -101,10 +101,15 @@ export const MERC_SPECIALS={
       if(stolen)allies(10).slice(0,2).forEach(t=>shield(t,70,5));
     }),
   nullmage:skill('Nullify','#b7a4ff',9,62,
-    n=>'Hit 2 foes for '+n+' damage and set back their next special by 4s. Heroes keep theirs.',
-    ({area,hit},n)=>area(4,2).forEach(t=>{
+    n=>'Hit 2 foes for '+n+' damage. Delay non-hero specials by 4s, up to 12s remaining.',
+    ({area,hit,time,fieldV2},n)=>area(4,2).forEach(t=>{
       hit(t,n);
-      if(!t.kind&&!t.hero){t.specialReady=(t.specialReady||0)+4;t.castAt=0;}
+      if(t.kind||t.hero)return;
+      // Readiness is an absolute timestamp. Delay a ready spell from now,
+      // and keep stacked delays inside the save format's 12-second limit.
+      const ready=t.specialReady||0;
+      t.specialReady=fieldV2?Math.min(time+12,Math.max(time,ready)+4):ready+4;
+      t.castAt=0;
     })),
   powder:skill('Shoulder charge','#ff9b4d',9,48,
     n=>'Ram the target for '+n+' damage and stun it for 0.8s.',

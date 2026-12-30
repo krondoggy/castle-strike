@@ -80,7 +80,7 @@ export function initPregame({show,portrait,onStart}){
       if(m.direct){
         set('pregame-crew','Gold arrives on its own');
         set('pregame-crew-note','You earn '+BASE_INCOME+' gold every 10 seconds. '+(goldMines?'Build more gold mines':'Build gold mines')+' to earn more.');
-        set('pregame-goal','Hold the bridge for extra gold. Destroying their tower pays '+TOWER_BOUNTY+' gold.');
+        set('pregame-goal',(m.fieldV2?'Cross midfield and clear enemy crossers.':'Hold the bridge for extra gold.')+' Destroying their tower pays '+TOWER_BOUNTY+' gold.');
       }else{
         set('pregame-goal','Hold the bridge for extra gold and bring siege to break enemy gates.');
         set('pregame-crew',peasants.length?'Hire more peasants':'Hire peasants');

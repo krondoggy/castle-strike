@@ -1,3 +1,4 @@
+import { FIELD_RULES, fieldSpeed, fieldRange } from '../src/field-rules.js';
 import { FILES, ROW_SPACING, pointOf, position, isSlot } from './board.js';
 // Stable unit IDs also identify saved formations, combat abilities and portraits.
 // These profiles belong to the rotating 3v3 ruleset. Classic and Duel set their own stats.
@@ -8,6 +9,7 @@ import { CHAMPIONS } from '../src/champions.js';
 import { UNIT_MAP } from '../src/data.js';
 import { MERCS } from '../src/mercenaries.js';
 import { ODDS } from './odds.js';
+import { FIELD_ODDS } from './field-odds.js';
 import { DIRECT_DAMAGE, DIRECT_UNITS, directCard } from '../src/direct-units.js';
 import { unitType } from '../src/unit-types.js';
 
@@ -109,31 +111,47 @@ export function edge(a,b){
 const worth=d=>d.damage/d.attackSpeed*d.hp/d.cost**2;
 // How a troop fares against another at equal gold, from -1 to 1. Troops were
 // measured in real fights. Mercenaries, heroes and engines have no record.
-const rows=Object.keys(ODDS);
-export function odds(a,b){
-  const at=rows.indexOf(b),row=ODDS[a];
-  return row&&at>=0?parseInt(row[at],36)/17.5-1:undefined;
+const columns=table=>new Map(Object.keys(table).map((id,i)=>[id,i]));
+const oldColumns=columns(ODDS),fieldColumns=columns(FIELD_ODDS);
+export function odds(a,b,fieldV2=true){
+  const at=(fieldV2?fieldColumns:oldColumns).get(b),row=(fieldV2?FIELD_ODDS:ODDS)[a];
+  if(!row||at===undefined)return undefined;
+  // Only the original bots use the compact base-36 records.
+  return fieldV2?row[at]:parseInt(row[at],36)/17.5-1;
 }
+export const CLEAR_EDGE=.15;
 // The best answer to a troop from a list. Between troops that win about as
 // clearly, the right attack and armor types decide.
-export const bestAnswer=(d,list)=>list.reduce((best,t)=>{
-  const suits=edge(t,d)*worth(t)**.25,record=odds(t.id,d.id);
+export const bestAnswer=(d,list,fieldV2=true)=>list.reduce((best,t)=>{
+  const suits=edge(t,d)*worth(t)**.25,record=odds(t.id,d.id,fieldV2);
+  if(fieldV2&&!suits)return best;
+  // A type bonus may break ties but must never promote a draw over a win.
+  // Keep the original ordering for already-running battles and replays.
+  const grade=fieldV2&&record!==undefined&&Math.abs(record)>CLEAR_EDGE?Math.sign(record):0;
   const score=record===undefined?suits:2+Math.min(record,.6)+Math.min(suits,4)*.08;
-  return score>best.score?{score,id:t.id}:best;
-},{score:0}).id;
+  return grade>best.grade||grade===best.grade&&score>best.score?{grade,score,id:t.id}:best;
+},{grade:fieldV2?-1:0,score:0}).id;
 export const DIRECT_CARDS=Object.fromEntries(Object.values(CARDS).map(d=>[d.id,directCard(d)]));
-for(const d of Object.values(DIRECT_CARDS))if(!d.hero&&!d.legendary)
-  d.counter=bestAnswer(d,profiles.map(t=>DIRECT_CARDS[t.id]).filter(t=>!t.hero&&t.tier<=Math.max(2,d.tier)));
+// Keep the stored card profiles immutable across live matches and replay seeks.
+export const FIELD_CARDS=Object.fromEntries(Object.values(DIRECT_CARDS).map(d=>
+  [d.id,{...d,fieldV2:true,speed:fieldSpeed(d),marchSpeed:FIELD_RULES.pace,range:fieldRange(d)}]));
+const stormHammers='Magic attacks hit one target. Learn Storm hammers to splash 35% damage within 3m.';
+Object.assign(FIELD_CARDS.gryphon,{text:stormHammers,abilityDescription:stormHammers});
+for(const cards of [DIRECT_CARDS,FIELD_CARDS]){
+  const recruits=profiles.filter(t=>!t.hero).map(t=>cards[t.id]);
+  for(const d of Object.values(cards))if(!d.hero&&!d.legendary)
+    d.counter=bestAnswer(d,recruits.filter(t=>t.tier<=Math.max(2,d.tier)),cards===FIELD_CARDS);
+}
 for(const id of Object.keys(MERCS))CARDS[id].counter=DIRECT_CARDS[id].counter;
 // Takes a commander or a whole match (state.muster).
-export const cardsOf=l=>l?.goldMines===undefined&&!l?.direct?CARDS:DIRECT_CARDS;
+export const cardsOf=l=>l?.fieldV2?FIELD_CARDS:l?.goldMines===undefined&&!l?.direct?CARDS:DIRECT_CARDS;
 export const troopsOf=l=>TROOPS[l.faction].map(d=>cardsOf(l)[d.id]);
 // The interface shows one match at a time. It sets the rules when the match
 // changes and reads its cards here. The simulation always asks cardsOf.
 export let SHOWN=CARDS;
 export const showRules=muster=>{SHOWN=cardsOf(muster);};
 // Stands in for a commander where the interface shows a troop without one.
-export const noCommander=()=>({direct:SHOWN===DIRECT_CARDS,skills:{}});
+export const noCommander=()=>({direct:SHOWN!==CARDS,fieldV2:SHOWN===FIELD_CARDS,skills:{}});
 export const TROOPS = Object.fromEntries(FACTION.map(f=>[f,profiles.filter(u=>u.faction===f).sort((a,b)=>Number(!!a.rig)-Number(!!b.rig))]));
 // Keep the hotkeys, original portrait tiles and legacy roster order stable.
 export const HERO_OPTIONS=Object.fromEntries(FACTION.map(f=>[f,[TROOPS[f].find(d=>d.hero),

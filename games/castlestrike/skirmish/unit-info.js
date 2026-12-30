@@ -20,11 +20,12 @@ export function attributes(d,p,compact=false){
   const interval=p.attackInterval??p.attackSpeed,attack=round(p.damage),dps=round(p.damage/interval);
   const stat=(key,name,value,more)=>tip('attribute',statIcon(key)+'<b>'+value+'</b><span>'+name+'</span>',name+' · '+value,more);
   const attackType=p.attackType||d.attackType,armorType=p.armorType||d.armorType;
+  const movement=d.fieldV2?' March '+d.marchSpeed+' m/s · Combat '+round(p.speed??d.speed)+' m/s.':'';
   const targets=d.canHitAir?'Air & ground':'Ground only';
   return '<div class="attributes">'+
     stat('attack',d.direct?ATTACK_NAMES[attackType]:'Attack',attack,(d.direct?attackHint(attackType)+' ':'')+attackType+' damage per hit before armor. '+dps+' DPS.')+
     stat('armor',d.direct?ARMOR_NAMES[armorType]:'Armor',p.armor,(d.direct?armorHint(armorType)+' ':'')+armorType+' armor. '+(d.direct?'Each point lowers all damage.':'Protection against physical attacks.'))+
-    stat('range','Range',p.range+'m',targets+'. Maximum distance for a basic attack.')+
+    stat('range','Range',p.range+'m',targets+'. Maximum distance for a basic attack.'+movement)+
     stat('speed','Interval',round(interval)+'s','Time between attacks. '+dps+' damage per second before armor.')+
     (compact?'':stat('dps','DPS',dps,'Basic attack damage per second before armor. Excludes abilities.')+
       stat(d.canHitAir?'air':'ground','Targets',d.canHitAir?'Both':'Land',targets+'. Applies to basic attacks.'))+'</div>';

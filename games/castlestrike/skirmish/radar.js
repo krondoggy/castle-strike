@@ -1,4 +1,4 @@
-import { FIELD, YARD_WIDTH, CAMPS } from './board.js';
+import { castleFocus, FIELD, YARD_WIDTH, CAMPS } from './board.js';
 import { KEEP_X, COLORS } from './lineup.js';
 
 const clamp=x=>Math.max(-KEEP_X,Math.min(KEEP_X,x));
@@ -8,7 +8,7 @@ export function lanePoint(fraction){return Math.round(clamp((fraction*2-1)*KEEP_
 export function initRadar(jump){
   const bar=document.getElementById('lane'),map=document.getElementById('radar');
   const c=map.getContext('2d');
-  let drag=null,last=null;
+  let drag=null,last=null,fort=KEEP_X-5;
   // The HUD has just written new styles. Reading clientWidth every tick
   // forces synchronous layout, even when the map dimensions haven't changed.
   let size;
@@ -33,9 +33,10 @@ export function initRadar(jump){
     if(typeof next==='number'){e.preventDefault();jump(clamp(next));}
   };
   for(const b of bar.querySelectorAll('button')){
-    b.onclick=()=>jump((b.dataset.nav==='west'?-1:1)*(KEEP_X-5));
+    b.onclick=()=>jump((b.dataset.nav==='west'?-1:1)*fort);
   }
   return (state,field,owner)=>{
+    fort=castleFocus(state);
     // Keep the lane in the empty space to the left of the formation.
     // A centered lane used to sit immediately behind the formation title.
     if(field.editing&&!field.baseOnly){
@@ -61,7 +62,7 @@ export function initRadar(jump){
     const position=String(Math.round(clamp(field.center.x)));
     if(map.getAttribute('aria-valuenow')!==position)map.setAttribute('aria-valuenow',position);
     c.fillStyle='#473729';c.fillRect(0,cy-FIELD.bridgeZ*scaleZ,width,2*FIELD.bridgeZ*scaleZ);
-    const edge=state.muster.gates?FIELD.bridgeX:8;
+    const edge=state.muster.gates||state.muster.fieldV2?FIELD.bridgeX:8;
     c.fillStyle='#76604b';c.fillRect(px(-edge),2,px(edge)-px(-edge),h-4);
     c.fillStyle='#b8a07b';for(const x of [-edge,edge])c.fillRect(px(x)-.5,2,1,h-4);
     c.fillStyle='#c59d6255';c.fillRect(0,cy-.5,width,1);
@@ -73,6 +74,14 @@ export function initRadar(jump){
         c.fillStyle=b.hp<=0?'#877159':b.team==='player'?'#93dbff':'#ff9984';
         c.fillRect(x-1,3,2,(span-gap)/2);
         c.fillRect(x-1,cy+gap/2,2,(span-gap)/2);
+        continue;
+      }
+      if(b.kind==='castle'&&state.muster.fieldV2){
+        const x=px(b.x);
+        c.fillStyle=b.team==='player'?'#93dbff':'#ff9984';
+        c.fillRect(x-4,cy-3,8,7);
+        for(const dx of [-4,-1,2])c.fillRect(x+dx,cy-5,2,2);
+        c.fillStyle='#241917';c.fillRect(x-1,cy+1,2,3);
         continue;
       }
       if(b.kind!=='tower')continue;

@@ -86,7 +86,7 @@ function readout(focus,list){
   return {
     standing:'<b>'+role+'</b><span>'+effects+'</span>',health:life(p),percent:100*Math.min(1,p.health/p.maxHp)+'%',
     action:'<b>'+current.name+'</b><span>'+statIcon('cooldown')+status+'</span>',
-    tally,stats:[p.damage,p.armor,p.range,p.attackInterval].join('/'),
+    tally,stats:[p.damage,p.armor,p.range,p.attackInterval,p.speed].join('/'),
     cooldowns:focus.autoSpells?[...Object.values(focus.autoSpells).map(Math.ceil),focus.ultimateUsed].join('/'):'',
   };
 }

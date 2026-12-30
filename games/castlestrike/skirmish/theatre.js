@@ -749,7 +749,8 @@ export class WarField extends Battlefield {
     this.quality=this.budget.tier===0?'low':'high';
     this.resize();
   }
-  *prepareGround(size){
+  *prepareGround(size,fieldV2=false){
+    this.groundV2=fieldV2;
     // A cancelled briefing must never leave a half-painted map marked ready.
     this.sizePerSide=null;
     if(!this.tableReady){
@@ -757,7 +758,7 @@ export class WarField extends Battlefield {
       this.tableReady=true;
     }
     if(!this.camps){this.sizePerSide=size;return;}
-    yield* paintRoad(this.world,this.frontier,this.budget,size);
+    yield* paintRoad(this.world,this.frontier,this.budget,size,fieldV2);
     this.camps.forEach((group,i)=>group.visible=i%3<size);
     if(this.frontier&&size<3)this.woods??=reserveWoods(this.scene);
     this.woods?.forEach((group,i)=>group.visible=i+1>=size);
@@ -792,7 +793,7 @@ export class WarField extends Battlefield {
         this.renderer.compileAsync(this.rehearsal,this.camera,this.scene),
         this.renderer.compileAsync(this.troopBatches.draws,this.camera,this.scene)]).catch(()=>{});
     }
-    if(!await inSlices(this.prepareGround(teamSize(preview)),current))return;
+    if(!await inSlices(this.prepareGround(teamSize(preview),!!preview.muster.fieldV2),current))return;
     if(this.renderer){
       this.renderer.initTexture(this.world.ground.material.map);
       await shaders;
@@ -802,8 +803,8 @@ export class WarField extends Battlefield {
   }
   draw(s,dt,events=[]){
     // Direct resumes, practice, and replays can enter without a briefing.
-    if(this.sizePerSide!==teamSize(s)){
-      for(const _ of this.prepareGround(teamSize(s))){ /* finish before rendering */ }
+    if(this.sizePerSide!==teamSize(s)||this.groundV2!==!!s.muster.fieldV2){
+      for(const _ of this.prepareGround(teamSize(s),!!s.muster.fieldV2)){ /* finish before rendering */ }
     }
     if(this.lastState!==s){
       this.standardBearers=[];

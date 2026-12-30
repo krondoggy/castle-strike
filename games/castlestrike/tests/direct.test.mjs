@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {teams,resume,autobattle,refund,earnings,bridgeState,OUTER_X} from '../skirmish/lineup.js';
+import {teams,resume,autobattle,refund,earnings,bridgeState} from '../skirmish/lineup.js';
 import {recording,playback} from '../skirmish/replay.js';
 import {perspective} from '../skirmish/perspective.js';
 import {createReferee} from '../skirmish/friendly-match.js';
@@ -79,7 +79,7 @@ test('the Keep takes 45 seconds to upgrade',()=>{
 test('a troop refunds in full until it has marched',()=>{
   const g=quiet(),l=rich(g);
   ok(g,{type:'recruit',id:guard,slot:49});
-  run(g,31);
+  run(g,36);
   ok(g,{type:'recruit',id:guard,slot:48});
   const cost=price(guard,l);
   assert.equal(refund(g.state,l.slots[48]),cost);
@@ -91,7 +91,7 @@ test('troops fight for a limited time and heroes stay',()=>{
   ok(g,{type:'hero',id:HERO_OPTIONS.alliance[0].id});
   assert.equal(l.gold,5000-HERO_COSTS[0]);
   ok(g,{type:'recruit',id:guard,slot:0});
-  run(g,31);
+  run(g,36);
   const troop=g.state.units.find(u=>!u.hero),hero=g.state.units.find(u=>u.hero);
   assert.equal(troop.lifespan,TROOP_LIFE);
   assert.equal(hero.lifespan,null);
@@ -117,7 +117,7 @@ test('up to three different heroes, each with its own price and Keep level',()=>
   assert.equal(g.command({type:'sell',slot:l.slots.findIndex(p=>p?.id===b)}).ok,false);
   // They march together, once each, and a fallen one returns alone.
   const mine=()=>g.state.units.filter(u=>u.hero&&u.commander===0&&u.hp>0).map(u=>u.unitId).sort();
-  run(g,31);
+  run(g,36);
   assert.deepEqual(mine(),[a,b,c].sort());
   run(g,36);
   assert.deepEqual(mine(),[a,b,c].sort());
@@ -138,7 +138,7 @@ test('heroes level and learn on their own and split shared experience',()=>{
   ok(g,{type:'learn',tier:5,choice:2});
   assert.deepEqual(l.spellRanks,[0,1,0,0]);
   assert.equal(g.command({type:'learn',tier:5,choice:1,id:HERO_OPTIONS.alliance[2].id}).ok,false);
-  run(g,31);
+  run(g,36);
   const [first,second]=[a,b].map(id=>g.state.units.find(u=>u.unitId===id));
   const fall=()=>awardExperience(g.state,{team:'enemy',unitId:TROOPS.horde[0].id,x:first.x,z:first.z});
   second.x=first.x;second.z=first.z;
@@ -160,9 +160,9 @@ test('each side has one tower and one castle, and the tower pays the enemy',()=>
   s.gold=0;
   rich(g);
   ok(g,{type:'recruit',id:guard,slot:49});
-  run(g,31);
+  run(g,36);
   const u=s.units[0],tower=s.structures[3];
-  u.x=OUTER_X-3;u.z=0;tower.hp=1;
+  u.x=tower.x-3;u.z=0;tower.hp=1;
   const before=m.leaders.map(l=>l.gold);
   g.update(3);
   assert.equal(tower.hp,0);
@@ -172,18 +172,18 @@ test('each side has one tower and one castle, and the tower pays the enemy',()=>
   resume(g.serialize());
 });
 
-test('the bridge belongs to the last side to stand there alone',()=>{
+test('the last uncontested crossing holds the bridge',()=>{
   const g=quiet(),s=g.state;
   rich(g);
   const foe=s.muster.leaders[3];
   foe.gold=s.enemy.gold=5000;
   ok(g,{type:'recruit',id:guard,slot:49});
   ok(g,{type:'recruit',id:TROOPS[s.enemyFaction][0].id,slot:49},3);
-  run(g,31);
+  run(g,36);
   const west=s.units.find(u=>u.team==='player'),east=s.units.find(u=>u.team==='enemy');
   west.x=0;g.update(.1);
   assert.equal(bridgeState(s).owner,1);
-  east.x=2;g.update(.1);
+  east.x=-2;g.update(.1);
   assert.deepEqual([bridgeState(s).owner,bridgeState(s).contested],[1,true]);
   west.hp=0;g.update(.2);
   assert.equal(bridgeState(s).owner,-1);
@@ -194,14 +194,15 @@ test('marching files part around their own tower',()=>{
   const g=quiet(),s=g.state;
   rich(g,9000);
   for(let row=0;row<10;row++)ok(g,{type:'recruit',id:guard,slot:row*10+9});
-  run(g,31);
+  run(g,36);
+  const post=s.structures.find(b=>b.team==='player'&&b.kind==='tower');
   let nearest=Infinity;
   for(let i=0;i<300;i++){
     g.update(.1);
-    for(const u of s.units)nearest=Math.min(nearest,Math.hypot(u.x+OUTER_X,u.z));
+    for(const u of s.units)nearest=Math.min(nearest,Math.hypot(u.x-post.x,u.z));
   }
   assert.ok(nearest>1.7,'A troop walked through the tower: '+nearest);
-  assert.ok(s.units.every(u=>u.x>-OUTER_X+4));
+  assert.ok(s.units.every(u=>u.x>post.x+4));
 });
 
 test('waves never stop for a duel or a flank objective',()=>{

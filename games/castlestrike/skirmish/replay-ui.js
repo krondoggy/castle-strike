@@ -1,5 +1,6 @@
 import {lastReplay,recording,playback,storeReplay} from './replay.js';
-import {WAVE,KEEP_X,CAMPS} from './lineup.js';
+import {castleFocus} from './board.js';
+import {WAVE,CAMPS} from './lineup.js';
 import {ARMIES} from './armies.js';
 import {skyClock} from './sky-clock.js';
 const $=id=>document.getElementById(id);
@@ -24,7 +25,7 @@ export function createPlayback({prepare,show,duel}){
     if(camera.value==='follow'){
       if(first)field.view(false,true,false,CAMPS[0].x);
       else {field.follow(s);if(!playing)field.fly(1);}
-    }else field.view(false,true,camera.value==='road',({west:-KEEP_X+5,bridge:0,east:KEEP_X-5})[camera.value]??0);
+    }else field.view(false,true,camera.value==='road',({west:-castleFocus(s),bridge:0,east:castleFocus(s)})[camera.value]??0);
   }
   function pause(on){
     playing=!on;

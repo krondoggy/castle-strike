@@ -4,6 +4,9 @@ import { bodyRadius } from '../src/tactics.js';
 // All files run west to east. The far side mirrors only the X axis.
 export const RANKS=10, FILES=10, CAPACITY=RANKS*FILES;
 export const TEAM_LIMIT=2*CAPACITY;
+// Camera targets follow the defenses in the current match, including replays.
+export const castleFocus=s=>s.muster?.fieldV2
+  ? Math.abs(s.structures.find(b=>b.kind==='castle').x) : KEEP_X-5;
 export const KEEP_X=90, OUTER_X=42, INNER_X=76;
 // Make room behind the inner wall for the front rank of a full deployment.
 export const WALLED_INNER_X=70;

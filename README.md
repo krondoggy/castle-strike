@@ -2,7 +2,7 @@
 
 [Play Castle Strike](https://krondoggy.github.io/castle-strike/) · [Player guide](games/castlestrike/skirmish/README.md)
 
-Choose 1v1, 2v2 or 3v3. One tower and one castle guard each side. The first wave marches after 30 seconds. After that, one commander per side marches every 35 seconds, so your army deploys every 35, 70 or 105 seconds.
+Choose 1v1, 2v2 or 3v3. One tower and one castle guard each side. The first wave leaves from behind the castle after 35 seconds of game time. One commander per side marches every 35 seconds, so your army deploys every 35, 70 or 105 seconds. A front-rank Sun Guard reaches midfield in about 19 seconds on an open lane.
 
 Gold arrives on its own: 50 every 10 seconds, plus 5 for each gold mine and 5 while your side holds the bridge. In **vs AI → Custom battle**, choose any mix of friendly and enemy factions, including mirror matches. The briefing offers three openings. **Manual** starts with 280 gold, **Economy** buys a gold mine and a frontline troop, and **Vanguard** buys a frontline and a ranged troop.
 

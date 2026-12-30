@@ -55,7 +55,7 @@ import { FORMATIONS, factionPlan } from './formations.js';
 import { initWorkforce, purchase } from './workforce.js';
 import { KITS, canRefit } from './siege-workshop.js';
 import { openingPlan } from './openings.js';
-import { CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, pointAt, YARD_WIDTH, YARD_DEPTH, ESTATE_X, ESTATE_WIDTH, ESTATE_DEPTH } from './board.js';
+import { castleFocus, CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, pointAt, YARD_WIDTH, YARD_DEPTH, ESTATE_X, ESTATE_WIDTH, ESTATE_DEPTH } from './board.js';
 import { WarField } from './theatre.js';
 import { skyClock } from './sky-clock.js';
 import { initPresses } from './press.js';
@@ -67,7 +67,7 @@ import { outlookLine, initBook, portrait, factionButton, card, description, upda
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
   KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, firstWave, teams, teamSize, resume, unlock, duelAt,
-  KEEP_X, CAMPS, keepName, nextPair, marchPair, timeToTurn, factionOf, refund, fullRefund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
+  CAMPS, keepName, nextPair, marchPair, timeToTurn, factionOf, refund, fullRefund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
 } from './lineup.js';
 
 import { seatInView } from './perspective.js';
@@ -81,8 +81,8 @@ const params=new URLSearchParams(location.search);
 // switch the public game or change which match is resumed.
 const frontier=document.body.dataset.mode==='frontier';
 // New battles follow Direct Strike. A saved or replayed one brings its own rules.
-showRules({direct:frontier});
-const FIRST_WAVE=firstWave({quickStart:frontier});
+showRules({direct:frontier,fieldV2:frontier});
+const FIRST_WAVE=firstWave({});
 // Short enough for a recruit card on a phone.
 const KIND_LABELS={normal:'Normal',piercing:'Pierce',magic:'Magic',siege:'Siege',light:'Light',medium:'Med',heavy:'Heavy',unarmored:'None'};
 const lockedText=()=>'Buying opens when the battle starts, in '+pregame.seconds+'s.';
@@ -770,7 +770,7 @@ $('follow').onclick=()=>{
   else field.follow(game.state);
   audio.play('select');updateHud();
 };
-all('[data-jump]').forEach(b=>b.onclick=()=>setView(false,false,Number(b.dataset.jump)*(KEEP_X-5)));
+all('[data-jump]').forEach(b=>b.onclick=()=>setView(false,false,Number(b.dataset.jump)*castleFocus(game.state)));
 for(const side of SIDES)$(side).onclick=()=>setView(false,false,Number($(side).dataset.target));
 $('go-town').onclick=()=>setView(true,false,0,true);
 $('go-formation').onclick=()=>setView(true);
@@ -1119,7 +1119,7 @@ function layout(){
   // clear and aim the pointer for each sign at the building it controls.
   const outside=atHome&&field.viewHeight>scale*46+195;
   $('sites').classList.toggle('outside',outside);
-  // The whole 180m road fits across a portrait screen, but the landmarks
+  // The whole road fits across a portrait screen, but the landmarks
   // are too small to tap accurately at this scale.
   const extra=field.viewHeight/2-(frontier?74:47)*scale;
   const summary=$('map-summary');
@@ -1190,7 +1190,7 @@ function waveFlash(s){
     flash.textContent='Hold the bridge · Siege guns in '+Math.ceil((gunsAt(s.muster)-s.muster.tick)/10)+'s';
   flash.hidden=false; clearTimeout(flashTimer);flashTimer=setTimeout(()=>flash.hidden=true,2350);
 }
-const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% speed',harvest:'In Soul Harvest range at launch',
+const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% attack speed',harvest:'In Soul Harvest range at launch',
     bloom:'In Wild Bloom range at launch',vow:'In Last Vow range at launch'};
 function renderMarkers(slots,summary,only){
   const leader=game.state.muster.leaders[0];
@@ -1570,7 +1570,7 @@ function updateHud(){
       (gates.length?gateCount+'/2 gates · ':'')+'Jump to '+label.toLowerCase();
     panel.classList.toggle('attacked',!!target);
     panel.classList.toggle('besieged',target?.kind==='castle');
-    attr(panel,'data-target',String(target?.x??(k?1:-1)*(KEEP_X-5)));
+    attr(panel,'data-target',String(target?.x??(k?1:-1)*castleFocus(s)));
     attr(panel,'data-hint',action);
     attr(panel,'aria-label',label+', '+health+' HP. '+action);
     panel.querySelector('.track i').style.width=(100*castle.hp/castle.maxHp)+'%';
@@ -1596,7 +1596,7 @@ function updateHud(){
   }
   hide($('crossing').querySelector('.track'),prep);
   const bonus=m.direct?CROSSING_INCOME:4;
-  const crossing=contested&&!m.direct?'Bridge contested':owner>0?'Allies +'+bonus+' gold':owner<0?'Enemy +'+bonus+' gold':
+  const crossing=contested&&m.fieldV2?(owner?(owner>0?'Allies':'Enemy')+' +'+bonus+'g · Contested':'Bridge contested'):contested&&!m.direct?'Bridge contested':owner>0?'Allies +'+bonus+' gold':owner<0?'Enemy +'+bonus+' gold':
     pressure>0?'Allies capturing':pressure<0?'Enemy capturing':'Bridge neutral';
   const guns=frontier&&m.tick>=gunsAt(m);
   const battery=contested?'Guns contested':!owner?'Capture the guns':(owner>0?'Allied':'Enemy')+' guns · '+Math.ceil(timeToPay(s))+'s';

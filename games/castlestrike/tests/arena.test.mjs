@@ -855,6 +855,29 @@ const plain = state => {
   return rest;
 };
 
+test('ranked battles preserve the battlefield version from their lobby through a restart', async t => {
+  const {a,wait,deploy,file} = await setup(t, {direct:true});
+  for (const current of [true,false]) {
+    const {match:{id}} = await a('solo');
+    // A lobby saved by the first version of the direct rules has no field flag.
+    if (!current) deploy(0, () => {
+      const store = JSON.parse(readFileSync(file + '.battles','utf8'));
+      delete store.matches.find(m => m.id === id).fieldV2;
+      writeFileSync(file + '.battles',JSON.stringify(store));
+    });
+    const live = await a('ready',{id});
+    assert.equal(live.fieldV2,current);
+    const open = replica(live);
+    wait(37000);
+    open.sync(await a('sync',{id}));
+    deploy();
+    const back = replica(await a('sync',{id,fresh:true}));
+    assert.equal(back.state.muster.fieldV2,current || undefined);
+    assert.deepEqual(plain(back.state),plain(open.state));
+    await a('resign',{id});
+  }
+});
+
 test('a ranked AI battle continues after an update, for open pages and reloaded ones', async t => {
   const {a,wait,deploy,file} = await setup(t, {build:'one'});
   const {match:{id}} = await a('solo');

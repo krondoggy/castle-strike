@@ -11,19 +11,23 @@ Every new battle, offline and online, uses these rules. They follow the pace and
 | Starting gold | 280 |
 | Income | 50 gold every 10 seconds, one coin at a time |
 | Gold mines | Up to 4 at 150, 200, 250 and 300 gold. Each adds 5 gold every 10 seconds. 90 seconds between mines |
-| Bridge | 5 gold every 10 seconds for each commander. Stand there alone to take it. It stays yours until the enemy stands there alone |
+| Bridge | 5 gold every 10 seconds for each commander. Cross midfield and defeat all enemy crossers to claim it. Each fighter counts until death. During a contest the previous holder keeps earning the bonus |
 | Keep | Keep II costs 250 gold and Keep III costs 400. Each takes 45 seconds |
 | Troops | Bought once, march with every wave. Each copy fights for 130 seconds |
 | Refund | Full price until the troop has marched, then 75% |
 | Heroes | Up to three different heroes per commander at 500, 450 and 400 gold. The second needs Keep II and the third Keep III. A new hero takes 30 seconds to arrive. Each stays until it falls and returns with your next march. Heroes stop at level 10. Stronger enemies give more experience, melee heroes learn 10% faster and nearby heroes split it |
-| Defenses | One 2,400 HP tower and one 8,000 HP castle per side |
+| Defenses | One 2,400 HP tower and one 8,000 HP castle per side, both with 10 m range. The tower fires every 0.3 seconds and the castle every 0.5 seconds |
 | Tower bounty | 150 gold and 75 crystals to every enemy commander |
 | Crystals | 100 at 2:00, then 100 a minute for every commander. They only pay for mercenaries |
 | Siege guns | From 30 minutes, only to end a stalemate |
 
 ### Troops, counters and upgrades
 
-Troop numbers live in `src/direct-units.js`. Prices follow each troop's closest Direct Strike counterpart. Health and damage started at about double, to match this game's heroes and castles, and were then fitted so that counters win at equal gold. `scripts/measure-counters.mjs` fights every pair and writes `odds.js`. The scout, the AI, the unit guide and the shop's green and red arrows read it, so run the script again after changing a troop.
+New games use `muster.fieldV2`. Each formation starts behind its own castle. The castles are 124 m apart, with towers 68 m apart. Most units move at 3.84 m/s. Ground troops steer around both buildings before they reform. A front-rank Sun Guard takes about 19 seconds to cross midfield on an empty road. Artillery has 11.4 m of reach, enough to fire from beyond tower range. See `src/field-rules.js` and `src/direct-units.js` for movement, health, attacks and prices.
+
+**Scout advice** starts with what your current Keep can train. A clear counter has a measured margin above 15 percentage points in remaining health at comparable gold. A close fight falls within 15 points either way. A fallback trails by more than 15 points. If a higher Keep unlocks a winning matchup, the scout shows which troop to unlock. The guide estimates matchups against heroes, mercenaries and legendary units from combat types.
+
+Run `node scripts/measure-counters.mjs` after a balance change. It tests 54 regular troops at 1,200 and 2,400 gold, swaps sides and writes `field-odds.js`. Each trial stops on elimination, the first intervention by a defense or the time limit. Unit composition, placement, upgrades and reinforcements can change a battle. Older recordings and saves still use `odds.js`, their original timing and the original defenses.
 
 | Attack | Light | Medium | Heavy | Fortified | Hero | Unarmored |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -153,13 +157,13 @@ In Vanguard, Sunward starts with Sunwall protection and Cinderclan pairs its tro
 
 Every new battle opens with a 30-second countdown and short instructions. The battle clock stays at zero and nobody can buy anything until it ends. Against the AI, closing the instructions starts the battle right away. Online, it starts for everyone once all players have closed them or the countdown ends. Practice, replays and battles already under way skip it.
 
-The first wave marches automatically after **30 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. Later waves follow every 35 seconds. One commander per side marches each wave.
+The first wave marches automatically after **35 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. Later waves follow every 35 seconds. One commander per side marches each wave.
 
 | Format | AI allies | Your first three marches |
 | --- | --- | --- |
-| 1v1 | None | 0:30, 1:05, 1:40 |
-| 2v2 | Rowan | 0:30, 1:40, 2:50 |
-| 3v3 | Rowan and Vale | 0:30, 2:15, 4:00 |
+| 1v1 | None | 0:35, 1:10, 1:45 |
+| 2v2 | Rowan | 0:35, 1:45, 2:55 |
+| 3v3 | Rowan and Vale | 0:35, 2:20, 4:05 |
 
 ## Online play
 

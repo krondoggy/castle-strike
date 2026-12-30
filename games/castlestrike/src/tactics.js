@@ -1,3 +1,4 @@
+import { FIELD_RULES } from './field-rules.js';
 import { UNIT_MAP, ABILITY_RULES } from './data.js';
 import { DIRECT_MAP, damageRatio, underDirect } from './direct-units.js';
 import { gateFronts, behindWall, stopAtGate, gateDamage } from './gates.js';
@@ -237,9 +238,13 @@ function scoreTarget(unit, target, context, charge) {
 export function chooseTacticalTarget(unit, candidates, context) {
   const here = context.positions.get(unit.id) || unit;
   const gate = context.fronts[unit.team];
+  // Acquire at the shorter field scale, always far enough to use a siege
+  // weapon or a range upgrade. Old matches retain their 20 m sight radius.
+  const vision = context.state?.muster?.fieldV2
+    ? Math.max(FIELD_RULES.acquisition,(unit.range || 0)+.45) : TACTICAL_LIMITS.vision;
   let committed = context.byId.get(unit.targetId);
   if (committed && behindWall(committed, gate)) committed = null;
-  if ((unit.targetCommitUntil || 0) > context.time && legal(unit, committed) && (committed.kind || dist(here, context.positions.get(committed.id)) <= TACTICAL_LIMITS.vision + 2) && (context.reservations.get(committed.id) || 0) < committed.hp + (committed.shield || 0)) return committed;
+  if ((unit.targetCommitUntil || 0) > context.time && legal(unit, committed) && (committed.kind || dist(here, context.positions.get(committed.id)) <= vision + 2) && (context.reservations.get(committed.id) || 0) < committed.hp + (committed.shield || 0)) return committed;
   // Keep only the best and current choices. Preserve the z, forward x, id
   // tie-breaks without allocating and sorting scores for every fighter.
   let best, bestPoint, current, bestScore = Infinity, currentScore;
@@ -250,8 +255,8 @@ export function chooseTacticalTarget(unit, candidates, context) {
     if (!target.kind) {
       const dx = Math.abs(here.x - point.x);
       // Opposing wings can be more than a sight radius apart laterally.
-      if (dx > TACTICAL_LIMITS.vision ||
-        (!(context.field.rowSpacing && dx <= 6) && dist(here, point) > TACTICAL_LIMITS.vision)) continue;
+      if (dx > vision ||
+        (!(context.field.rowSpacing && dx <= 6) && dist(here, point) > vision)) continue;
     }
     const score = scoreTarget(unit, target, context, charge);
     if (target.id === unit.targetId) { current = target; currentScore = score; }

@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { FIELD_RULES } from '../src/field-rules.js';
 import { stampTown } from './town-ground.js';
 import { part, bakedMesh } from '../src/model-parts.js';
 import { FIELD, TOWER_Z, KEEP_X, WALLED_INNER_X as INNER_X, OUTER_X, CAMPS, works, estate, estates } from './board.js';
@@ -40,7 +41,7 @@ export function reserveWoods(scene){
 
 // Bake all tracks, paths, patches of scrub and fort foundations once. Texture
 // coordinates here are world metres so changing the keep spacing moves the art.
-export function* paintRoad(world,frontier=false,budget,sizePerSide=3){
+export function* paintRoad(world,frontier=false,budget,sizePerSide=3,fieldV2=false){
   // This one-shot texture is read back for WebGL. Keep its thousands of
   // tiny paths off the GPU queue while the scene's shaders are compiling.
   const r=seed(),map=world.ground.material.map,c=map.image.getContext('2d',{willReadFrequently:true});
@@ -111,9 +112,10 @@ export function* paintRoad(world,frontier=false,budget,sizePerSide=3){
         c.stroke();
       }
     }
-    for(const x of [OUTER_X,INNER_X,KEEP_X]){
-      const radius=x===KEEP_X?8.1:4.2;
-      for(const z of x===KEEP_X?[0]:[-TOWER_Z,TOWER_Z]){
+    const keep=fieldV2?FIELD_RULES.keep:KEEP_X;
+    for(const x of fieldV2?[FIELD_RULES.tower,keep]:[OUTER_X,INNER_X,keep]){
+      const radius=x===keep?8.1:4.2;
+      for(const z of fieldV2||x===keep?[0]:[-TOWER_Z,TOWER_Z]){
         for(let j=0;j<4;j++)mark(side*x,z,radius+1-j*.48,radius+1-j*.48,'#46362a42');
         for(let j=0;j<27;j++){
           const a=TAU*j/27;

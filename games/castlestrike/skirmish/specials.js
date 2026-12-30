@@ -384,7 +384,7 @@ export function castSpecial(s,u,target,tools,raiseFallen){
     }),max);
   };
   const spell={
-    u,target,
+    u,target,time:s.time,fieldV2:s.muster?.fieldV2,
     revive:(source,percent)=>raiseFallen(source,percent,t=>friends.add(t)),
     role:t=>t.kind?'building':CARDS[t.unitId].role,
     rally(t,seconds){friends.add(t);t.rallyTime=Math.max(t.rallyTime,seconds);},

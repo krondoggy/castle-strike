@@ -1,3 +1,4 @@
+import { FIELD_RULES } from '../src/field-rules.js';
 import { UNIT_MAP } from '../src/data.js';
 import { getAttackReach, bodyRadius } from '../src/tactics.js';
 import { TOWER_Z, ROW_SPACING, direction, position, pointOf, gridSlot, rankOf } from './board.js';
@@ -6,8 +7,24 @@ const PACE = 2.15;
 
 // Aim through the three open bays. Bend only the files that would clip a
 // pier, returning to their exact formation after the last stonework.
-function roadZ(u, structures, shift) {
+function roadZ(u, structures, shift, fieldV2) {
   const goal = u.rankZ + shift;
+  if(fieldV2){
+    if(UNIT_MAP[u.unitId].role==='flying')return goal;
+    // Open the entire half-file fan before a building and close it behind.
+    // Clamping each file to the same shoulder piles the two inside rows up.
+    const width=Math.abs(goal);
+    for(const b of structures){
+      if(b.team!==u.team||b.hp<=0)continue;
+      const castle=b.kind==='castle',span=castle?10:7,dx=Math.abs(u.x-b.x);
+      if(dx>=span)continue;
+      const blend=Math.min(1,(span-dx)/(span-(castle?4:2.5)));
+      const side=Math.sign(goal)||Math.sign(u.rankZ)||1;
+      const offset=(castle?4.1:2.2)*Math.max(0,1-width/14);
+      return goal+side*offset*blend;
+    }
+    return goal;
+  }
   // A single tower stands in the middle of the road. File past on either side.
   const lone = structures.find(b => b.kind === 'tower' && b.z === 0 && b.team === u.team && b.hp > 0);
   if (lone && UNIT_MAP[u.unitId].role !== 'flying') {
@@ -70,7 +87,7 @@ function makeRoom(group) {
 // Use the same pre-move snapshot for both sides. Age and commander identify
 // a deployment even if the previous army survives its full rotation. Never
 // consult the editable camp, which may already contain a different lineup.
-export function planMarch(context, targets) {
+export function planMarch(context, targets, fieldV2=false) {
   const waves = new Map();
   context.march = new Map();
   for (const u of context.units) {
@@ -107,8 +124,8 @@ export function planMarch(context, targets) {
     const center = (group[Math.floor((n - 1) / 2)].progress + group[Math.floor(n / 2)].progress) / 2;
     if (group[n - 1].progress - group[0].progress > 1 || group.some(({u}) => Math.abs(u.z - u.rankZ) > .7)) makeRoom(group);
     for (const { u, dir, progress, shift, stagger } of group) {
-      const pace = PACE + Math.max(-1.35, Math.min(1.05, (center + stagger - progress) * 2));
-      context.march.set(u.id, { x: u.x + dir * .45, z: roadZ(u, context.structures, shift), pace });
+      const pace = (fieldV2?FIELD_RULES.pace:PACE) + Math.max(-1.35, Math.min(1.05, (center + stagger - progress) * 2));
+      context.march.set(u.id, { x: u.x + dir * (fieldV2?.8:.45), z: roadZ(u, context.structures, shift, fieldV2), pace });
     }
   }
 }

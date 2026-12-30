@@ -1,3 +1,4 @@
+import { defenseFire, fieldSpeed } from './field-rules.js';
 import { FACTIONS, UNITS, UNIT_MAP, RESEARCH, SPELLS, WAVE_INTERVAL, INCOME_INTERVAL, BASE_INCOME, MINE_INCOME, SHRINE_INCOME, MINE_COOLDOWN, ABILITY_RULES, counterScore } from './data.js';
 import { DIRECT_MAP, DIRECT_UNITS, underDirect, damageRatio, upgradeRatio } from './direct-units.js';
 import { buildTacticalContext, chooseTacticalTarget, moveTactically, resolveBodies, getAttackReach, hasEngagementSlot, bodyRadius } from './tactics.js';
@@ -148,7 +149,7 @@ function makeEngine(state, rules) {
   const UNIT_MAP = rules?.units || CLASSIC_UNITS;
   const teamLimit = teamLimitFor(rules);
   // Old recordings use the original riverbanks for formation waypoints.
-  const field = rules?.field && !state.muster?.gates ? {...rules.field, bridgeX: undefined} : rules?.field;
+  const field = rules?.field && !state.muster?.gates && !state.muster?.fieldV2 ? {...rules.field, bridgeX: undefined} : rules?.field;
   // Audio is a one-shot presentation stream, never part of a saved campaign.
   // Retain casualties between display frames even when accelerated play runs
   // several simulation ticks and removes their units before the next render.
@@ -247,7 +248,7 @@ function makeEngine(state, rules) {
     const maxHp = Math.round(def.hp * (1 + tech.armor * 0.08) * (def.hero ? 1 + (level - 1) * 0.12 : 1) * (summonedBy ? ABILITY_RULES.raise.healthFraction : 1));
     const u = {
       id: id('u'), unitId, team, x, z, hp: maxHp, maxHp, damage: def.damage * (1 + tech.weapons * 0.12) * (def.hero ? 1 + (level - 1) * 0.1 : 1),
-      armor: def.armor + tech.armor * 2, range: def.range, speed: def.speed * (def.faction === 'horde' ? 1.08 : 1), attackSpeed: def.attackSpeed,
+      armor: def.armor + tech.armor * 2, range: def.range, speed: state.muster?.fieldV2 ? fieldSpeed(def) : def.speed * (def.faction === 'horde' ? 1.08 : 1), attackSpeed: def.attackSpeed,
       cooldown: 0.15 + random() * 0.4, targetId: null, action: 'walk', attackFlash: 0, hitFlash: 0, heading: team === 'player' ? Math.PI / 2 : -Math.PI / 2,
       hero: def.hero, level, shield: 0, abilityCooldown: def.abilityId === 'raise' ? 8 : 1 + random() * 2, attacks: 0, age: 0,
       poison: 0, poisonTime: 0, poisonTeam: null, curseTime: 0, slowTime: 0, slowAmount: 0, stunTime: 0, hasteTime: 0, rallyTime: 0,
@@ -491,7 +492,8 @@ function makeEngine(state, rules) {
   const attack = (u, target, startedAt = state.time, counter = false, range = u.range) => {
     const def = u.kind ? null : UNIT_MAP[u.unitId];
     const chargeDistance = def && ABILITY_RULES[def.abilityId]?.minDistance;
-    const attackPeriod = u.kind ? (u.kind === 'castle' ? 1 : 1.2) : period(u);
+    const fire = u.kind && state.muster?.fieldV2 ? defenseFire(u.kind) : null;
+    const attackPeriod = fire ? fire.period : u.kind ? (u.kind === 'castle' ? 1 : 1.2) : period(u);
     const crew = u.siegeKit === 'crew';
     const kind = u.kind ? 'bolt' : crew ? 'arrow' : u.range <= 3 ? 'melee' : def.role === 'siege' && (!def.legendary || def.attackType === 'siege') ? 'siege' : def.attackType === 'magic' ? 'bolt' : 'arrow';
     const windup = Math.min(attackPeriod * .35, kind === 'siege' ? .6 : kind === 'melee' ? .24 : .28);
@@ -502,8 +504,8 @@ function makeEngine(state, rules) {
       ...(u.siegeKit ? {siegeKit:u.siegeKit} : {}),
       ...(u.upgraded ? { upgraded: true } : {}),
       x: u.x, z: u.z, tx: target.x, tz: target.kind === 'gate' ? u.z : target.z, range, sourceKind: u.kind || null,
-      damage: u.kind ? (u.kind === 'castle' ? 74 + 8*((u.tier||1)-1) : 58 * (mode?.towerPower(u) ?? 1) * (counter ? 1.6 : 1)) : u.damage * (u.curseTime > 0 ? 1 - ABILITY_RULES.curse.damageReduction : 1),
-      attackType: crew ? 'piercing' : def ? typesOf(u.unitId).attackType : underDirect(state) ? 'hero' : 'magic', attackNumber: (u.attacks || 0) + 1,
+      damage: fire ? fire.damage : u.kind ? (u.kind === 'castle' ? 74 + 8*((u.tier||1)-1) : 58 * (mode?.towerPower(u) ?? 1) * (counter ? 1.6 : 1)) : u.damage * (u.curseTime > 0 ? 1 - ABILITY_RULES.curse.damageReduction : 1),
+      attackType: fire ? fire.type : crew ? 'piercing' : def ? typesOf(u.unitId).attackType : underDirect(state) ? 'hero' : 'magic', attackNumber: (u.attacks || 0) + 1,
       charge: !!chargeDistance && !u.chargeUsed && u.chargeDistance >= chargeDistance,
     };
     u.nextAttackAt = startedAt + attackPeriod;
@@ -556,7 +558,8 @@ function makeEngine(state, rules) {
     // Strike effects only extend the original hit. Secondary damage never
     // triggers another strike or repeats a veteran's primary attack perks.
     rule.strike?.(packets[0], packets, spellTools);
-    const splash = ['splash', 'pitch', 'thunder', 'cleave', 'frost'].includes(attack.abilityId) || storm;
+    // Storm hammers grants splash once, through the upgrade below.
+    const splash = !(state.muster?.fieldV2 && attack.unitId==='gryphon') && (['splash', 'pitch', 'thunder', 'cleave', 'frost'].includes(attack.abilityId) || storm);
     if (splash) for (const v of nearby(point, other(attack.team), rule.radius, rule.canHitAir ?? def.canHitAir)) {
       if (v !== target) packets.push({ target: v, damage: damage * rule.damageRatio, source, type: attack.attackType, attack, splash: true });
     }
@@ -856,7 +859,7 @@ function makeEngine(state, rules) {
       // standing wall. A breach leaves just its normal circular range.
       const gate = context.fronts[other(tower.team)];
       const guardsWall = tower.kind === 'tower' && gate?.hp > 0 && Math.abs(gate.x - tower.x) === WALL_SETBACK;
-      const baseReach = tower.kind === 'castle' ? 15 : 13;
+      const baseReach = state.muster?.fieldV2 ? defenseFire(tower.kind).range : tower.kind === 'castle' ? 15 : 13;
       let target = null, nearest = Infinity, counter = false, range;
       for (const u of teams[other(tower.team)]) {
         const priority = !!tower.battery && UNIT_MAP[u.unitId].role === 'siege' && u.siegeKit !== 'crew';
