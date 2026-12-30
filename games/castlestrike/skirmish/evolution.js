@@ -1,6 +1,7 @@
 import { DUEL_SKILLS, GUARD, PACE } from './duel-skills.js';
 import { HEROES, deployHero } from './heroes.js';
 import { ALTERNATES, describeUltimate } from './alternate-ultimates.js';
+import { heroesOf, heroBearer } from './hero-roster.js';
 import { training, points, study, studyBot, ULTIMATE_TIER, SPELL_TIER, ULTIMATE_LEVEL, heroLevel } from './lane-training.js';
 
 export const TIERS=[
@@ -36,9 +37,11 @@ export const readyTier=(wave,build,l)=>TIERS.findIndex((_,i)=>canLearn(wave,i,l)
 export const validBuild=(b,wave,l)=>Array.isArray(b)&&b.length===5&&b.every((v,i)=>
   Number.isInteger(v)&&v>=0&&v<=(i===2?2:3)&&(!v||canLearn(wave,i,l)));
 export function learn(s,i,cmd){
-  const {tier,choice}=cmd,m=s.muster,l=m.leaders[i];
+  const {tier,choice}=cmd,m=s.muster,leader=m.leaders[i];
+  // Orders without a hero, such as those in older replays, mean the first one.
+  const l=cmd.id===undefined?leader:heroBearer(leader,cmd.id);
   const no=message=>({ok:false,message});
-  if(!m.evolution||!l.heroChoice||m.practice)return no('Choose a hero first.');
+  if(!m.evolution||!l?.heroChoice||m.practice)return no('Choose a hero first.');
   if(training(m)&&tier===SPELL_TIER)return study(s,l,choice);
   if(!canLearn(s.wave,tier,l))return no('This talent is still locked.');
   if(!Number.isInteger(choice)||choice<1||choice>(tier===2?2:3))return no('Choose an available talent.');
@@ -47,7 +50,7 @@ export function learn(s,i,cmd){
     if(points(l)<1)return no('Save a spell point for your ultimate.');
     // Heroes already on the road learn the same ultimate immediately.
     // Leave their stat talents, health and cooldowns untouched.
-    for(const u of s.units)if(u.commander===i&&u.heroStage&&u.hp>0)
+    for(const u of s.units)if(u.commander===i&&u.heroStage&&u.hp>0&&u.unitId===l.heroChoice)
       (u.build??=emptyBuild())[tier]=choice;
   }
   (l.build??=emptyBuild())[tier]=choice;
@@ -158,8 +161,13 @@ export function fighterKit(f){
 }
 
 export function trainBot(s,i,difficulty){
-  const m=s.muster,l=m.leaders[i];
-  if(!m.evolution||!l.heroChoice||m.practice)return;
+  const m=s.muster;
+  if(!m.evolution||m.practice)return;
+  for(const h of heroesOf(m.leaders[i]))trainHeroBot(s,i,h,difficulty);
+  if(training(m))studyBot(s,i,difficulty);
+}
+function trainHeroBot(s,i,l,difficulty){
+  const m=s.muster;
   const kit=DUEL_SKILLS[l.heroChoice];
   const style=(m.seed+17*i)%3;
   for(let tier=0;tier<TIERS.length;tier++){
@@ -168,7 +176,7 @@ export function trainBot(s,i,difficulty){
     let choice=1+roll%(tier===2?2:3);
     if(difficulty==='hard'){
       const allies=m.leaders.slice(i<3?0:3,(i<3?0:3)+m.teamSize);
-      const support=allies.some(a=>a!==l&&a.heroChoice&&fighterKit({unitId:a.heroChoice,build:a.build}).r.kind==='ward');
+      const support=allies.flatMap(heroesOf).some(a=>a!==l&&fighterKit({unitId:a.heroChoice,build:a.build}).r.kind==='ward');
       if(tier===0)choice=kit.maxHp<1050?1:style+1;
       if(tier===2&&m.teamSize>1){
         const ward=[kit.r,ALTERNATES[l.heroChoice]].findIndex(d=>d.kind==='ward');
@@ -176,7 +184,6 @@ export function trainBot(s,i,difficulty){
       }
       if(tier===3)choice=kit.range<4&&style!==2?2:3;
     }
-    learn(s,i,{tier,choice});
+    learn(s,i,{tier,choice,id:l.heroChoice});
   }
-  if(training(m))studyBot(s,i,difficulty);
 }

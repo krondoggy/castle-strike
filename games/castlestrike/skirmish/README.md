@@ -15,7 +15,7 @@ Every new battle, offline and online, uses these rules. They follow the pace and
 | Keep | Keep II costs 250 gold and Keep III costs 400. Each takes 45 seconds |
 | Troops | Bought once, march with every wave. Each copy fights for 130 seconds |
 | Refund | Full price until the troop has marched, then 75% |
-| Hero | 500 gold, one per commander. Stays until it falls and returns with your next march |
+| Heroes | Up to three different heroes per commander at 500, 450 and 400 gold. The second needs Keep II and the third Keep III. Each stays until it falls and returns with your next march. Nearby heroes split experience |
 | Defenses | One 3,600 HP tower and one 9,200 HP castle per side |
 | Tower bounty | 150 gold to every enemy commander |
 | Siege guns | From 30 minutes, only to end a stalemate |

@@ -193,3 +193,13 @@
   .tray-row .plus{top:23px;left:calc(50% + 7px)}
   .tray-detail{margin-top:4px;min-height:30px;font-size:11px}
 }
+
+#hero-mates{display:grid;gap:9px;margin-top:29px;width:44px}
+#field #hero-mates[hidden]{display:none}
+#hero-mates button{position:relative;width:44px;height:44px;min-width:0;min-height:0;padding:2px;border:1px solid #271711;border-radius:4px;background:linear-gradient(145deg,#ffe5a0,#80502e 35%,#c39555 78%,#ffeea1);box-shadow:0 2px 5px #090806be}
+#hero-mates .hero-face{display:block;position:relative;overflow:hidden;width:100%;height:100%;border:1px solid #201713;background:#171819}
+#hero-mates .art{display:block;position:absolute;inset:0;width:100%;height:100%}
+#hero-mates :is(b,strong){display:grid;place-items:center;position:absolute;bottom:-4px;left:-5px;width:18px;height:18px;border:1px solid #edc675;border-radius:50%;background:#1b2230;color:#fff6da;font:700 11px var(--serif)}
+#hero-mates strong{inset:-5px -6px auto auto;border-radius:4px;background:linear-gradient(#ffd96d,#c48525);color:#281304;font:900 11px system-ui}
+#hero-mates strong:empty{display:none}
+@media(max-width:950px),(max-height:530px){#hero-mates{margin-top:12px;gap:8px}#hero-mates,#hero-mates button{width:40px}#hero-mates button{height:40px}}

@@ -1,3 +1,4 @@
+import { heroesOf, heroBearer } from './hero-roster.js';
 import { RenderBudget } from './render-budget.js';
 import { primeGraphics, yieldToBrowser } from './loading.js';
 import { initOnline } from './lobby.js';
@@ -38,7 +39,7 @@ import { initBridgeDuel } from './duel-ui.js';
 import { LEGEND } from '../src/legends.js';
 import { AI_TIERS } from './ai-tiers.js';
 import { chooseTier } from './tier-ladder.js';
-import { CROSSING_INCOME, MINE_INCOME, HERO_COST, isDirect } from './direct.js';
+import { CROSSING_INCOME, MINE_INCOME, MAX_HEROES, heroCost, heroBlock, isDirect } from './direct.js';
 import { gunsAt, challengeOptions, opponentText, encounter, trialMet, rivalCount } from './campaign.js';
 import { createMastery } from './mastery-ui.js';
 import { initFormationLibrary } from './formation-library-ui.js';
@@ -292,6 +293,7 @@ const workforce=frontier?initWorkforce({order,confirmAction,match:()=>game.state
 const heroes=frontier?initHeroes({show,order,match:()=>game?.state,practice:(id,build)=>duel.practice(id,build),leader:()=>!menuOpen()&&!finished?game?.state.muster.leaders[0]:null}):null;
 const trainer=frontier?initHeroTraining({match:()=>game.state,order,notify,audio,openTalents:id=>heroes.open(id)}):null;
 const draft=frontier?initHeroChoice({show,
+  talents:id=>heroes.open(id),
   match:()=>!menuOpen()&&!finished&&!game?.result?game:null,
   claim(id){
     const sworn=order('hero',{id}),m=game?.state.muster;
@@ -428,8 +430,8 @@ function roster(s){
   for(const node of root.children){
     const d=UNIT_MAP[node.dataset.unit];
     node.dataset.hint=d.name+' · '+d.job+'\n'+d.ability+' · '+d.text+(d.legendary?'\nOne per commander. A survivor stays in battle until defeated.':'');
-    if(s.muster.heroDraft&&d.hero&&!l.heroChoice){
-      node.dataset.hint=s.muster.direct?'Hire one of five heroes for '+HERO_COST+' gold.':'Choose one of five heroes for free when wave 5 marches.';
+    if(s.muster.heroDraft&&d.hero&&(!l.heroChoice||s.muster.direct)){
+      node.dataset.hint=s.muster.direct?'Lead up to three different heroes. The second needs Keep II, the third Keep III.':'Choose one of five heroes for free when wave 5 marches.';
       node.querySelector('b').textContent='Heroes';
     }
   }
@@ -784,7 +786,7 @@ function pickCard(id,toggle=true){
   if(s.muster.heroDraft&&u.hero){
     const chosen=s.muster.leaders[0].heroChoice;
     hover=null;details();
-    if(chosen)heroes.open(chosen);
+    if(chosen&&!s.muster.direct)heroes.open(chosen);
     else if(heroReady(s))draft.open();
     else notify('Choose a free hero when wave 5 marches.');
     return;
@@ -878,7 +880,7 @@ $('rank').onclick=()=>{
   clearHints();
   if(focus.rank===1){order('upgrade',{slot:selected});return;}
   const s=game.state,p=me()[selected],leader=s.muster.leaders[0];
-  const level=p.id===leader.heroChoice&&leader.heroXp!==undefined?heroLevel(leader):undefined;
+  const bearer=heroBearer(leader,p.id),level=bearer?.heroXp!==undefined?heroLevel(bearer):undefined;
   const promoted=profile(focus.id,3,focus.wave,pack(me(),selected),leader.forge,level);
   $('paths').dataset.house=s.faction;
   $('path-list').innerHTML=pathChoices(focus,rankPrice(p),promoted);
@@ -890,7 +892,7 @@ $('path-list').onclick=e=>{
 };
 $('dismiss').onclick=()=>{
   const slot=selected;
-  if(me()[slot]?.id===game.state.muster.leaders[0].heroChoice)return;
+  if(heroBearer(game.state.muster.leaders[0],me()[slot]?.id))return;
   if(fullRefund(game.state,me()[slot]))order('sell',{slot});
   else{
     const wood=lumberRefund(game.state,me()[slot]);
@@ -923,7 +925,7 @@ function details(){
   hide(box,!hover||!$('inspection').hidden||$('roster').classList.contains('carrying'));
   if(box.hidden)return;
   const leader=game.state.muster.leaders[0],{forge,skills}=leader,wave=nextTurnWave(game.state);
-  const level=UNIT_MAP[hover].hero&&leader.heroXp!==undefined?heroLevel(leader):undefined;
+  const level=UNIT_MAP[hover].hero&&leader.heroXp!==undefined?heroLevel(heroBearer(leader,hover)||{}):undefined;
   const key=[hover,wave,forge.power,forge.health,forge.haste,skills[hover],level].join('/');
   if(tooltipKey===key)return;
   tooltipKey=key;
@@ -1180,16 +1182,16 @@ function renderMarkers(slots,summary,only){
     }
     const hint=placing&&!unit&&fits(plan,point,-1,placing)?placementHint(plan,j,placing,point,leader.tradition):'';
     const aura=game.state.muster.battlePlans&&leader.heroChoice&&unit&&formationAura(leader,j);
-    const showAura=aura&&slots[selected]?.id===leader.heroChoice;
-    const level=unit&&unit.id===leader.heroChoice&&leader.heroXp!==undefined?heroLevel(leader):0;
-    const badge=(level?levelBadge(leader):'')+rankBadge(unit);
-    if(level)summary.heroSlot=j;
+    const showAura=aura&&slots[selected]?.id===aura.id;
+    const bearer=unit&&heroBearer(leader,unit.id),level=bearer?.heroXp!==undefined?heroLevel(bearer):0;
+    const badge=(level?levelBadge(bearer):'')+rankBadge(unit);
+    if(level&&only===undefined)summary.heroSlots.push(j);
     const tags=(hint?' hint '+hint:'')+(rankOf(guide)===RANKS-1?' front':'')+(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'')+(showAura?' aura-target':'');
     for(const b of [cell,mini]){
       locateMarker(b,point,unit?.id);
       const css='square'+tags;
       if(b.className!==css)b.className=css;
-      const title=label+(level?' · Level '+level+' · '+leader.heroXp+' total XP':'')+(hint?' · '+hints[hint]:'')+(shield?' · '+shield+' shield':hasPack?' · +15% attack speed':'')+
+      const title=label+(level?' · Level '+level+' · '+bearer.heroXp+' total XP':'')+(hint?' · '+hints[hint]:'')+(shield?' · '+shield+' shield':hasPack?' · +15% attack speed':'')+
         (unit?.tactic?' · '+TACTICS[unit.tactic].name:'')+(aura?' · '+aura.name+' at launch':'');
       attr(b,'aria-label',location+' · '+title);
       // Keep placement targets clear while moving a troop or placing recruits.
@@ -1209,14 +1211,14 @@ function formation(s){
   // The same formation appears on the large board and its miniature. A
   // countdown tick, a delivery or a hit in the lane doesn't change either.
   const order=s.muster.log.at(-1);
-  const xp=s.muster.leaders[0].heroXp;
+  const xp=heroesOf(s.muster.leaders[0]).map(h=>h.heroXp).join('/');
   if(!lastBoard||lastBoard.order!==order||lastBoard.selected!==selected||lastBoard.recruit!==recruit){
-    lastBoard={order,selected,recruit,xp,count:0,paired:0,units:slots.filter(Boolean)};
+    lastBoard={order,selected,recruit,xp,count:0,paired:0,heroSlots:[],units:slots.filter(Boolean)};
     renderMarkers(slots,lastBoard);
   }else if(lastBoard.xp!==xp){
     // One nearby death only changes the hero marker, not the whole grid.
     lastBoard.xp=xp;
-    if(lastBoard.heroSlot!==undefined)renderMarkers(slots,lastBoard,lastBoard.heroSlot);
+    for(const j of lastBoard.heroSlots)renderMarkers(slots,lastBoard,j);
     lastBoard.tier=null;
   }
   const {count,paired,units}=lastBoard,total=units.length;
@@ -1297,7 +1299,7 @@ function formation(s){
   hide($('mini'),!!p);
   refreshRanks(slots,lastBoard,spendableGold(s.muster.leaders[0]));
   if(p){
-    hide($('dismiss'),p.id===s.muster.leaders[0].heroChoice);
+    hide($('dismiss'),!!heroBearer(s.muster.leaders[0],p.id));
     if(!$('dismiss').hidden){
       const wood=lumberRefund(s,p);
       changeText('dismiss','Dismiss · +'+refund(s,p)+'g'+(wood?' '+wood+'L':''));
@@ -1312,7 +1314,8 @@ function refreshRoster(leader,wave,board){
   // Orders (including training), new matches and changing the selected card
   // replace the board. Grave Tithe can increase yields between orders.
   const budget=spendableGold(leader),yieldGold=frontier&&loadSize(leader,'gold');
-  const tier=game.state.muster.evolution&&leader.heroChoice?readyTier(game.state.wave,leader.build,leader):-1;
+  const led=heroesOf(leader);
+  const tier=game.state.muster.evolution?Math.max(-1,...led.map(h=>readyTier(game.state.wave,h.build,h))):-1;
   if(board.budget===budget&&board.lumber===leader.lumber&&board.wave===wave&&board.yieldGold===yieldGold&&board.tier===tier)return;
   board.tier=tier;
   board.yieldGold=yieldGold;
@@ -1326,15 +1329,28 @@ function refreshRoster(leader,wave,board){
     const lock=offer?!heroReady(game.state):unlock(u)>leader.keep;
     const copies=board.units.filter(p=>p.id===u.id).length+Number(leader.heroReserve?.id===u.id),max=(u.hero||u.legendary)&&copies>0;
     const recruited=frontier&&u.hero&&max;
+    if(offer&&game.state.muster.direct){
+      // One card stands for every hero, hired or not.
+      const next=heroCost(leader),block=led.length?heroBlock(leader):'',short=!block&&budget<next;
+      card.classList.toggle('locked',!!block&&!led.length);
+      card.classList.toggle('poor',!led.length&&short);
+      card.classList.toggle('hero-ready',!block&&!short);
+      card.classList.toggle('talented',!!led.length);
+      card.classList.toggle('talent-ready',tier>=0);
+      attr(card,'aria-label','Heroes · '+led.length+' of '+MAX_HEROES+' hired'+(block?'':' · Next costs '+next+' gold'));
+      attr(card,'aria-haspopup','dialog');
+      setHTML(card.querySelector('.stats'),led.length?led.length+' of '+MAX_HEROES:'Pick from 5');
+      setHTML(card.querySelector('.purchase'),led.length===MAX_HEROES?'View ›':block?'<i class="lock"></i>'+keepName(led.length+1):'<span class="'+(short?'short':'')+'"><i class="coin"></i>'+next+'</span>');
+      continue;
+    }
     if(offer&&!recruited){
       card.classList.toggle('locked',lock);
-      const direct=game.state.muster.direct;
-      card.classList.toggle('poor',lock||direct&&budget<HERO_COST);
-      card.classList.toggle('hero-ready',!lock&&!(direct&&budget<HERO_COST));
-      attr(card,'aria-label',lock?'Free hero when wave 5 marches':direct?'Hire a hero for '+HERO_COST+' gold':'Choose your free hero');
+      card.classList.toggle('poor',lock);
+      card.classList.toggle('hero-ready',!lock);
+      attr(card,'aria-label',lock?'Free hero when wave 5 marches':'Choose your free hero');
       attr(card,'aria-haspopup','dialog');
       setHTML(card.querySelector('.stats'),'Pick 1 of 5');
-      setHTML(card.querySelector('.purchase'),lock?'<i class="lock"></i>Wave 5':direct?'<span class="'+(budget<HERO_COST?'short':'')+'"><i class="coin"></i>'+HERO_COST+'</span>':'Free ✦');
+      setHTML(card.querySelector('.purchase'),lock?'<i class="lock"></i>Wave 5':'Free ✦');
       continue;
     }
     const level=u.hero&&leader.heroXp!==undefined?heroLevel(leader):undefined;

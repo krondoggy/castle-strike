@@ -1,5 +1,5 @@
 import { ARMIES, CARDS, HERO_OPTIONS } from './armies.js';
-import { HERO_COST, TOWN_BONUS, isDirect, townBonus } from './direct.js';
+import { HERO_COSTS, TOWN_BONUS, isDirect, townBonus } from './direct.js';
 import { bridgeState } from './lineup.js';
 import { TRADITIONS, tradition, traditionText, loadBonus } from './traditions.js';
 import { paintKeep } from './settlement.js';
@@ -18,7 +18,7 @@ export function kingdomGuide(current){
     details.innerHTML='<p><b>'+a.trait+'</b> · '+a.effect+'</p>'+
       '<p>Choose one tradition at <b>Keep II</b> for this match.</p>'+
       TRADITIONS[faction].map(t=>'<p><b>'+t.name+'</b> · '+(TOWN_BONUS[t.id]||t.text)+'</p>').join('')+
-      '<p>Hire one hero for '+HERO_COST+' gold. Preview their talents below.</p>'+
+      '<p>Hire up to three heroes for '+HERO_COSTS.join(', ')+' gold. Preview their talents below.</p>'+
       heroes.map(hero=>'<button type="button" data-hero-info="'+hero.id+'" aria-haspopup="dialog">'+hero.name+' ›</button>').join(' ');
   }
   chapter.addEventListener('toggle',()=>{

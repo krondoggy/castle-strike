@@ -1,6 +1,7 @@
 import { DUEL_SKILLS } from './duel-skills.js';
 import { CARDS,heroGrowth } from './armies.js';
 import { SPECIALS } from './specials.js';
+import { heroesOf, heroBearer } from './hero-roster.js';
 
 export const training=m=>!!(m?.laneTraining&&m.evolution&&!m.practice);
 export const XP_RADIUS=14, ULTIMATE_LEVEL=5;
@@ -16,26 +17,33 @@ export function xpProgress(l){
 
 // A kill belongs to every nearby enemy hero, regardless of last hit.
 // In archived matches, surviving copies share one commander's XP pool.
+// Heroes of the same commander split what they both witness.
 export function awardExperience(s,fallen){
   const m=s.muster;
   if(!training(m)||fallen.summonedBy||fallen.kind)return 0;
   const xp=fallen.hero?60:CARDS[fallen.unitId]?.legendary?50:20;
-  let paid=0,leveled=0;
+  const near=new Map(),raised=new Set();
+  let leveled=0;
   for(const u of s.units){
     if(!u.heroStage||u.hp<=0||u.team===fallen.team||u.summonedBy)continue;
-    const seat=1<<u.commander,l=m.leaders[u.commander];
-    if((paid&seat)||l.heroChoice!==u.unitId||l.heroXp>=cap)continue;
+    const h=heroBearer(m.leaders[u.commander],u.unitId);
+    if(!h||h.heroXp>=cap)continue;
     if((u.x-fallen.x)**2+(u.z-fallen.z)**2>XP_RADIUS**2)continue;
-    paid|=seat;
-    const level=heroLevel(l);
-    l.heroXp=Math.min(cap,l.heroXp+xp);
-    if(heroLevel(l)>level)leveled|=seat;
+    if(!near.has(u.commander))near.set(u.commander,new Set());
+    near.get(u.commander).add(h);
+  }
+  for(const [i,group] of near)for(const h of group){
+    const level=heroLevel(h);
+    h.heroXp=Math.min(cap,h.heroXp+Math.round(xp/group.size));
+    if(heroLevel(h)>level){leveled|=1<<i;raised.add(h);}
   }
   // Keep every live copy in sync, preserving missing health and buffs.
   if(leveled)for(const u of s.units){
-    if(!u.heroStage||u.hp<=0||!(leveled&(1<<u.commander)))continue;
+    if(!u.heroStage||u.hp<=0||u.summonedBy)continue;
+    const h=heroBearer(m.leaders[u.commander],u.unitId);
+    if(!raised.has(h))continue;
     const from=heroGrowth(u.level||1);
-    u.level=heroLevel(m.leaders[u.commander]);
+    u.level=heroLevel(h);
     const to=heroGrowth(u.level);
     const hp=Math.round(u.maxHp*(1+.12*to)/(1+.12*from));
     u.hp+=hp-u.maxHp;
@@ -73,7 +81,10 @@ export function study(s,l,choice){
 // Default to diverse kits. Hard captains prioritize a helpful ward for
 // fragile heroes and the signature that opens their Academy combo.
 export function studyBot(s,i,difficulty){
-  const l=s.muster.leaders[i],kit=DUEL_SKILLS[l.heroChoice];
+  for(const h of heroesOf(s.muster.leaders[i]))studyHero(s,i,h,difficulty);
+}
+function studyHero(s,i,l,difficulty){
+  const kit=DUEL_SKILLS[l.heroChoice];
   const offset=(s.muster.seed+7*i)%3;
   const order=[offset,(offset+1)%3,(offset+2)%3];
   if(difficulty==='hard'&&kit.maxHp<1150)order.sort((a,b)=>

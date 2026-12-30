@@ -1,9 +1,10 @@
+import { heroesOf } from './hero-roster.js';
 import { CARDS, TROOPS, unlock, HERO_OPTIONS, heroReady } from './armies.js';
 import { pointOf, fits, RANKS, FILES, fileOf, gridSlot, assignedFlank } from './board.js';
 import { forgeLevel, nextResearch, TECH, COSTS } from './forge.js';
 import { crewOrder, industryCost, HOUSE_COST, MAX_HOUSES, populationLimit, workers, lumberPrice, spendableGold, forecast } from './frontier.js';
-import { GROWTH, DIRECT_PLAN } from './ai-tiers.js';
-import { mineCost, mineWait, HERO_COST } from './direct.js';
+import { GROWTH, DIRECT_PLAN, DIRECT_HEROES } from './ai-tiers.js';
+import { mineCost, mineWait, heroCost, heroBlock } from './direct.js';
 import { valueOf } from './ledger.js';
 import { counterFor, summarizeMarch, threatOrder } from './matchups.js';
 import { MAX_SKILL } from './specials.js';
@@ -267,8 +268,10 @@ function develop(s,i,l,n,level,goal){
     return l.gold>=cost?{type:'mine'}:'save';
   // A hero costs as much as four troops, and is worth it once a line can
   // stand in front of it.
-  if(!l.heroChoice&&heroReady(s)&&l.keep>=2&&n>=(level<0?12:goal==='attack'?6:7))
-    return l.gold>=HERO_COST?{type:'hero',id:heroFor(s,i,level<0?'easy':level===0?'normal':'hard').id}:'save';
+  const led=heroesOf(l).length,most=level<0?DIRECT_HEROES.easy:level===0?DIRECT_HEROES.normal:DIRECT_HEROES.hard[Math.min(level,DIRECT_HEROES.hard.length)-1];
+  if(led<most&&heroReady(s)&&!heroBlock(l)&&l.keep>=2&&!l.heroReserve&&l.slots.includes(null)&&
+    n>=(level<0?12:goal==='attack'?6:7)+6*led)
+    return l.gold>=heroCost(l)?{type:'hero',id:heroFor(s,i,level<0?'easy':level===0?'normal':'hard').id}:'save';
 }
 function countByRole(units){
   const roles={};
@@ -518,7 +521,7 @@ function planTalents(hero,goal,level,seed){
 export function heroFor(s,i,difficulty){
   const l=s.muster.leaders[i],level=rankOfBot(s,i,difficulty);
   const style=personality(s,i),goal=objective(s,i,style,level);
-  const pool=HERO_OPTIONS[l.faction],seed=(s.muster.seed+i*17)>>>0;
+  const led=heroesOf(l),pool=HERO_OPTIONS[l.faction].filter(d=>!led.some(h=>h.heroChoice===d.id)),seed=(s.muster.seed+i*17)>>>0;
   if(level<0)return pool[seed%pool.length];
   const seen=fieldReport(s,i,level,false);
   if(level>0&&seen.air)return pool.find(d=>d.canHitAir&&d.range>4)||pool[0];
@@ -546,7 +549,7 @@ export function commandAI(s,i,act,difficulty,ticksToMarch){
   }
   const hasHero=l.heroReserve||units.find(p=>CARDS[p.id].hero);
   if(hasHero&&!m.evolution&&!l.heroTalents)act(i,planTalents(hasHero,goal,level,m.seed+i));
-  const paid=n-Number(!!l.heroChoice&&!l.heroReserve);
+  const paid=n-heroesOf(l).length+Number(!!l.heroReserve);
   // In a Hard team battle the player's allies grow like the Knight, too.
   const pace=!m.sharp?0:i<3&&s.difficulty==='hard'?Math.max(level,1):level;
   const sharp=pace>=1;

@@ -116,7 +116,7 @@ export function createTalentTree({panel,match,owner,order,spells}){
   }
   function confirm(){
     if(!pending||preview||!owned()||adopt.disabled||!ready(tier,saved()))return;
-    if(!order('learn',{tier,choice:pending}))return;
+    if(!order('learn',{tier,choice:pending,id}))return;
     pending=0;
     const build=saved();
     const nextTier=TIERS.findIndex((_,i)=>i!==tier&&ready(i,build));

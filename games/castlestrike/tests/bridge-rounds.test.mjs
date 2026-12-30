@@ -208,6 +208,10 @@ test('Practice accepts an immediate free choice and honors the saved opponent he
   const gold=player.gold;
   order(g,pick('aurelia'));
   assert.equal(player.gold,gold);
-  assert.equal(g.command(pick('cassian')).ok,false);
+  assert.equal(g.command(pick('aurelia')).ok,false);
+  // Practice starts at Keep III, so all three heroes are free to try.
+  for(const id of ['cassian','bryn'])order(g,pick(id));
+  assert.equal(player.gold,gold);
+  assert.equal(g.command(pick('lucan')).ok,false);
   uninterrupted(g);
 });

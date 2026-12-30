@@ -1,3 +1,4 @@
+import { heroesOf, heroBearer } from './hero-roster.js';
 import { SPECIALS, LESSONS, LESSON_DELAY, MAX_SKILL, costOf, skillText } from './specials.js';
 import { heroLevel } from './lane-training.js';
 import { COSTS, TECH, forgeLevel } from './forge.js';
@@ -20,7 +21,7 @@ const emblems={
   haste:'M3 9l10 11L3 31M15 9l10 11-10 11M27 9l10 11-10 11',
 };
 const lessonKinds={strike:'Strike',volley:'Volley',nova:'Area',ward:'Ward',heal:'Heal',hex:'Hex'};
-const signatureLocked=(leader,id)=>CARDS[id].hero&&leader.heroXp!==undefined&&!leader.spellRanks?.[3];
+const signatureLocked=(leader,id)=>CARDS[id].hero&&leader.heroXp!==undefined&&!heroBearer(leader,id)?.spellRanks?.[3];
 const numerals=['I','II','III'];
 const lessonMarks={
   Learned:'M3 9l4 4 8-9',
@@ -78,12 +79,12 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     content.scrollTop=0;
   };
   function training(leader){
-    const roster=armyDeck(leader);
+    const roster=[...armyDeck(leader),...(leader.heroes||[]).map(h=>CARDS[h.heroChoice])];
     const counts=new Map();
     for(const p of [...leader.slots,leader.heroReserve])if(p)counts.set(p.id,(counts.get(p.id)||0)+1);
     const tier=id=>leader.skills[id]||0;
     const grid=$('skill-grid');
-    const key=leader.faction+'/'+(leader.heroChoice||'');
+    const key=[leader.faction,...heroesOf(leader).map(h=>h.heroChoice)].join('/');
     if(grid.dataset.army!==key){
       grid.dataset.army=key;
       const pips='<small aria-hidden="true">'+numerals.map(()=>'<i></i>').join('')+'</small>';
@@ -140,7 +141,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
   }
   const render=()=>{
     const s=match(),l=s.muster.leaders[0],f=l.forge;
-    shownGold=s.gold;shownWood=l.lumber;shownKeep=l.keep;shownWave=wave(s);shownLevel=heroLevel(l);
+    shownGold=s.gold;shownWood=l.lumber;shownKeep=l.keep;shownWave=wave(s);shownLevel=heroLevel(heroBearer(l,active)||l);
     renderGate(l);
     $('forge-army').textContent=ARMIES[l.faction].name+' · '+(!gate.hidden||skills?keepName(l.keep):
       forgeLevel(f)+'/'+TECH.length*COSTS.length+' forged');
@@ -164,7 +165,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     const slot=selected(),j=l.slots[slot]?.id===active?slot:l.slots.findIndex(p=>p?.id===active);
     const unit=l.slots[j],rank=unit?.rank||1,path=veteran(active,unit?.branch);
     const paired=!!unit&&pack(l.slots,j);
-    const stats=forge=>veteranStats(profile(active,rank,shownWave,paired,forge,l.heroXp===undefined?undefined:heroLevel(l)),path);
+    const stats=forge=>veteranStats(profile(active,rank,shownWave,paired,forge,l.heroXp===undefined?undefined:heroLevel(heroBearer(l,active)||l)),path);
     const current=stats(f),name=path?.name||CARDS[active].name;
     focus.dataset.hint=CARDS[active].name+' · '+CARDS[active].job+'\n'+current.maxHp+
       ' HP · '+current.damage+' attack · '+current.armor+' armor\n'+current.range+'m range · '+current.attackSpeed.toFixed(2)+'s per hit';
@@ -210,7 +211,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     if(!panel.open)return;
     const s=match(),l=s.muster.leaders[0];
     const nextWave=wave(s);
-    const levelChanged=!skills&&CARDS[active].hero&&shownLevel!==heroLevel(l);
+    const levelChanged=!skills&&CARDS[active].hero&&shownLevel!==heroLevel(heroBearer(l,active)||l);
     if(!levelChanged&&shownWave===nextWave&&shownGold===s.gold&&shownWood===l.lumber&&shownKeep===l.keep)return;
     const top=content.scrollTop;
     if(levelChanged||(!skills&&shownWave!==nextWave)||shownKeep!==l.keep)render();

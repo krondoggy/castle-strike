@@ -1,3 +1,4 @@
+import { heroesOf, heroBearer } from './hero-roster.js';
 import { UNIT_MAP } from '../src/data.js';
 import { position } from './board.js';
 
@@ -80,11 +81,12 @@ for(const [id,a] of Object.entries(AURAS))a.id=id;
 const troop=u=>u.hp>0&&!u.kind&&!u.hero&&!!UNIT_MAP[u.unitId]&&!UNIT_MAP[u.unitId].hero;
 export function formationAura(l,slot){
   if(!l.heroChoice||!l.slots[slot])return;
-  const j=l.slots.findIndex(q=>q?.id===l.heroChoice);
-  if(j<0||slot===j)return;
-  const a=AURAS[l.heroChoice],p=l.slots[slot];
-  const h=position(0,j,l.slots[j]),u={...position(0,slot,p),unitId:p.id};
-  if(a&&reaches(h,u,a))return a;
+  const p=l.slots[slot],u={...position(0,slot,p),unitId:p.id};
+  if(heroBearer(l,p.id))return;
+  for(const {heroChoice} of heroesOf(l)){
+    const j=l.slots.findIndex(q=>q?.id===heroChoice),a=AURAS[heroChoice];
+    if(j>=0&&a&&reaches(position(0,j,l.slots[j]),u,a))return a;
+  }
 }
 function reaches(h,u,a){
   return h.team===u.team&&(h.x-u.x)**2+(h.z-u.z)**2<=a.radius*a.radius&&

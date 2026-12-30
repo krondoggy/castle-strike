@@ -1,3 +1,4 @@
+import { heroBearer } from './hero-roster.js';
 import { fighterRecord } from './ledger.js';
 import { veteran,veteranStats } from './veterans.js';
 import { getUnitStats } from '../src/unit-stats.js';
@@ -46,7 +47,7 @@ export function inspectUnit(s,target){
     const seconds=Math.max(0,Math.ceil((lesson?.at??u.specialReady)-s.time));
     return {id:u.unitId,commander:u.commander,team:u.team,rank:u.rank,wave:s.wave,live:true,
       build:u.build,boon:u.boon,
-      ...(u.heroStage&&training(s.muster)?trainingInfo(s.muster.leaders[u.commander]):{}),
+      ...(u.heroStage&&training(s.muster)?trainingInfo(heroBearer(s.muster.leaders[u.commander],u.unitId)||s.muster.leaders[u.commander]):{}),
       tactic:u.tactic,aura,benefits,
       ...(u.prize?{prize:u.prize}:{}),
       ...(u.siegeKit?{siegeKit:u.siegeKit}:{}),
@@ -71,10 +72,11 @@ export function inspectUnit(s,target){
   if(aura)statuses.push(aura.name+' · '+aura.radius+'m');
   if(near)statuses.push(near.name);
   if(perk)statuses.push(tradition(d.faction,perk).name);
-  const stage=d.hero&&s.muster.frontier?nextHeroStage(leader):0;
-  const level=stage&&training(s.muster)?heroLevel(leader):undefined;
-  const p=fittedProfile(heroStats(veteranStats(profile(id,rank,wave,paired,leader.forge,level),veteran(id,unit.branch)),id,stage,leader.heroTalents),unit.siegeKit,leader.skills[id]);
-  const build=stage?activeBuild(leader,wave):undefined;
+  const h=heroBearer(leader,id)||leader;
+  const stage=d.hero&&s.muster.frontier?nextHeroStage(h):0;
+  const level=stage&&training(s.muster)?heroLevel(h):undefined;
+  const p=fittedProfile(heroStats(veteranStats(profile(id,rank,wave,paired,leader.forge,level),veteran(id,unit.branch)),id,stage,h.heroTalents),unit.siegeKit,leader.skills[id]);
+  const build=stage?activeBuild(h,wave):undefined;
   trainHero(p,build);
   if(shrineBoost(s.muster,'player',wave)){
     p.damage=Math.round(p.damage*1.1);
@@ -85,15 +87,15 @@ export function inspectUnit(s,target){
   if(boon==='banner'||boon==='arcane'&&stage)statuses.push(REWARDS[boon].name);
   if(stage){
     statuses.push(FORMS[stage]);
-    if(stage>=2&&leader.heroTalents)statuses.push(heroPath(id,leader.heroTalents).name);
+    if(stage>=2&&h.heroTalents)statuses.push(heroPath(id,h.heroTalents).name);
   }
   return {id,commander,team:'player',rank,wave,live:false,tier:leader.skills[id]||0,
     build,boon,
-    ...(level?trainingInfo(leader):{}),
+    ...(level?trainingInfo(h):{}),
     tactic:unit.tactic,aura,benefits:near?[near]:[],
     ...(unit.siegeKit?{siegeKit:unit.siegeKit}:{}),
     branch:unit.branch,record:unit.service,key:'plan-'+commander+'-'+slot,tradition:perk,
-    ...(stage?{heroStage:stage,heroTalents:stage>=2?leader.heroTalents:undefined}:{}),
+    ...(stage?{heroStage:stage,heroTalents:stage>=2?h.heroTalents:undefined}:{}),
     ...(stage&&s.muster.heroDraft?{autoSpells:{}}:{}),
     stats:{
       health:p.maxHp,maxHp:p.maxHp,damage:p.damage,armor:p.armor,range:p.range,

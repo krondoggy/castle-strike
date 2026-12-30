@@ -1,3 +1,4 @@
+import { heroBearer } from './hero-roster.js';
 import { CARDS } from './armies.js';
 import { isDirect } from './direct.js';
 import { loadBonus } from './traditions.js';
@@ -8,7 +9,7 @@ export const HOUSE_SIZE=10, MAX_HOUSES=CAPACITY/HOUSE_SIZE;
 export const HOUSE_COST=Object.freeze({gold:100,lumber:50});
 export const PEASANT_COST=75, STARTING_CREW=0, MAX_CREW=CAPACITY;
 // Deployed troops, summons and promotions never consume a second slot.
-export const population=l=>l.peasants.length+l.slots.reduce((n,p)=>p&&p.id!==l.heroChoice?n+1:n,0);
+export const population=l=>l.peasants.length+l.slots.reduce((n,p)=>p&&!heroBearer(l,p.id)?n+1:n,0);
 // Direct Strike has no houses. Only the space on the board limits an army.
 export const populationLimit=l=>isDirect(l)?CAPACITY:l.houses*HOUSE_SIZE;
 export function populationMessage(l){

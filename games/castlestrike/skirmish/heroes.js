@@ -1,3 +1,4 @@
+import { heroBearer } from './hero-roster.js';
 import { CARDS } from './armies.js';
 import { veteranStats } from './veterans.js';
 import { battleCue } from './battle-cues.js';
@@ -252,8 +253,9 @@ export function deployHero(u,l){
   }
 }
 export function planHero(l,cmd){
-  const {id,branch,capstone}=cmd;
-  if(typeof id!=='string'||!CARDS[id]?.hero||!(l.heroChoice===id||l.keep===3&&l.slots.some(p=>p?.id===id)))return {ok:false,message:'Choose your hero first.'};
+  const {id,branch,capstone}=cmd,leader=l;
+  l=heroBearer(leader,id)||leader;
+  if(typeof id!=='string'||!CARDS[id]?.hero||!(l.heroChoice===id||leader.keep===3&&leader.slots.some(p=>p?.id===id)))return {ok:false,message:'Choose your hero first.'};
   if(l.heroTalents)return {ok:false,message:'Your hero already has a path.'};
   if(!choice(branch)||!choice(capstone))return {ok:false,message:'Choose a talent and its legendary upgrade.'};
   l.heroTalents=[branch,capstone];

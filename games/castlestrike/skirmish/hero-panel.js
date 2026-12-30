@@ -1,3 +1,4 @@
+import { heroesOf, heroBearer } from './hero-roster.js';
 import { ARMIES, CARDS, HERO_OPTIONS } from './armies.js';
 import { portrait } from './cards.js';
 import { HEROES, FORMS, nextHeroStage, capstone, heroPath } from './heroes.js';
@@ -22,7 +23,7 @@ export function initHeroes({show,order,leader,practice,match}){
   aura.className='lane-aura';
   forms.after(aura);
   let id,branch,leaf,stamp,evolution;
-  const owner=()=>{const l=leader();return l?.faction===CARDS[id].faction&&(!l.heroChoice||l.heroChoice===id)?l:null;};
+  const owner=()=>{const l=leader();return l?.faction===CARDS[id].faction?heroBearer(l,id)||(heroesOf(l).length?null:l):null;};
   const tree=createTalentTree({panel,match,owner,order,spells});
   function spells(h,build){
     const cadence='Once per march after '+(build?.[4]===1?2:3)+' attacks.';
@@ -40,7 +41,7 @@ export function initHeroes({show,order,leader,practice,match}){
     const h=HEROES[unit],d=CARDS[unit];
     if(!h||!d?.hero||panel.open&&$('menu').hidden)return;
     id=unit;stamp=null;branch=leaf=0;
-    const l=owner(),p=l?.slots.find(p=>p?.id===id);
+    const l=owner(),p=leader()?.slots.find(p=>p?.id===id);
     panel.dataset.house=d.faction;
     panel.querySelector('.crest').className='crest '+d.faction;
     $('hero-name').textContent=d.name;
@@ -84,7 +85,7 @@ export function initHeroes({show,order,leader,practice,match}){
     if(b&&b.dataset.preview!==id)open(b.dataset.preview);
   };
   function render(){
-    const l=owner(),owned=l?.heroChoice===id||l?.slots.some(p=>p?.id===id),locked=l?.heroTalents;
+    const l=owner(),owned=l?.heroChoice===id||l?.slots?.some(p=>p?.id===id),locked=l?.heroTalents;
     if(locked)[branch,leaf]=locked;
     const stage=owned?nextHeroStage(l):0;
     stamp=evolution?tree.stamp(stage):[stage,locked].join('/');
@@ -110,7 +111,7 @@ export function initHeroes({show,order,leader,practice,match}){
   function refresh(){
     if(!panel.open)return;
     const l=owner();
-    const owned=l?.heroChoice===id||l?.slots.some(p=>p?.id===id);
+    const owned=l?.heroChoice===id||l?.slots?.some(p=>p?.id===id);
     const stage=owned?nextHeroStage(l):0;
     if((evolution?tree.stamp(stage):[stage,l?.heroTalents].join('/'))!==stamp)render();
   }

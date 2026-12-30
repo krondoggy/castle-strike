@@ -1,3 +1,4 @@
+import { heroesOf, heroBearer } from './hero-roster.js';
 import { ARMIES, HERO_OPTIONS, heroReady, profile } from './armies.js';
 import { portrait, frame } from './cards.js';
 import { HEROES } from './heroes.js';
@@ -5,12 +6,12 @@ import { DUEL_SKILLS } from './duel-skills.js';
 import { laneBasics, spellList } from './spellbook.js';
 import { SPECIALS,skillText } from './specials.js';
 import { abilityIcon } from './ability-art.js';
-import { training } from './lane-training.js';
+import { training, heroLevel } from './lane-training.js';
 import { rune } from './spell-art.js';
 import { marchWave } from './inspection.js';
 import { heroPlinth } from './regalia.js';
 import { KINGS, OATHS } from './lore.js';
-import { HERO_COST } from './direct.js';
+import { heroCost, heroBlock, MAX_HEROES } from './direct.js';
 import { spendableGold } from './frontier.js';
 import { showLaneAura } from './hero-panel.js';
 
@@ -20,7 +21,7 @@ const roles={
 };
 const role=d=>roles[d.id]||d.job;
 
-export function initHeroChoice({show,match,claim}){
+export function initHeroChoice({show,match,claim,talents}){
   const dialog=document.createElement('dialog');
   dialog.id='hero-choice';
   dialog.setAttribute('aria-labelledby','hero-choice-title');
@@ -96,23 +97,26 @@ export function initHeroChoice({show,match,claim}){
     const game=match(),s=game?.state,m=s?.muster;
     if(!s||s.status!=='playing'||game.result||document.body.classList.contains('replaying'))return null;
     if(m.interlude?.kind==='pick')return s;
-    return (m.practice||m.direct)&&heroReady(s)&&!m.leaders[0].heroChoice?s:null;
+    return (m.direct||m.practice&&!m.leaders[0].heroChoice)&&heroReady(s)?s:null;
   }
   // Preview the actual next sortie, including current Armory upgrades.
-  const cost=s=>s.muster.direct&&!s.muster.practice?HERO_COST:0;
+  const cost=s=>s.muster.direct&&!s.muster.practice?heroCost(s.muster.leaders[0])||0:0;
+  const hired=(s,id)=>heroBearer(s.muster.leaders[0],id);
   function compare(s){
     const wave=marchWave(s),l=s.muster.leaders[0];
-    if(lastWave===wave)return;
-    lastWave=wave;
+    const key=[wave,...heroesOf(l).map(h=>h.heroChoice+heroLevel(h))].join('/');
+    if(lastWave===key)return;
+    lastWave=key;
+    for(const b of options.children)b.classList.toggle('hired',!!heroBearer(l,b.dataset.heroPick));
     arrival.textContent=(cost(s)?cost(s)+' gold':'Free')+' · Joins your next march (wave '+wave+')';
     const attrs=(d)=>{
-      const p=profile(d.id,1,wave,false,l.forge,training(s.muster)?1:undefined);
+      const p=profile(d.id,1,wave,false,l.forge,training(s.muster)?heroLevel(heroBearer(l,d.id)||{}):undefined);
       return [p.maxHp,Math.round(p.damage/p.attackSpeed),p.armor,p.range];
     };
     for(const d of HERO_OPTIONS[l.faction]){
       const [hp,dps,armor,range]=attrs(d);
       options.querySelector('[data-hero-pick="'+d.id+'"] .draft-stats').innerHTML=
-        '<span>'+hp+' HP</span><span>'+dps+' DPS</span>';
+        heroBearer(l,d.id)?'<span>Hired'+(training(s.muster)?' · Level '+heroLevel(heroBearer(l,d.id)):'')+'</span>':'<span>'+hp+' HP</span><span>'+dps+' DPS</span>';
       if(selected===d.id){
         const kit=DUEL_SKILLS[d.id];
         node('#hero-attributes').innerHTML=duelPreview?
@@ -137,7 +141,6 @@ export function initHeroChoice({show,match,claim}){
     node('.draft-move').innerHTML=training(s.muster)?move('Signature',abilityIcon(d.id,0)+SPECIALS[d.id].name,skillText(d.id)):move('Signature',abilityIcon(d.id)+d.ability,d.text);
     node('.draft-ultimate').innerHTML=move(training(s.muster)?'Ultimate · Level 5':'Ultimate',rune(DUEL_SKILLS[d.id].r)+h.name,h.text);
     node('.draft-traits').classList.toggle('preview-duel',duelPreview);
-    confirm.textContent=(cost(s)?'Hire ':'Claim ')+d.name;
     lastWave=null;
     compare(s);
     draw();
@@ -151,20 +154,25 @@ export function initHeroChoice({show,match,claim}){
         timer.classList.toggle('urgent',seconds<=5);
       }
     }
-    if(locked!==l.heroChoice){
-      locked=l.heroChoice;
+    const chosen=timed?l.heroChoice:undefined;
+    if(locked!==chosen){
+      locked=chosen;
       const d=HERO_OPTIONS[l.faction].find(d=>d.id===locked);
       node('.draft-body').hidden=node('.draft-order').hidden=!!d;
       waiting.hidden=!d;
       toggle.hidden=!!d;
-      node('#hero-choice-title').textContent=d?d.name+' chosen':'Pick your hero';
+      node('#hero-choice-title').textContent=d?d.name+' chosen':s.muster.direct&&heroesOf(l).length?'Your heroes · '+heroesOf(l).length+' of '+MAX_HEROES:'Pick your hero';
       dialog.setAttribute('aria-describedby',d?'hero-waiting':'hero-terms');
       if(d)waiting.querySelector('.draft-face').innerHTML=portrait(d.id)+frame(l.faction);
     }
     if(!locked)compare(s);
     const short=cost(s)-spendableGold(l);
-    confirm.disabled=short>0;
-    const terms=short>0?'Need '+short+' more gold':cost(s)?'One hero per battle · Returns with your next march after falling':'Choose once · No Keep or population cost';
+    const mine=hired(s,selected),block=!mine&&s.muster.direct&&l.heroChoice?heroBlock(l):'';
+    confirm.disabled=!mine&&(!!block||short>0);
+    const label=mine?'Talents':(cost(s)?'Hire ':'Claim ')+HERO_OPTIONS[l.faction].find(d=>d.id===selected).name;
+    if(confirm.textContent!==label)confirm.textContent=label;
+    arrival.hidden=!!mine||!!block;
+    const terms=mine?'Fights for you until it falls, then returns with your next march':block?block:short>0?'Need '+short+' more gold':cost(s)?'Up to three heroes · Each returns with your next march after falling':'Choose once · No Keep or population cost';
     const line=arrival.nextElementSibling;
     if(line.textContent!==terms)line.textContent=terms;
   }
@@ -187,7 +195,7 @@ export function initHeroChoice({show,match,claim}){
       '<button type="button" data-hero-pick="'+d.id+'" aria-controls="hero-detail">'+
       '<span class="draft-face">'+portrait(d.id)+frame(faction)+'</span>'+
       '<span class="draft-bio"><b>'+d.name+'</b><span>'+role(d)+'</span><span class="draft-stats"></span></span></button>').join('');
-    preview(s,choices.find(d=>d.id===selected)||choices[0]);
+    preview(s,choices.find(d=>d.id===selected&&!hired(s,d.id))||choices.find(d=>!hired(s,d.id))||choices[0]);
     update(s);
     show(dialog);
     draw();
@@ -208,7 +216,7 @@ export function initHeroChoice({show,match,claim}){
     const button=e.target.closest('[data-hero-pick]'),s=current();
     if(!button||!s||locked)return;
     const d=HERO_OPTIONS[s.muster.leaders[0].faction].find(d=>d.id===button.dataset.heroPick);
-    if(d&&d.id!==selected)preview(s,d);
+    if(d&&d.id!==selected){preview(s,d);update(s);}
   };
   toggle.onclick=()=>{
     const s=current();
@@ -218,7 +226,15 @@ export function initHeroChoice({show,match,claim}){
   };
   confirm.onclick=()=>{
     if(!dialog.open||!current()||locked)return;
-    if(claim(selected))refresh();
+    if(hired(current(),selected)){
+      const id=selected;
+      dialog.close();talents(id);
+      return;
+    }
+    if(claim(selected)){
+      if(!timed)dialog.close();
+      refresh();
+    }
   };
   function reset(){
     selected=lastWave=locked=timed=painted=null;

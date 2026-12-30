@@ -6,7 +6,8 @@ import {perspective} from '../skirmish/perspective.js';
 import {createReferee} from '../skirmish/friendly-match.js';
 import {replica} from '../skirmish/online.js';
 import {forecast,recruitWait,townCrew,workerPose} from '../skirmish/frontier.js';
-import {MINE_COSTS,HERO_COST,TOWER_BOUNTY,TROOP_LIFE} from '../skirmish/direct.js';
+import {MINE_COSTS,HERO_COSTS,TOWER_BOUNTY,TROOP_LIFE} from '../skirmish/direct.js';
+import {awardExperience} from '../skirmish/lane-training.js';
 import {TROOPS,HERO_OPTIONS} from '../skirmish/armies.js';
 
 const make=(options={})=>teams({frontier:true,direct:true,teamSize:1,...options});
@@ -85,7 +86,7 @@ test('a troop refunds in full until it has marched',()=>{
 test('troops fight for a limited time and heroes stay',()=>{
   const g=quiet(),l=rich(g);
   ok(g,{type:'hero',id:HERO_OPTIONS.alliance[0].id});
-  assert.equal(l.gold,5000-HERO_COST);
+  assert.equal(l.gold,5000-HERO_COSTS[0]);
   ok(g,{type:'recruit',id:guard,slot:0});
   run(g,31);
   const troop=g.state.units.find(u=>!u.hero),hero=g.state.units.find(u=>u.hero);
@@ -95,14 +96,58 @@ test('troops fight for a limited time and heroes stay',()=>{
   assert.ok(!g.state.units.some(u=>u.id===troop.id&&u.hp>0));
 });
 
-test('a hero needs its full price and there is one per battle',()=>{
-  const g=quiet(),id=HERO_OPTIONS.alliance[1].id;
-  assert.match(g.command({type:'hero',id}).message,/more gold/);
-  assert.equal(me(g).heroChoice,undefined);
-  rich(g);
-  ok(g,{type:'hero',id});
-  assert.equal(g.command({type:'hero',id}).ok,false);
-  assert.equal(me(g).gold,5000-HERO_COST);
+test('up to three different heroes, each with its own price and Keep level',()=>{
+  const g=quiet(),l=me(g),[a,b,c,d]=HERO_OPTIONS.alliance.map(h=>h.id);
+  assert.match(g.command({type:'hero',id:a}).message,/Need 220 more gold/);
+  rich(g,5000);
+  const hire=(id,cost)=>{const before=l.gold;ok(g,{type:'hero',id});assert.equal(before-l.gold,cost);};
+  hire(a,HERO_COSTS[0]);
+  assert.match(g.command({type:'hero',id:b}).message,/second hero needs Keep II/);
+  l.keep=2;
+  assert.match(g.command({type:'hero',id:a}).message,/already fights/);
+  hire(b,HERO_COSTS[1]);
+  assert.match(g.command({type:'hero',id:c}).message,/third hero needs Keep III/);
+  l.keep=3;
+  hire(c,HERO_COSTS[2]);
+  assert.match(g.command({type:'hero',id:d}).message,/already lead 3/);
+  assert.equal(l.slots.filter(Boolean).length,3);
+  assert.equal(g.command({type:'sell',slot:l.slots.findIndex(p=>p?.id===b)}).ok,false);
+  // They march together, once each, and a fallen one returns alone.
+  const mine=()=>g.state.units.filter(u=>u.hero&&u.commander===0&&u.hp>0).map(u=>u.unitId).sort();
+  run(g,31);
+  assert.deepEqual(mine(),[a,b,c].sort());
+  run(g,36);
+  assert.deepEqual(mine(),[a,b,c].sort());
+  assert.equal(resume(g.serialize()).serialize(),g.serialize());
+  g.state.units.find(u=>u.unitId===b).hp=0;
+  run(g,36);
+  assert.deepEqual(mine(),[a,b,c].sort());
+});
+
+test('heroes level and learn on their own and split shared experience',()=>{
+  const g=quiet(),l=rich(g),[a,b]=HERO_OPTIONS.alliance.map(h=>h.id);
+  l.keep=2;
+  ok(g,{type:'hero',id:a});ok(g,{type:'hero',id:b});
+  ok(g,{type:'learn',tier:5,choice:1,id:b});
+  assert.equal(l.spellRanks,undefined);
+  assert.deepEqual(l.heroes[0].spellRanks,[1,0,0,0]);
+  assert.equal(g.command({type:'learn',tier:5,choice:2,id:b}).ok,false);
+  ok(g,{type:'learn',tier:5,choice:2});
+  assert.deepEqual(l.spellRanks,[0,1,0,0]);
+  assert.equal(g.command({type:'learn',tier:5,choice:1,id:HERO_OPTIONS.alliance[2].id}).ok,false);
+  run(g,31);
+  const [first,second]=[a,b].map(id=>g.state.units.find(u=>u.unitId===id));
+  const fall=()=>awardExperience(g.state,{team:'enemy',unitId:TROOPS.horde[0].id,x:first.x,z:first.z});
+  second.x=first.x;second.z=first.z;
+  const xp=()=>[l.heroXp,l.heroes[0].heroXp],before=xp();
+  fall();
+  assert.deepEqual(xp(),before.map(n=>n+10));
+  second.x=first.x+50;
+  for(let i=0;i<4;i++)fall();
+  assert.deepEqual(xp(),[before[0]+90,before[1]+10]);
+  assert.equal(first.level,2);assert.equal(second.level,1);
+  second.x=first.x;
+  resume(g.serialize());
 });
 
 test('each side has one tower and one castle, and the tower pays the enemy',()=>{

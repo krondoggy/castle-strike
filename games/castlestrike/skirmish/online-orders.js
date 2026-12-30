@@ -4,7 +4,7 @@
 // they are limited to battles with a single human.
 export const ONLINE_ORDERS = {
   tactic:['slot','id','group'],
-  learn:['tier','choice'], reward:['id'],
+  learn:['tier','choice','id'], reward:['id'],
   duel:['action','x','z'],
   hire:['job'], assign:['job'], industry:['job'], house:[], mine:[], keep:[], refundPeasant:[], dismissPeasant:['count'],
   recruit:['id','slot','point','siegeKit'], move:['slot','to','point'], sell:['slot'], upgrade:['slot','branch'],

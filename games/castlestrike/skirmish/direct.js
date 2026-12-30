@@ -4,6 +4,7 @@
 // with peasants, lumber, gates, flank objectives and bridge duels, so their
 // saves and replays still work.
 import { forgeLevel } from './forge.js';
+import { heroesOf } from './hero-roster.js';
 
 export const START_GOLD=280;
 export const MINE_COSTS=[150,200,250,300];
@@ -11,7 +12,16 @@ export const MAX_MINES=MINE_COSTS.length;
 // Ticks are tenths of a second.
 export const MINE_WAIT=900, KEEP_TICKS=450;
 export const DIRECT_KEEP_COST=[0,250,400];
-export const HERO_COST=500;
+// Up to three different heroes. The second needs Keep II, the third Keep III.
+export const HERO_COSTS=[500,450,400];
+export const HERO_COST=HERO_COSTS[0], MAX_HEROES=HERO_COSTS.length;
+export const heroCost=l=>HERO_COSTS[heroesOf(l).length]??null;
+export function heroBlock(l){
+  const n=heroesOf(l).length;
+  if(n===MAX_HEROES)return 'You already lead '+MAX_HEROES+' heroes.';
+  if(n+1>l.keep)return 'Your '+(n===1?'second':'third')+' hero needs Keep '+(n===1?'II':'III')+'.';
+  return '';
+}
 // Seconds a troop fights on after its march. Heroes stay until they fall.
 export const TROOP_LIFE=130;
 export const TOWER_BOUNTY=150;

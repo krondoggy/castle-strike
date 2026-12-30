@@ -10,7 +10,7 @@ Frontier is the only public mode. Older links open Frontier and leave previous S
 
 Select a placed recruit and open **[Orders](games/castlestrike/skirmish/README.md#battle-orders)** before the next horn. Try **Escort** on infantry beside a ram and **Siege focus** on the ram itself. Your troops carry out the plan automatically. Each faction has a [battlefield synergy](games/castlestrike/skirmish/README.md#faction-synergies), and each hero brings an aura that favors different troops.
 
-Hire a hero for 500 gold. Heroes fight automatically in the lane. Choose [talents](games/castlestrike/skirmish/README.md#hero-evolution) as the match unfolds. Hero duels are available under **Heroes → Practice duel**.
+Hire up to three heroes for 500, 450 and 400 gold. Heroes fight automatically in the lane. Choose [talents](games/castlestrike/skirmish/README.md#hero-evolution) as the match unfolds. Hero duels are available under **Heroes → Practice duel**.
 
 Under **Battle effects**, **Graphics** defaults to **Auto**. It adjusts 3D resolution and detail to the display and recent frame times. Choose **Performance** for lighter rendering or **High** for more detail. All three modes follow the display refresh rate during play. The game remembers the selection in this browser.
 

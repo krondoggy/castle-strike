@@ -1,6 +1,7 @@
 import { CARDS, FACTION, ROSTERS, unlock } from './armies.js';
 import { CAPACITY, deploymentOrder, fits, isSlot, pointOf, canSwap } from './board.js';
-import { isDirect } from './direct.js';
+import { isDirect, MAX_HEROES } from './direct.js';
+import { heroesOf, heroBearer } from './hero-roster.js';
 import { MAX_HOUSES, PEASANT_COST, lumberPrice, population, populationLimit } from './frontier.js';
 import { valueOf } from './ledger.js';
 import { validPath } from './veterans.js';
@@ -24,14 +25,16 @@ function normalize(raw){
   requirePlan(raw?.version===1&&FACTION.includes(raw.faction),'Choose a Castle Strike formation.');
   const {faction}=raw,name=title(raw.name),slots=Array(CAPACITY).fill(null);
   requirePlan(Array.isArray(raw.troops)&&raw.troops.length>0&&raw.troops.length<=CAPACITY,'Place at least one troop first.');
-  let hero=false,engine=false;
+  const heroes=new Set();
+  let engine=false;
   for(const p of raw.troops){
     requirePlan(p&&isSlot(p.slot)&&!slots[p.slot],'Invalid or repeated troop slot.');
     const d=ROSTERS[faction].find(d=>d.id===p.id);
     requirePlan(d,'A troop belongs to another faction.');
-    requirePlan(!d.hero||!hero,'One hero per formation.');
+    requirePlan(!d.hero||!heroes.has(d.id)&&heroes.size<MAX_HEROES,'Up to '+MAX_HEROES+' different heroes per formation.');
     requirePlan(!d.legendary||!engine,'One siege legend per formation.');
-    hero||=!!d.hero;engine||=!!d.legendary;
+    if(d.hero)heroes.add(d.id);
+    engine||=!!d.legendary;
     const troop={id:p.id,slot:p.slot,rank:p.rank};
     requirePlan(validTactic(p.tactic),'Choose a valid battle order.');
     if(p.tactic)troop.tactic=p.tactic;
@@ -140,12 +143,13 @@ function nextOrder(l,plan,draft){
   }
   const missing=targets.filter(t=>t.slot===undefined);
   // A formation code must never lock in a permanent choice on the player's behalf.
-  const hero=draft&&missing.find(t=>CARDS[t.p.id].hero);
-  if(hero&&l.heroChoice)return {blocked:l.heroChoice===hero.p.id?'Clear a space for your hero.':'This army uses a different hero.'};
-  if(hero&&missing.length===1)return {blocked:'Choose '+CARDS[hero.p.id].name+' from the hero card, then resume.'};
+  const heroes=draft?missing.filter(t=>CARDS[t.p.id].hero):[],hero=heroes[0];
+  if(heroes.some(t=>heroBearer(l,t.p.id)))return {blocked:'Clear a space for your hero.'};
+  if(heroesOf(l).length+heroes.length>(isDirect(l)?MAX_HEROES:1))return {blocked:'This army uses a different hero.'};
+  if(hero&&missing.length===heroes.length)return {blocked:'Choose '+CARDS[hero.p.id].name+' from the hero card, then resume.'};
   if(moves.length||missing.some(t=>!fits(slots,t.point,-1,t.p.id)))return {blocked:'Move the blocking troop, then resume.'};
   if(missing.length){
-    const {p,point}=missing.find(t=>t!==hero);
+    const {p,point}=missing.find(t=>!heroes.includes(t));
     if(population(l)>=populationLimit(l)){
       if(l.houses>=MAX_HOUSES)return {blocked:'Population full. Free a place, then resume.'};
       return {type:'house'};
