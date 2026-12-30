@@ -174,9 +174,9 @@
 
   /* Places down the left edge, tools down the right, the yard between. */
   body.frontier #arena #field #views{flex-direction:column;top:4px;left:4px;right:auto}
-  body.frontier #arena #views button{width:64px;height:44px;padding:0;font-size:10.5px;letter-spacing:-.035em}
+  body.frontier #arena #views button{width:68px;height:44px;padding:0;font-size:10.5px;letter-spacing:-.035em}
   body.frontier #arena #views button[aria-pressed=true]::after{display:none}
-  body.frontier #arena #field #hero-post{top:8px!important;left:76px}
+  body.frontier #arena #field #hero-post{top:8px!important;left:80px}
   body.frontier #arena #field #hero-tray{top:0}
   body.frontier #arena #field #hero-tray .tray-call{font-size:0;gap:0;padding:4px}
   body.frontier #arena #field.editing #hero-tray .tray-call{display:none}
@@ -190,7 +190,7 @@
   body.frontier #arena #field #formation-trim .formation-head{left:-5px;right:-5px;width:auto;transform:none;bottom:calc(100% + 7px);margin:0;height:24px}
   body.frontier #arena #field #formation-trim .formation-head :is(strong,.front-label){height:24px}
   body.frontier #arena #field #crossing{left:50%;top:5px}
-  body.frontier #arena #field #lane{left:76px;right:52px;width:auto;transform:none}
+  body.frontier #arena #field #lane{left:82px;right:52px;width:auto;transform:none}
 }
 
 @media(max-width:380px) and (orientation:portrait){
