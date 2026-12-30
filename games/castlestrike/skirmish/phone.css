@@ -60,6 +60,7 @@
   body.frontier #arena #command:has(#actions:not([hidden])) :is(#lumber,#crystals,#keep,#forge){visibility:hidden}
   body.frontier #arena #command #actions button{min-width:0;white-space:normal;font-size:13px;line-height:1.15;min-height:44px;padding:2px 5px;grid-row:auto}
   body.frontier #arena #command #actions:has(#dismiss[hidden]) #rank{grid-column:1/-1}
+  body.frontier #arena #actions #rank:has(.rank-price) span:not(.rank-price){display:none}
   body.frontier #arena #actions #rank .rank-price{font-size:14px}
   body.frontier #arena #actions #rank .promotion-mark{width:16px;height:16px}
 
@@ -101,7 +102,7 @@
   body.frontier #arena #field #rank-quick{display:none}
   body.frontier #arena #field #formation-trim .formation-head{justify-content:flex-end;margin-bottom:0;height:28px;font-size:11px}
   body.frontier #arena #field #formation-trim .formation-head strong{position:static;transform:none;height:28px;min-width:0;max-width:none;padding:0 10px;font-size:13px}
-  body.frontier #arena #field #formation-trim .front-label{height:28px;visibility:visible}
+  body.frontier #arena #field #formation-trim .front-label{height:28px;visibility:visible!important}
   body.frontier #arena #formation-trim #formation-tools{gap:2px;padding:2px}
   body.frontier #arena #formation-trim #formation-tools svg{width:19px;height:19px}
   #arena #board{outline-width:2px}
@@ -207,7 +208,6 @@
   body.frontier #arena #command #harvest .production small{letter-spacing:-.04em}
   body.frontier #arena #inspection .attributes{grid-template-columns:1fr 1fr}
   body.frontier #arena #inspection .attributes .attribute span{display:none}
-  body.frontier #arena #actions #rank:has(.rank-price) span:not(.rank-price){display:none}
   body.frontier #arena #roster .troop .kinds{font-size:10.5px;letter-spacing:-.05em}
 }
 
