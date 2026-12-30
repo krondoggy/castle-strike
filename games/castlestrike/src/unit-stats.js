@@ -1,4 +1,5 @@
 import { ABILITY_RULES, UNIT_MAP } from './data.js';
+import { unitDef } from './direct-units.js';
 import { activeStatuses } from './combat-status.js';
 
 /**
@@ -27,6 +28,7 @@ export function getUnitStats(state, unitId, { team = 'player', live = null } = {
     };
   }
 
+  const types = unitDef(state, unitId);
   const statuses = activeStatuses(live).map(status => status.label);
   const fury = live.hp > 0 && def.abilityId === 'fury' && live.hp < live.maxHp * ABILITY_RULES.fury.threshold;
   const beacon = live.hp > 0 && state.units.some(ally => ally.hp > 0 && ally.team === live.team
@@ -44,7 +46,7 @@ export function getUnitStats(state, unitId, { team = 'player', live = null } = {
     attackInterval: live.attackSpeed / (1 + (live.hasteTime > 0 ? ABILITY_RULES.bloodlust.amount : 0) + (live.rallyTime > 0 ? 0.35 : 0)),
     range: live.range,
     speed: live.rootTime > 0 || live.stunTime > 0 ? 0 : live.speed * (live.slowTime > 0 ? 1 - (live.slowAmount || 0) : 1),
-    level: live.level ?? 1, attackType: def.attackType, armorType: def.armorType,
+    level: live.level ?? 1, attackType: types.attackType, armorType: types.armorType,
     shield: live.shield || 0, statuses,
   };
 }

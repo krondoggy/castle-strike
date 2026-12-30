@@ -26,6 +26,6 @@ test('Every trait, signature and Academy lesson has its own self-contained illus
       used.add(designs[id][i].split(' ')[0]);
     }
   }
-  assert.equal(art.size,432);
+  assert.equal(art.size,456);
   assert.deepEqual([...used].sort(),Object.keys(motifs).sort());
 });

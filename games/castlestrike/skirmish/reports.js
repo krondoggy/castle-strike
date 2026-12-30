@@ -1,4 +1,4 @@
-import { CARDS, ARMIES } from './armies.js';
+import { SHOWN as CARDS, ARMIES } from './armies.js';
 import { OBJECTIVES } from './objectives.js';
 import { NAMES, COLORS, earnings, keepName, activeSeats, teamSize } from './lineup.js';
 import { impact, armyInfo } from './ledger.js';
@@ -50,7 +50,7 @@ export function serviceSheet(focus){
   }
   if(focus.tier!=null&&focus.spellRanks?.[3]!==0){
     for(const m of moves(d,focus.tier,focus)){
-      if(m.key==='trait'||!m.known)continue;
+      if(m.key==='trait'||!m.known||d.direct&&m.key===1)continue;
       addCast(abilityIcon(id,m.key),m.name,m.tag?'Academy '+m.tag:m.meta,r?.casts?.[m.key],m.text);
     }
   }
@@ -177,7 +177,7 @@ export function scoreboard(s,final){
         '<span><b>'+NAMES[i]+'</b><small>'+(a?ARMIES[l.faction].name+' · '+keepName(a.keep):'Unrevealed')+'</small></span></span>'+
         cell('K / L',r.kills+' / '+r.losses)+cell('Damage','<b>'+fmt(r.damage)+'</b><i class="damage-strip" style="width:'+100*r.damage/max+'%"></i>')+
         cell('Healed',fmt(r.healing))+cell('Absorbed',fmt(r.blocked+r.taken))+
-        cell('Army',a?fmt(a.value)+'g':'-')+cell('Income',a?'+'+a.income+'g'+(s.muster.frontier?'<br>+'+a.lumber+'L':''):'-')+cell('Upgrades',upgrades)+
+        cell('Army',a?fmt(a.value)+'g':'-')+cell('Income',a?'+'+a.income+'g'+(s.muster.frontier&&!s.muster.direct?'<br>+'+a.lumber+'L':''):'-')+cell('Upgrades',upgrades)+
         (final?cell('Dmg / 100g',r.spent?fmt(100*r.damage/r.spent):'—')+troopBreakdown(r,i):'')+'</div>';
     }).join('');
     const casts=side.reduce((sum,r)=>sum+(r.casts?.slice(1).reduce((n,v)=>n+v,0)||0),0);

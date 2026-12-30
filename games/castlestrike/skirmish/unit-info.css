@@ -55,3 +55,20 @@ body #details .unit-info{display:grid;gap:5px;text-align:left;font:500 12px/1.4 
 #details .hover-vitals svg:not(:first-child){margin-left:6px}
 #details .counter{color:#ffc29d}
 #details .unit-info strong{font:700 19px var(--serif);color:#ffe6b3}
+
+/* Attack and armor types, and each troop's own upgrade. */
+#details .hover-kinds{font-weight:700;color:#ffdc93}
+#details .hover-upgrade{padding-top:4px;border-top:1px solid #c79b5a55}
+.troop .stats .kinds{font-size:10px;letter-spacing:-.01em;white-space:nowrap}
+body #smithy #skill-next .unit-upgrade{cursor:default}
+
+/* Green up: beats the army the enemy last marched. Red down: loses to it. */
+#arena .troop .match{position:absolute;left:4px;top:23px;z-index:2;width:17px;font:800 11px/16px Inter,sans-serif;text-align:center;border-radius:3px;border:1px solid}
+#arena .troop .match[hidden]{display:none}
+#arena .troop .match[data-verdict=good]{background:#0c3a20f2;border-color:#6fe39a;color:#a5ffc3}
+#arena .troop .match[data-verdict=bad]{background:#451216f2;border-color:#f58b84;color:#ffc0ba}
+#details .outlook{grid-column:1/-1;font:500 12px/1.4 Inter,sans-serif;text-align:left}
+#details .outlook b{font-weight:650}
+.outlook .good,#intel-list .cover[data-cover=good]{color:#8df0ae}
+.outlook .bad,#intel-list .cover[data-cover=bad]{color:#ffaaa2}
+#intel-list .cover{font-weight:650}

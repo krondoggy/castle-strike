@@ -1,4 +1,6 @@
-import { CARDS } from './armies.js';
+import { heroBearer } from './hero-roster.js';
+import { CARDS, cardsOf } from './armies.js';
+import { isDirect } from './direct.js';
 import { loadBonus } from './traditions.js';
 import { estate, CAPACITY } from './board.js';
 
@@ -7,9 +9,11 @@ export const HOUSE_SIZE=10, MAX_HOUSES=CAPACITY/HOUSE_SIZE;
 export const HOUSE_COST=Object.freeze({gold:100,lumber:50});
 export const PEASANT_COST=75, STARTING_CREW=0, MAX_CREW=CAPACITY;
 // Deployed troops, summons and promotions never consume a second slot.
-export const population=l=>l.peasants.length+l.slots.reduce((n,p)=>p&&p.id!==l.heroChoice?n+1:n,0);
-export const populationLimit=l=>l.houses*HOUSE_SIZE;
+export const population=l=>l.peasants.length+l.slots.reduce((n,p)=>p&&!heroBearer(l,p.id)?n+1:n,0);
+// Direct Strike has no houses. Only the space on the board limits an army.
+export const populationLimit=l=>isDirect(l)?CAPACITY:l.houses*HOUSE_SIZE;
 export function populationMessage(l){
+  if(isDirect(l))return 'Your formation is full. Sell a troop to make room.';
   if(l.houses<MAX_HOUSES)return 'Population full. Build a house for '+HOUSE_SIZE+' more places.';
   const resident=!l.peasants.length?'a troop':l.peasants.length===MAX_CREW?'a peasant':'a troop or peasant';
   return 'Population full. Dismiss '+resident+' to free a place.';
@@ -17,7 +21,7 @@ export function populationMessage(l){
 const LEGACY_CREW=4;
 // Protect the first hire until a whole house of troops can fund it by sale.
 // An army with no workers can then spend its last gold on the final slot.
-export const spendableGold=l=>l.peasants?.length===0&&population(l)<HOUSE_SIZE
+export const spendableGold=l=>!isDirect(l)&&l.peasants?.length===0&&population(l)<HOUSE_SIZE
   ?Math.max(0,l.gold-PEASANT_COST):l.gold;
 // Distance is in centimetres and time in tenths of a second.
 const WALK=50, HAUL=44, WORK=30;
@@ -88,6 +92,11 @@ export const perMinute=(l,job)=>production(l,job,600);
 // Orders made after the deployment tick can only affect the following march.
 // Finish each current route before counting any trips to a newly assigned site.
 export function forecast(l,ticks){
+  // Flat income and mines are certain. The bridge can still change hands.
+  if(isDirect(l)){
+    const left=Math.max(0,Math.ceil(ticks)-1);
+    return {gold:Math.floor(left/2)+l.goldMines*Math.floor(left/20),lumber:0};
+  }
   const totals={gold:0,lumber:0};
   const loads={gold:loadSize(l,'gold'),lumber:loadSize(l,'lumber')};
   l.peasants.forEach((p,i)=>{
@@ -101,7 +110,7 @@ export function forecast(l,ticks){
 // Count only guaranteed deliveries strictly before this commander's march.
 // The first affordable tick is shared by the card countdown and tap hint.
 export function recruitTicks(l,id,turnTicks,pending,muster){
-  const gold=CARDS[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
+  const gold=cardsOf(l)[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
   if(gold<=0&&lumber<=0)return 0;
   pending??=forecast(l,turnTicks);
   if(gold>pending.gold||lumber>pending.lumber)return Infinity;
@@ -118,12 +127,13 @@ export function recruitTicks(l,id,turnTicks,pending,muster){
   return lo;
 }
 export function recruitWait(l,id,turnTicks,muster){
-  const gold=CARDS[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
+  const gold=cardsOf(l)[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
   if(gold<=0&&lumber<=0)return '';
   const need='Need '+[gold>0&&gold+' gold',lumber>0&&lumber+' lumber'].filter(Boolean).join(' and ')+'. ';
-  if(!l.peasants.length)return need+'Hire a peasant at the keep.';
+  if(!l.peasants.length&&!isDirect(l))return need+'Hire a peasant at the keep.';
   const pending=forecast(l,turnTicks),due=recruitTicks(l,id,turnTicks,pending,muster);
-  if(Number.isFinite(due))return need+'Deliveries cover it in '+Math.ceil(due/10)+'s.';
+  if(Number.isFinite(due))return need+(isDirect(l)?'Income covers it in ':'Deliveries cover it in ')+Math.ceil(due/10)+'s.';
+  if(isDirect(l))return need+'Income alone won’t cover it before this march.';
   // A worker re-assigned in transit will still bring home the old load.
   if(gold>pending.gold&&!workers(l,'gold'))return need+'Assign a miner.';
   if(lumber>pending.lumber&&!workers(l,'lumber'))return need+'Assign a woodcutter.';
@@ -138,6 +148,20 @@ export function workerPose(p,i,partial=0){
   return {x:start.x+dx*f,z:start.z+dz*f,heading:Math.atan2(dx,dz)+(returning?Math.PI:0),
     returning,working,mining:p.site==='gold'};
 }
+// Under Direct Strike rules the miners are only scenery. Derive their steps
+// from the clock so they never enter a save.
+export function townCrew(l,tick){
+  if(!isDirect(l))return l.peasants;
+  return Array.from({length:l.goldMines*4},(_,i)=>{
+    const {length,ticks}=tracks.gold[i],out=Math.ceil(length/WALK),t=(tick+i*53)%ticks;
+    const home=t-out-WORK;
+    return {job:'gold',site:'gold',work:Math.max(0,Math.min(WORK,t-out)),
+      distance:home>0?Math.max(0,length-home*HAUL):Math.min(length,t*WALK)};
+  });
+}
+// Buildings to draw in town. The village grows with the realm.
+export const townHouses=l=>isDirect(l)?1+2*(l.keep-1)+l.goldMines:l.houses;
+export const townIndustry=(l,job)=>isDirect(l)?(job==='gold'?Math.min(3,l.goldMines):0):l.industry?.[job];
 const newWorker=job=>({job,site:job,distance:0,work:0});
 export function foundKeep(leader){
   leader.houses=1;

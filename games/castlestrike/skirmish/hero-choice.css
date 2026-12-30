@@ -274,3 +274,9 @@ body #hero-choice p.draft-oath{margin:3px 0 6px;color:#ffe0a0;font:600 italic 15
 }
 @keyframes hero-steps-up{from{opacity:0;transform:translateY(-16px) scale(1.06)}}
 @keyframes plinth-flare{from{opacity:1;filter:brightness(2.2)}}
+
+#hero-options button.hired .draft-stats{color:#a9e58c}
+#hero-options button.hired .draft-face:after{
+  content:'✓';position:absolute;top:-4px;right:-4px;z-index:2;display:grid;place-items:center;width:20px;height:20px;
+  border:1px solid #14230c;border-radius:50%;background:#7cc83a;color:#10200a;font:900 13px/1 system-ui
+}

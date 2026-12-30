@@ -1,8 +1,10 @@
+import { DIRECT_UNITS } from '../src/direct-units.js';
 import { veteran, cooldownOf } from './veterans.js';
 import { getAttackReach } from '../src/tactics.js';
 import { BLOOM, CARDS } from './armies.js';
 import { battleCue } from './battle-cues.js';
 import { SIEGE_SPECIALS } from './legendary-siege.js';
+import { MERC_SPECIALS } from '../src/mercenaries.js';
 import { sunCinder } from './lessons-sun-cinder.js';
 import { veilBriar } from './lessons-veil-briar.js';
 import { stormOath } from './lessons-storm-oath.js';
@@ -16,6 +18,7 @@ export const LESSON_DELAY=.9;
 const skill=(name,color,seconds,base,describe,cast)=>({name,color,seconds,base,describe,cast});
 export const SPECIALS={
   ...SIEGE_SPECIALS,
+  ...MERC_SPECIALS,
   aurelia:skill('Meridian arrow','#ffe678',9,86,
     n=>'Pierce up to 4 foes in a line for '+n+' each. Deal 50% more against flyers.',
     ({line,hit},n)=>line(17,1.4,4).forEach(t=>hit(t,air(t)?1.5*n:n,'piercing'))),
@@ -329,7 +332,7 @@ for(const [id,{type,r,length}] of Object.entries(AREA)){
 }
 export const MAX_SKILL=3;
 export function costOf(id,tier){
-  if(tier>=MAX_SKILL||CARDS[id]?.legendary)return null;
+  if(tier>=MAX_SKILL||CARDS[id]?.legendary||CARDS[id]?.camp)return null;
   return Math.ceil((60+CARDS[id].cost*.4)*[1,1.9,3.3][tier]/5)*5;
 }
 export const skillText=(id,tier=0)=>tier?LESSONS[id][tier-1].text:SPECIALS[id].describe(SPECIALS[id].base);
@@ -457,7 +460,7 @@ export function castSpecial(s,u,target,tools,raiseFallen){
       for(const next of arcs)spell.hit(next,22);
       if(fork&&arcs.length)battleCue(s,'tempest',u,arcs);
     }
-    u.specialReady=s.time+cooldownOf(d.seconds,path);
+    u.specialReady=s.time+cooldownOf(d.seconds,path)*(1-((u.upgraded&&DIRECT_UNITS[id].upgrade.focus)||0)/100);
   }
   if(u.specialLevel){
     const at=s.time+LESSON_DELAY;

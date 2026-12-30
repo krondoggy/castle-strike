@@ -5,6 +5,13 @@ const houses={
   storm:['#263546','#2a6582','#c07443','#67ecff','#6795bd'],
   oath:['#dacbb2','#8b2033','#d49243','#ffe697','#c88e6b'],
 };
+// Leather, hide and trim of each camp. None wears a crown's colors.
+const camps={
+  reavers:['#4b4038','#3d5148','#c9b27a','#9affc9','#c98d63'],
+  ogres:['#54434f','#6e4a33','#e0963f','#ffd36b','#b98c6d'],
+  bears:['#3f5668','#35627a','#b9d3dd','#a8f0ff','#7a5236'],
+  trolls:['#4a5130','#5c4a7a','#cf8a3a','#e3ff6b','#4f9a83'],
+};
 const sides=[-1,1], gold='#ffcc57', dark='#171525', ivory='#fff2cc';
 export function livery(d,p) {
   p.faction=d.faction;
@@ -15,6 +22,15 @@ export function livery(d,p) {
   if(houses[d.faction]){
     const [plate,fabric,trim,glow,skin]=houses[d.faction];
     Object.assign(p,{plate,fabric,trim,glow,skin,clan:false,veil:false});
+  }
+  if(d.camp){
+    const [plate,fabric,trim,glow,skin]=camps[d.camp];
+    Object.assign(p,{plate,fabric,trim,glow,skin,clan:false,veil:false});
+    if(d.id==='nullmage')Object.assign(p,{fabric:'#43306b',glow:'#c9a6ff'});
+    if(d.id==='totem')p.skin='#e9e4da';
+    if(d.id==='gorger')p.skin='#3f3438';
+    if(d.id==='brute')p.skin='#8f6f8e';
+    if(d.id==='slayer')p.skin='#3d7fa0';
   }
   if(d.id==='engineer')Object.assign(p,{plate:'#374467',fabric:'#274a84',skin:'#c68054',clan:false,trim:'#d6923b',glow:'#8cdafa'});
   if(d.id==='moth')Object.assign(p,{fabric:'#61358b',plate:'#48204f',skin:'#c287dd',glow:'#ff90fc'});

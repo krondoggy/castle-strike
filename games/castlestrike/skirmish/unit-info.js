@@ -1,3 +1,4 @@
+import { ATTACK_NAMES, ARMOR_NAMES, attackHint, armorHint, upgradeText } from '../src/direct-units.js';
 import { abilityIcon } from './ability-art.js';
 import { statIcon } from './unit-glyphs.js';
 import { SPECIALS, LESSONS, skillText, costOf } from './specials.js';
@@ -18,10 +19,11 @@ export const life=p=>Math.ceil(p.health)+' / '+p.maxHp+' HP'+(p.shield?'  +'+Mat
 export function attributes(d,p,compact=false){
   const interval=p.attackInterval??p.attackSpeed,attack=round(p.damage),dps=round(p.damage/interval);
   const stat=(key,name,value,more)=>tip('attribute',statIcon(key)+'<b>'+value+'</b><span>'+name+'</span>',name+' · '+value,more);
+  const attackType=p.attackType||d.attackType,armorType=p.armorType||d.armorType;
   const targets=d.canHitAir?'Air & ground':'Ground only';
   return '<div class="attributes">'+
-    stat('attack','Attack',attack,(p.attackType||d.attackType)+' damage per hit before armor. '+dps+' DPS.')+
-    stat('armor','Armor',p.armor,(p.armorType||d.armorType)+' armor. Protection against physical attacks.')+
+    stat('attack',d.direct?ATTACK_NAMES[attackType]:'Attack',attack,(d.direct?attackHint(attackType)+' ':'')+attackType+' damage per hit before armor. '+dps+' DPS.')+
+    stat('armor',d.direct?ARMOR_NAMES[armorType]:'Armor',p.armor,(d.direct?armorHint(armorType)+' ':'')+armorType+' armor. '+(d.direct?'Each point lowers all damage.':'Protection against physical attacks.'))+
     stat('range','Range',p.range+'m',targets+'. Maximum distance for a basic attack.')+
     stat('speed','Interval',round(interval)+'s','Time between attacks. '+dps+' damage per second before armor.')+
     (compact?'':stat('dps','DPS',dps,'Basic attack damage per second before armor. Excludes abilities.')+
@@ -46,6 +48,11 @@ export function moves(d,tier=0,focus){
   const learned=focus?.spellRanks?.[3]!==0;
   list.push({key:0,name:skill.name,text:skillText(id),tag:'',known:learned,
     meta:(learned?'':'Unlearned · ')+cycle+'s cycle'});
+  if(d.direct){
+    const u=d.upgrade,known=tier>0;
+    if(u)list.push({key:1,name:u.name,known,tag:'',meta:known?'Upgrade · Learned':'Upgrade · '+['','Keep I','Keep II','Keep III'][u.tier]+' · '+u.cost+'g',text:upgradeText(u)});
+    return list;
+  }
   lessons.forEach(({name},index)=>{
     const key=index+1,tag=['I','II','III'][index],known=key<=tier;
     list.push({key,name,known,tag,meta:known?'Learned · '+tag:'Academy '+tag+' · '+costOf(id,index)+'g',

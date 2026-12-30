@@ -8,7 +8,7 @@ const settings = {teamSize:1, faction:'alliance', opponentFaction:'horde', seed:
 function match(options) {
   let time = 9000;
   return {
-    handle:createReferee({...settings, ...options, now:() => time}),
+    handle:createReferee({direct:false, ...settings, ...options, now:() => time}),
     wait:ms => { time += ms; },
   };
 }

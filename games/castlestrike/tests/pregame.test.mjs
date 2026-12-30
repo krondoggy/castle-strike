@@ -12,14 +12,14 @@ import { liveMatch } from '../skirmish/online.js';
 const HIRE = {cmd:{type:'hire', job:'gold'}};
 function friends() {
   let now = 5000;
-  const send = createReferee({pregame:PREGAME_MS, teamSize:1, faction:'alliance', opponentFaction:'horde', seed:42,
+  const send = createReferee({direct:false, pregame:PREGAME_MS, teamSize:1, faction:'alliance', opponentFaction:'horde', seed:42,
     id:'hold', hostName:'Atlas', guestName:'Bea', now:() => now});
   return {send:async (...args) => send(...args), wait:ms => { now += ms; }};
 }
 async function arena(t, {solo = false} = {}) {
   let now = 1_000_000;
   const dir = mkdtempSync(path.join(tmpdir(), 'castle-pregame-'));
-  const handler = createArena({file:path.join(dir, 'profiles.json'), pregame:PREGAME_MS, now:() => now});
+  const handler = createArena({direct:false, file:path.join(dir, 'profiles.json'), pregame:PREGAME_MS, now:() => now});
   t.after(() => { handler.close(); rmSync(dir, {recursive:true, force:true}); });
   const cookies = {};
   async function call(seat, action, payload = {}) {

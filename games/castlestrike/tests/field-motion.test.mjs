@@ -88,7 +88,8 @@ test('A casualty keeps the direction of the lethal strike after its attacker mov
     const dead=draw(2).find(u=>u.id===ally.id);
     assert.equal(dead.motion.fall.side,sign);
     foe.x*=-1;
-    const later=draw(5).find(u=>u.id===ally.id);
+    draw(5);
+    const later=draw(8).find(u=>u.id===ally.id);
     assert.equal(later.motion.fall.side,sign);
     const root=createUnitModel('footman');
     animateUnit(root,later,.5);

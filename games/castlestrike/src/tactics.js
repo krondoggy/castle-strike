@@ -1,4 +1,5 @@
-import { UNIT_MAP, DAMAGE_MULTIPLIERS, ABILITY_RULES } from './data.js';
+import { UNIT_MAP, ABILITY_RULES } from './data.js';
+import { DIRECT_MAP, damageRatio, underDirect } from './direct-units.js';
 import { gateFronts, behindWall, stopAtGate, gateDamage } from './gates.js';
 
 // Default geometry for the duel and campaign. Team battles supply their own widths.
@@ -34,9 +35,9 @@ function constrain(point, unit, { limitX = 49, field = TACTICAL_LIMITS, fronts }
   return result;
 }
 
-function estimateDamage(attack, target) {
-  const armorType = target.kind ? 'fortified' : def(target).armorType || 'medium';
-  return Math.max(0, attack.damage || 0) * (DAMAGE_MULTIPLIERS[attack.attackType]?.[armorType] ?? 1) / (1 + Math.max(0, target.armor || 0) * .055);
+const armorOf = (target, direct) => target.kind ? 'fortified' : (direct ? DIRECT_MAP[target.unitId] : def(target)).armorType || 'medium';
+function estimateDamage(attack, target, direct) {
+  return Math.max(0, attack.damage || 0) * damageRatio(direct, attack.attackType, armorOf(target, direct)) / (1 + Math.max(0, target.armor || 0) * .055);
 }
 
 /** Build once before choosing/moving units. Position snapshots make steering
@@ -65,7 +66,7 @@ export function buildTacticalContext(state, limitX = 49, field = TACTICAL_LIMITS
     const target = byId.get(attack.targetId);
     if (!target) continue;
     const damage = target.kind === 'gate' ? gateDamage(attack.damage, def(attack).role === 'siege' || attack.attackType === 'siege', state.time, target, attack.siegeKit, escalationAt) :
-      estimateDamage(attack, target);
+      estimateDamage(attack, target, underDirect(state));
     reservations.set(target.id, (reservations.get(target.id) || 0) + damage);
   }
   return { state, limitX, field, fronts, time: state.time || 0, units, structures, positions, intents, byId, reservations, engagementRanks, engagementCounts, enemyNear, clusterSizes, buckets, meleeTeams, moved: new Map() };
@@ -184,11 +185,14 @@ function scoreTarget(unit, target, context, charge) {
       score -= 11 * Math.max(0, 1 - health) + (health <= .3 ? 3 : 0);
     }
     if (spec.canHitAir && spec.targeting?.antiAir && targetSpec.role === 'flying') score -= 7;
-    if (spec.targeting?.antiArmor && targetSpec.armorType === 'heavy') score -= 5.5;
+    const direct = underDirect(context.state);
+    // Everyone leans toward the armor their attack is good against.
+    if (direct) score -= 3 * (damageRatio(true, DIRECT_MAP[unit.unitId]?.attackType, armorOf(target, true)) - 1);
+    if (!direct && spec.targeting?.antiArmor && targetSpec.armorType === 'heavy') score -= 5.5;
     if (spec.targeting?.heroHunter && targetSpec.hero) score -= 2.5;
-    if (airborne(unit) && spec.attackType === 'magic' && targetSpec.armorType === 'heavy') score -= 3;
+    if (!direct && airborne(unit) && spec.attackType === 'magic' && targetSpec.armorType === 'heavy') score -= 3;
     if (airborne(unit) && targetSpec.role === 'siege') score -= 3;
-    if (spec.attackType === 'piercing' && targetSpec.armorType === 'light') score -= 1.8;
+    if (!direct && spec.attackType === 'piercing' && targetSpec.armorType === 'light') score -= 1.8;
     if (interceptRadius(unit) && targetSpec.role === 'cavalry') score -= 5;
     if (unit.tactic === 'flank' && backliner(target)) {
       score -= 9;

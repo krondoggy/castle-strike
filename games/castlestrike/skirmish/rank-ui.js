@@ -1,4 +1,4 @@
-import { CARDS } from './armies.js';
+import { SHOWN as CARDS, noCommander } from './armies.js';
 import { upgrade } from './lineup.js';
 import { benefits, veteran } from './veterans.js';
 
@@ -10,14 +10,17 @@ const evolve=insignia('M2 3h8L7 6l5 6 5-6-3-3h8v8l-3-3-5 6v8h-4v-8L5 8l-3 3z');
 const crown=insignia('M1 5l6 5 5-8 5 8 6-5-3 12H4zm3 14h16v3H4z');
 
 // Paid rank and the hero's XP level are separate progressions.
+// Legends and mercenaries are bought at full strength.
+const fixed=unit=>!!CARDS[unit.id].legendary||!!CARDS[unit.id].camp;
 export function rankBadge(unit){
-  if(!unit||CARDS[unit.id].legendary)return '';
+  if(!unit||fixed(unit))return '';
   return '<em class="rank-badge" data-rank="'+unit.rank+'" aria-hidden="true">'+numerals[unit.rank]+'</em>';
 }
 
-export const rankPrice=unit=>unit.rank===3?0:upgrade(unit);
+export const rankPrice=unit=>unit.rank===3?0:upgrade(unit,noCommander());
 
 export function rankHint(unit){
+  if(CARDS[unit.id].camp)return 'Mercenary · Takes no ranks';
   if(CARDS[unit.id].legendary)return 'Legendary · Upgrade at the Armory';
   const path=veteran(unit.id,unit.branch);
   if(path)return 'Rank III · '+path.name;
@@ -42,13 +45,13 @@ export function initRanks(){
     summary.rankGold=gold;
     slots.forEach((unit,j)=>{
       if(!unit&&!board.children[j].hasAttribute('data-rank-ready'))return;
-      const ready=!!unit&&!unit.branch&&!CARDS[unit.id].legendary&&gold>=rankPrice(unit);
+      const ready=!!unit&&!unit.branch&&!fixed(unit)&&gold>=rankPrice(unit);
       board.children[j].toggleAttribute('data-rank-ready',ready);
       mini.children[j].toggleAttribute('data-rank-ready',ready);
     });
 
     const slot=summary.selected,unit=slots[slot];
-    main.hidden=!unit||!!CARDS[unit.id].legendary;
+    main.hidden=!unit||fixed(unit);
     quick.hidden=main.hidden||!!unit?.branch;
     if(main.hidden)return;
     const path=veteran(unit.id,unit.branch),cost=rankPrice(unit),first=unit.rank===1;

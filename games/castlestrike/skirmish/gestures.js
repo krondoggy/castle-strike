@@ -1,4 +1,5 @@
 import { EXPANSION } from '../src/recruits.js';
+import { MERCS } from '../src/mercenaries.js';
 import { legendCast } from '../src/legend-motion.js';
 import { championDesigns } from '../src/champion-figures.js';
 // In seconds relative to the release tick. The pose sits on the existing
@@ -55,6 +56,8 @@ function channel(l,id,w,k,a,spin){
   }
 }
 
+// Hired casters borrow the gesture that suits their focus.
+const hired={filcher:'rune',nullmage:'stormseer',totem:'druid',hexer:'abbess'};
 export function specialPose(model,t){
   if(t<-.4||t>.64)return;
   const {limbs:l,model:unit}=model.userData;
@@ -72,7 +75,7 @@ export function specialPose(model,t){
     l.spark.scale.setScalar(max(l.spark.scale.x,glow));
   }
   if(l.cape)l.cape.rotation.x+=.28*ease((t+.04)/.2)*(1-ease((t-.16)/.48));
-  const d=EXPANSION[id];
+  const d=EXPANSION[id]||MERCS[id];
   if(d){
     const power=d.hero?1.38:1, swing=(d.index%5-2)*.14, lift=.18+.016*d.index;
     b.rotation.z+=swing*a;
@@ -87,7 +90,7 @@ export function specialPose(model,t){
       l.horse.rotation.x-=w*lift;l.horse.position.y+=a*lift;
       l.beast.position.z+=k*.59;l.beast.rotation.x+=k*.44;
     }else if(d.role==='support'||d.role==='magic'||id==='sylva'){
-      channel(l,id,w,k,a,spin);
+      channel(l,hired[id]||id,w,k,a,spin);
     }else{
       b.rotation.y+=power*(w*.64-k*.71);b.position.z+=power*k*lift;
       l.armR.rotation.x+=w*.68-k*(1+lift);l.armL.rotation.x-=a*lift;

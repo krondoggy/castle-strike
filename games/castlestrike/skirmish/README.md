@@ -1,6 +1,50 @@
 # Castle Strike
 
-[Play Castle Strike on GitHub Pages](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/). Defend two forward towers, two inner towers and one castle. Each commander has their own formation and treasury. **Full map** shows the friendly camps. Enemy formations stay hidden until their troops march.
+[Play Castle Strike on GitHub Pages](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/). Defend one tower and one castle. Each commander has their own formation and treasury. **Full map** shows the friendly camps. Enemy formations stay hidden until their troops march.
+
+## Direct Strike rules
+
+Every new battle, offline and online, uses these rules. They follow the pace and prices of the Warcraft 3 map Direct Strike, with Castle Strike's own factions, art and code. The numbers are in `direct.js` and `muster.direct` marks a battle that uses them.
+
+| Rule | Value |
+| --- | --- |
+| Starting gold | 280 |
+| Income | 50 gold every 10 seconds, one coin at a time |
+| Gold mines | Up to 4 at 150, 200, 250 and 300 gold. Each adds 5 gold every 10 seconds. 90 seconds between mines |
+| Bridge | 5 gold every 10 seconds for each commander. Stand there alone to take it. It stays yours until the enemy stands there alone |
+| Keep | Keep II costs 250 gold and Keep III costs 400. Each takes 45 seconds |
+| Troops | Bought once, march with every wave. Each copy fights for 130 seconds |
+| Refund | Full price until the troop has marched, then 75% |
+| Heroes | Up to three different heroes per commander at 500, 450 and 400 gold. The second needs Keep II and the third Keep III. A new hero takes 30 seconds to arrive. Each stays until it falls and returns with your next march. Heroes stop at level 10. Stronger enemies give more experience, melee heroes learn 10% faster and nearby heroes split it |
+| Defenses | One 2,400 HP tower and one 8,000 HP castle per side |
+| Tower bounty | 150 gold and 75 crystals to every enemy commander |
+| Crystals | 100 at 2:00, then 100 a minute for every commander. They only pay for mercenaries |
+| Siege guns | From 30 minutes, only to end a stalemate |
+
+### Troops, counters and upgrades
+
+Troop numbers live in `src/direct-units.js`. Prices follow each troop's closest Direct Strike counterpart. Health and damage started at about double, to match this game's heroes and castles, and were then fitted so that counters win at equal gold. `scripts/measure-counters.mjs` fights every pair and writes `odds.js`. The scout, the AI, the unit guide and the shop's green and red arrows read it, so run the script again after changing a troop.
+
+| Attack | Light | Medium | Heavy | Fortified | Hero | Unarmored |
+| --- | --- | --- | --- | --- | --- | --- |
+| Normal | 100% | 150% | 100% | 70% | 100% | 100% |
+| Piercing | 200% | 75% | 100% | 35% | 50% | 150% |
+| Magic | 125% | 75% | 200% | 35% | 50% | 100% |
+| Siege | 100% | 50% | 100% | 150% | 50% | 150% |
+| Hero | 100% | 100% | 100% | 50% | 100% | 100% |
+| Chaos | 100% | 100% | 100% | 100% | 100% | 100% |
+
+Each troop unlocks at Keep I, II or III and has one upgrade of its own, bought once under **Upgrades → Unit upgrades** for every copy. It starts with the next march. The Armory opens at Keep I, and each Keep level allows two more ranks per path. Never tune these numbers after release without a new match flag, because saves and replays run the battle again.
+
+### Mercenaries
+
+Twelve mercenaries from four camps are open to every faction (key **C**). They cost gold and crystals, unlock at Keep I, II and III, and each kind has a limit per commander. They march with every wave like other troops, but take no ranks, traditions or upgrades. Stats, traits and specials are in `src/mercenaries.js`, figures in `src/look-free.js`. `node scripts/render-mercs.mjs out.png` paints the portrait sheet from those figures. Convert it to `assets/war-mercs.webp`.
+
+There are no peasants, houses, lumber, gates, flank objectives or bridge duels in these battles. The town traditions add to the flat income instead of deliveries (`TOWN_BONUS` in `direct.js`).
+
+All commanders share the same flat income, so the ranked AI tiers differ by how soon they build mines, how fast they decide and extra gold of 10% (Knight) to 50% (Emperor). See `DIRECT_BONUS` and `DIRECT_PLAN` in `ai-tiers.js`.
+
+Sections below that cover walls, flank objectives, castle defenses, the siege workshop, houses, peasants, the wave 5 draft, bridge duels and duel rewards describe battles saved before these rules. They still load and replay under their own rules.
 
 ## Starting a match
 

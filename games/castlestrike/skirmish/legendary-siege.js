@@ -1,5 +1,6 @@
 import { UNIT_MAP } from '../src/data.js';
 import { LEGEND } from '../src/legends.js';
+import { CORPSE } from '../src/mercenaries.js';
 
 const move=(name,color,seconds,base,describe,cast)=>({name,color,seconds,base,describe,cast});
 export const SIEGE_SPECIALS={
@@ -36,18 +37,19 @@ export function fallen(engines,unit,healGroup){
       engine.devoured=(engine.devoured||0)+1;
       healGroup(engine,[engine],70);
     }
-    if(engine.unitId==='archon'&&engine.commander===unit.commander&&!unit.hero&&!UNIT_MAP[unit.unitId].legendary&&
+    if(engine.unitId==='gorger'&&Math.hypot(engine.x-unit.x,engine.z-unit.z)<=CORPSE.radius)healGroup(engine,[engine],CORPSE.heal);
+    if(engine.unitId==='archon'&&engine.commander===unit.commander&&!unit.hero&&!UNIT_MAP[unit.unitId].legendary&&!UNIT_MAP[unit.unitId].camp&&
       Math.hypot(engine.x-unit.x,engine.z-unit.z)<=10&&(engine.fallen?.length||0)<3)
       (engine.fallen??=[]).push(unit.unitId);
   }
 }
-export function raise(spawn,source,percent,receive){
+export function raise(spawn,source,percent,receive,cards=UNIT_MAP){
   while(source.fallen?.length){
     const id=source.fallen[0],n=source.fallen.length;
     const recruit=spawn(id,source.team,source.x,Math.max(-15,Math.min(15,source.z+(n-2)*1.5)),source.id);
     if(!recruit)break;
     source.fallen.shift();
-    recruit.hp=recruit.maxHp=Math.round(UNIT_MAP[id].hp*percent/100);
+    recruit.hp=recruit.maxHp=Math.round(cards[id].hp*percent/100);
     recruit.lifespan=20;
     recruit.returned=true;
     receive(recruit);

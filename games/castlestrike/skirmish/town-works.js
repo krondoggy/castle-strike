@@ -3,6 +3,7 @@ import { direction, estate, estates } from './board.js';
 import { teamSize } from './lineup.js';
 import { village, plots, workshops } from './homestead.js';
 import { guilds } from './town-craft.js';
+import { townHouses, townIndustry } from './frontier.js';
 import { pavement, paving } from './town-ground.js';
 
 // The model, its costs and its benefits change immediately. A short scaffold
@@ -108,12 +109,12 @@ export class TownWorks {
       if(prev.keep<2)this.add(i,estate.armory,7.6,3.4,7.6,2.7);
       if(l.keep>=3)this.add(i,estate.academy,7.6,3.4,8.3,2.7);
     }
-    for(let j=prev.houses;j<l.houses;j++){
+    for(let j=prev.houses;j<townHouses(l);j++){
       const [dx,dz]=plots[j];
       this.add(i,{x:village.x+dx,z:village.z+dz},5.9,2.1,5,2.1);
     }
     for(const site of workshops){
-      const rank=l.industry[site.job];
+      const rank=townIndustry(l,site.job);
       if(rank>prev[site.job])this.add(i,site,7.2,2.4,rank===3?9:6.5,2.45);
     }
   }
@@ -130,8 +131,8 @@ export class TownWorks {
       if(level!==prev.keep)this.road(i,level);
       if(active&&!fresh&&!field.reducedMotion&&prev.faction===l.faction)this.construction(i,l,prev);
       prev.faction=active?l.faction:null;
-      prev.keep=level;prev.houses=l.houses;
-      prev.gold=l.industry.gold;prev.lumber=l.industry.lumber;
+      prev.keep=level;prev.houses=townHouses(l);
+      prev.gold=townIndustry(l,'gold');prev.lumber=townIndustry(l,'lumber');
     }
     if(!this.jobs.length)return;
     // A purchase inside a dialog should still be visible when it closes.

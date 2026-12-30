@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CAPACITY, FILES, RANKS, centerOf, pointAt } from '../skirmish/board.js';
+import { CAPACITY, FILES, RANKS, centerOf, pointAt, fits, distance } from '../skirmish/board.js';
 import { placementTarget } from '../skirmish/placement.js';
 import { teams, resume } from '../skirmish/lineup.js';
 
@@ -64,4 +64,19 @@ test('The preview uses the destination bonus and excludes the moved troop itself
   slots[2]={id:'grunt'};
   assert.equal(placementTarget(slots,.14,.09,0,null,true).state,'pack');
   assert.equal(placementTarget(slots,.14,.11,0,null,true).state,'clear');
+});
+
+test('a finger that lands too close to a troop finds the nearest open ground',()=>{
+  const slots=Array(CAPACITY).fill(null);
+  slots[0]={id:'footman',point:pointAt(.5,.5,'footman')};
+  const mouse=placementTarget(slots,.53,.5,null,'footman',false);
+  assert.equal(mouse.state,'blocked');
+  for(const snap of [false,true]){
+    const finger=placementTarget(slots,.53,.5,null,'footman',snap,false,false,undefined,true);
+    assert.notEqual(finger.state,'blocked');
+    assert.ok(fits(slots,finger.point,-1,'footman'));
+    assert.ok(distance(finger.point,slots[0].point)<3.5);
+  }
+  // Open ground is used exactly where it was touched.
+  assert.deepEqual(placementTarget(slots,.837,.241,null,'footman',false,false,false,undefined,true).point,pointAt(.837,.241,'footman'));
 });

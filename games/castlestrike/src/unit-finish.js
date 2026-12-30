@@ -6,8 +6,9 @@ import { undead } from './look-undead.js';
 import { grove } from './look-grove.js';
 import { storm } from './look-storm.js';
 import { oath } from './look-oath.js';
+import { free } from './look-free.js';
 
-const sculpts={alliance,horde,undead,grove,storm,oath};
+const sculpts={alliance,horde,undead,grove,storm,oath,free};
 
 const sides=[-1,1], dark='#1b1924', ivory='#eee1bd', brass='#d69a48', iron='#778598';
 const {PI,sin,cos}=Math;

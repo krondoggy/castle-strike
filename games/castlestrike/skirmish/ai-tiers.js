@@ -16,6 +16,17 @@ export const AI_TIERS = [
 // before the sharp AI. Older saves and replays still use the bonus.
 export const EDGE_THINK = [8, 6, 5, 4, 3];
 export const EDGE_INCOME = [0, .1, .2, .3, .4];
+// Direct Strike rules give every commander the same flat income, so a stronger
+// AI cannot simply hire faster. It builds gold mines sooner, wastes less gold
+// and, from the Knight up, earns this share of extra gold.
+export const DIRECT_BONUS = [.1, .2, .3, .4, .5];
+// Most heroes each bot hires. The first hard entry is the Knight.
+export const DIRECT_HEROES = {easy:1, normal:2, hard:[2, 3, 3, 3, 3]};
+// mines: how many it builds. army: troops it wants before each mine.
+export const DIRECT_PLAN = {
+  easy:{mines:2, army:4}, normal:{mines:2, army:4},
+  hard:[{mines:4, army:2}, {mines:4, army:1.5}, {mines:4, army:1.5}, {mines:4, army:1}, {mines:4, army:1}],
+};
 // How each AI level runs its economy in battles with the sharp AI. Growth
 // compounds: a miner repays its hire in about two waves, so the commander who
 // keeps hiring early fields several times the army later. This, not free

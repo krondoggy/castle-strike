@@ -1,6 +1,7 @@
 import { estate, estates, ESTATE_WIDTH, ESTATE_DEPTH } from './board.js';
 import { lamps } from './town-ground.js';
 import { guilds } from './town-craft.js';
+import { townHouses } from './frontier.js';
 import { village, plots } from './homestead.js';
 
 const TAU=Math.PI*2;
@@ -67,7 +68,7 @@ export function lightEstates(field,s,k){
     pool(estate.hall.x,6,6);
     if(l.keep>=2)pool(estate.armory.x,estate.armory.z+3,5);
     if(l.keep>=3)field.glow(estate.academy.x*d,estate.academy.z+z+2,2.4,'#559ffb',k*4,.4*strength);
-    for(let j=0;j<Math.min(plots.length,l.houses);j++){
+    for(let j=0;j<Math.min(plots.length,townHouses(l));j++){
       const [a,b]=plots[j],px=village.x+a,pz=village.z+b+2;
       if(!lean)pool(px,pz,3.6);
       field.glow(px*d,pz+z,1.6,'#ff9128',k*1.7,strength*(.45+.06*Math.sin(3*t+a)));

@@ -1,3 +1,4 @@
+import { heroesOf, heroBearer } from './hero-roster.js';
 import { TroopBatches } from './troop-batches.js';
 import { inSlices, yieldToBrowser } from './loading.js';
 import { paintTable } from './war-table.js';
@@ -36,6 +37,7 @@ import { part, bakedMesh, createUnitModel } from '../src/unit-models.js';
 import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, bridgeState, teamSize } from './lineup.js';
 
 import { FIELD,RANKS,FILES,CAPACITY,TEAM_LIMIT,YARD_WIDTH,YARD_DEPTH,works,estate,estates,ESTATE_X,ESTATE_WIDTH,ESTATE_DEPTH } from './board.js';
+import { phoneShape } from './phone.js';
 import { settlement } from './settlement.js';
 import { TownWorks } from './town-works.js';
 import { homesteads, paintHomesteads, lightTown, village } from './homestead.js';
@@ -284,11 +286,14 @@ export class WarField extends Battlefield {
     if(editing){
       const single=baseOnly||this.split;
       // Reserve a rail above and below the yard for the title and tools.
-      const rails=this.viewWidth<560?Math.min(140,Math.max(132,this.viewHeight*.4)):this.viewHeight<270?86:106;
+      const phone=phoneShape();
+      const rails=phone==='wide'?44:phone?154:this.viewWidth<560?Math.min(140,Math.max(132,this.viewHeight*.4)):this.viewHeight<270?86:106;
       const height=baseOnly?27:Math.max(22.6,YARD_DEPTH*.77*this.viewHeight/Math.max(96,this.viewHeight-rails));
-      const width=Math.max(single?baseOnly?29:26:58,ratio*height);
+      // Sideways phones keep the views and tools beside the yard.
+      const least=phone==='wide'?YARD_WIDTH*this.viewWidth/Math.max(150,this.viewWidth-218):phone?24.3:26;
+      const width=Math.max(single?baseOnly?29:least:58,ratio*height);
       // The view tabs above a phone's yard are taller than the tools below it.
-      const drop=!baseOnly&&this.viewWidth<560?-15*width/(.77*this.viewWidth):0;
+      const drop=!baseOnly&&(phone||this.viewWidth<560)?-(phone==='wide'?12:phone?17:15)*width/(.77*this.viewWidth):0;
       this.cameraTarget={x:baseOnly?this.sites.hall.x:this.split?CAMPS[0].x:-128.6,z:drop,width};
       if(this.frontier&&baseOnly)this.cameraTarget={x:ESTATE_X,z:-.65,width:this.townWidth};
     }else{
@@ -434,7 +439,7 @@ export class WarField extends Battlefield {
       slots.forEach((p,j)=>{
         if(!p)return;
         units.push({id:'plan-'+i+'-'+j,team:'player',commander:i,slot:j,unitId:p.id,siegeKit:p.siegeKit,...previewPosition(i,j,p),
-          ...(UNIT_MAP[p.id].hero?{heroStage:nextHeroStage(s.muster.leaders[i]),hero:true}:{}),
+          ...(UNIT_MAP[p.id].hero?{heroStage:nextHeroStage(heroBearer(s.muster.leaders[i],p.id)||s.muster.leaders[i]),hero:true}:{}),
           action:'idle',hp:1,maxHp:1,heading:Math.PI/2,rosterId:'plan',shield:marchShield(s.muster.leaders[i],j),rank:p.rank,branch:p.branch});
       });
     }
@@ -663,16 +668,17 @@ export class WarField extends Battlefield {
     const calm=this.reducedMotion;
     // Remember each commander's last level. A lower one means a new match.
     const rises=this.heroRises??=new Map();
-    for(const [i,l] of s.muster.leaders.entries()){
-      if(l.heroXp===undefined){rises.delete(i);continue;}
-      const {level}=xpProgress(l),seen=rises.get(i);
-      if(!seen||seen.level!==level)rises.set(i,{level,at:seen&&level>seen.level?now:-Infinity});
+    if(rises.seed!==s.muster.seed){rises.clear();rises.seed=s.muster.seed;}
+    for(const [i,l] of s.muster.leaders.entries())for(const h of heroesOf(l)){
+      if(h.heroXp===undefined)continue;
+      const key=i+h.heroChoice,{level}=xpProgress(h),seen=rises.get(key);
+      if(!seen||seen.level!==level)rises.set(key,{level,at:seen&&level>seen.level?now:-Infinity});
     }
     c.save();
     c.font='bold 12px Georgia,serif';c.textAlign='center';c.textBaseline='middle';
     for(const u of this.renderedState.units){
       if(!u.heroStage||u.hp<=0||u.action==='dead'||(this.editing&&u.rosterId==='plan'))continue;
-      const l=s.muster.leaders[u.commander];
+      const l=heroBearer(s.muster.leaders[u.commander],u.unitId);
       if(l?.heroXp===undefined)continue;
       const root=this.units?.get(u.id);
       if(!this.fallback&&!root?.visible)continue;
@@ -680,7 +686,7 @@ export class WarField extends Battlefield {
         this.project(u.x,u.z,2.75);
       const x=Math.round(p.x),y=Math.round(p.y)-17-(this.selected===u.id?14:0);
       if(x<-16||x>this.viewWidth+16||y<-16||y>this.viewHeight+16)continue;
-      const {level,progress}=xpProgress(l),age=(now-rises.get(u.commander).at)/1800;
+      const {level,progress}=xpProgress(l),age=(now-rises.get(u.commander+u.unitId).at)/1800;
       if(age<1)this.levelUp(c,root?this.project(root.position.x,root.position.z,root.position.y):this.project(u.x,u.z,0),y,age,u.commander===0?level:0,calm);
       c.beginPath();c.arc(x,y,9,0,Math.PI*2);
       c.lineWidth=3;c.strokeStyle='#100c12';c.stroke();

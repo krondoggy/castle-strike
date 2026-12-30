@@ -60,7 +60,9 @@ test('Ready troops keep their arms up between strikes and shorten close swings w
   const rest=draw(root),heel=point(rest.bootR),arm=point(rest.handR);
   const ready=draw(root,{ready:1});
   assert.ok(point(ready.handR).z-arm.z>.15);
-  same(point(ready.bootR),heel);
+  // The fighting stance is wider than parade rest, and then it holds.
+  assert.ok(heel.z-point(ready.bootR).z>.05);
+  heel.copy(point(ready.bootR));
   const long=point(draw(root,{ready:1,attack:.44,tight:0}).head);
   const close=draw(root,{ready:1,attack:.44,tight:1});
   assert.ok(long.z-point(close.head).z>.3);

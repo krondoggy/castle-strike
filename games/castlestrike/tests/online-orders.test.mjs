@@ -7,12 +7,14 @@ import path from 'node:path';
 import { createReferee } from '../skirmish/friendly-match.js';
 import { createArena } from '../../../scripts/arena.mjs';
 import { replica } from '../skirmish/online.js';
+import { HERO_OPTIONS } from '../skirmish/armies.js';
+import { MERCS } from '../src/mercenaries.js';
 
 const FACTION = 'alliance', RIVAL = 'horde';
 
-function friendHost() {
+function friendHost(t, direct = false) {
   let now = 0;
-  const handle = createReferee({teamSize:1, faction:FACTION, opponentFaction:RIVAL, seed:42,
+  const handle = createReferee({direct, teamSize:1, faction:FACTION, opponentFaction:RIVAL, seed:42,
     id:'orders', hostName:'Atlas', guestName:'Bea', now:() => now});
   return {
     send:async (seat, action, payload) => JSON.parse(JSON.stringify(handle(seat, action, payload))),
@@ -20,11 +22,11 @@ function friendHost() {
   };
 }
 
-async function rankedArena(t) {
+async function rankedArena(t, direct = false) {
   let now = 1_000_000;
   const dir = mkdtempSync(path.join(tmpdir(), 'castle-orders-'));
   const picks = [FACTION, RIVAL];
-  const arena = createArena({file:path.join(dir, 'profiles.json'), now:() => now, pick:() => picks.shift()});
+  const arena = createArena({direct, file:path.join(dir, 'profiles.json'), now:() => now, pick:() => picks.shift()});
   t.after(() => { arena.close(); rmSync(dir, {recursive:true, force:true}); });
   const cookies = {};
   async function call(seat, action, payload = {}) {
@@ -87,5 +89,47 @@ for (const [name, open] of [['friend host', friendHost], ['ranked arena', ranked
     await assert.rejects(send(0, 'order', {cmd:{type:'recruit', id:'ballista', slot:41, siegeKit:{}}}), /Invalid order/);
     await assert.rejects(send(0, 'order', {cmd:{type:'fortify', id:'archers', gold:0}}), /Invalid order/);
     await assert.rejects(send(0, 'order', {cmd:{type:'request', seat:1, id:'attack'}}), /Invalid order/);
+  });
+
+  test('the ' + name + ' accepts gold mines, Keep upgrades, three heroes and mercenaries', async t => {
+    const {send, wait} = await open(t, true);
+    const west = replica(await send(0, 'sync')), east = replica(await send(3, 'sync'));
+    const order = async (view, cmd) => {
+      const seat = view === west ? 0 : 3, preview = view.preview(cmd);
+      assert.ok(preview.ok, cmd.type + ': ' + preview.message);
+      view.sync(await send(seat, 'order', {cmd, after:view.offset}));
+    };
+    const pass = async seconds => {
+      for (let n = 0; n < seconds; n += 10) {
+        wait(10_000);
+        for (const [view, seat] of [[west, 0], [east, 3]]) view.sync(await send(seat, 'sync', {after:view.offset}));
+      }
+    };
+    const heroes = HERO_OPTIONS[FACTION].map(h => h.id), merc = Object.values(MERCS).find(d => d.tier === 1).id;
+    await order(west, {type:'mine'});
+    await order(east, {type:'mine'});
+    await assert.rejects(send(0, 'order', {cmd:{type:'recruit', id:merc, slot:0}}), /first crystals/);
+    await pass(100);
+    await order(west, {type:'keep'});
+    await pass(130);
+    await order(west, {type:'recruit', id:merc, slot:0});
+    await order(east, {type:'recruit', id:merc, slot:0});
+    await pass(20);
+    await order(west, {type:'keep'});
+    await pass(60);
+    for (const [i, id] of heroes.slice(0, 3).entries()) {
+      await order(west, {type:'hero', id});
+      await order(west, {type:'learn', tier:5, choice:1 + i, id});
+      if (i < 2) await pass(90);
+    }
+    await pass(10);
+    for (const [view, mine, foe] of [[west, 0, 3], [east, 3, 0]]) {
+      const {leaders} = view.state.muster;
+      assert.equal(leaders[mine].keep, 3);
+      assert.deepEqual([leaders[mine], ...leaders[mine].heroes].map(h => h.heroChoice), heroes.slice(0, 3));
+      assert.deepEqual([leaders[mine].slots[0].id, leaders[foe].slots[0].id], [merc, merc]);
+    }
+    assert.deepEqual(west.source.muster.leaders, east.source.muster.leaders);
+    assert.deepEqual(west.source.units, east.source.units);
   });
 }

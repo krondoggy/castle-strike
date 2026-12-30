@@ -1,5 +1,7 @@
-import { ARMIES, HERO_OPTIONS } from './armies.js';
-import { TRADITIONS, tradition, loadBonus } from './traditions.js';
+import { ARMIES, CARDS, HERO_OPTIONS } from './armies.js';
+import { HERO_COSTS, TOWN_BONUS, isDirect, townBonus } from './direct.js';
+import { bridgeState } from './lineup.js';
+import { TRADITIONS, tradition, traditionText, loadBonus } from './traditions.js';
 import { paintKeep } from './settlement.js';
 
 const $=id=>document.getElementById(id);
@@ -15,8 +17,8 @@ export function kingdomGuide(current){
     details.dataset.house=faction;
     details.innerHTML='<p><b>'+a.trait+'</b> · '+a.effect+'</p>'+
       '<p>Choose one tradition at <b>Keep II</b> for this match.</p>'+
-      TRADITIONS[faction].map(t=>'<p><b>'+t.name+'</b> · '+t.text+'</p>').join('')+
-      '<p>Wave 5 · Choose one free hero. Preview their talents below.</p>'+
+      TRADITIONS[faction].map(t=>'<p><b>'+t.name+'</b> · '+(TOWN_BONUS[t.id]||t.text)+'</p>').join('')+
+      '<p>Hire up to three heroes for '+HERO_COSTS.join(', ')+' gold. Preview their talents below.</p>'+
       heroes.map(hero=>'<button type="button" data-hero-info="'+hero.id+'" aria-haspopup="dialog">'+hero.name+' ›</button>').join(' ');
   }
   chapter.addEventListener('toggle',()=>{
@@ -59,14 +61,18 @@ const seals={
   wings:'M3 5 16 12 20 23 12 20 19 28 11 27 20 34C9 34 4 22 3 5ZM45 5 32 12 28 23 36 20 29 28 37 27 28 34C39 34 44 22 45 5ZM24 10 29 25 24 44 19 25Z',
   crown:'M2 10 15 21 24 3 33 21 46 10 41 35H7ZM24 17 19 25 24 32 29 25ZM7 38H41V43H7Z',
 };
-function banner(choice,i){
+function banner(l,choice,i){
   return '<article><div class="tradition-seal"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="'+seals[choice.icon]+'"/></svg></div>'+
-    '<div><small>'+(i?'Economy':'Battle')+'</small><h3>'+choice.name+'</h3></div><p>'+choice.text+'</p>'+
+    '<div><small>'+(i?'Economy':'Battle')+'</small><h3>'+choice.name+'</h3></div><p>'+traditionText(choice,l)+'</p>'+
     '<button data-tradition="'+choice.id+'" aria-label="Adopt '+choice.name+'"></button></article>';
 }
-function standing(l){
+function standing(l,match){
   if(!l.tradition)return l.keep<2?'Choose one tradition when you reach Keep II.':'Choose one for this match. Included with Keep II.';
   if(l.tradition==='plunder')return l.plunder+' of 5 kills rewarded this wave';
+  if(isDirect(l)&&l.tradition===TRADITIONS[l.faction][1].id){
+    const bonus=townBonus(l,bridgeState(match()).owner>0,id=>!!CARDS[id].hero);
+    return bonus?'+'+bonus+' gold every 10s':'No bonus yet.';
+  }
   if(l.tradition==='tithe')return l.souls+' of 15 losses · +'+loadBonus(l,'gold')+' gold per delivery';
   if(l.tradition===TRADITIONS[l.faction][0].id)return 'Applies to every new march.';
   const g=loadBonus(l,'gold'),w=loadBonus(l,'lumber');
@@ -85,7 +91,7 @@ export function initTraditions({match,order,confirmAction}){
     const b=e.target.closest('[data-tradition]');
     if(!b||b.disabled)return;
     const l=leader(),choice=tradition(l.faction,b.dataset.tradition);
-    confirmAction('Adopt '+choice.name+'?',choice.text+' This choice lasts for the rest of the match.',
+    confirmAction('Adopt '+choice.name+'?',traditionText(choice,l)+' This choice lasts for the rest of the match.',
       'Adopt tradition',()=>order('tradition',{id:choice.id}));
   };
   return function refresh(){
@@ -97,7 +103,7 @@ export function initTraditions({match,order,confirmAction}){
       key=current;
       const choices=TRADITIONS[l.faction];
       box.innerHTML='<header><i class="crest '+l.faction+'" aria-hidden="true"></i><div><h3>'+ARMIES[l.faction].name+' traditions</h3>'+
-        '<p role="status"></p></div></header><div class="tradition-pair">'+choices.map(banner).join('')+'</div>';
+        '<p role="status"></p></div></header><div class="tradition-pair">'+choices.map((choice,i)=>banner(l,choice,i)).join('')+'</div>';
       summary=box.querySelector('header p');
       for(const b of box.querySelectorAll('button')){
         const id=b.dataset.tradition,active=l.tradition===id;
@@ -107,7 +113,7 @@ export function initTraditions({match,order,confirmAction}){
         b.setAttribute('aria-label',tradition(l.faction,id).name+' · '+b.textContent);
       }
     }
-    const note=standing(l);
+    const note=standing(l,match);
     if(summary.textContent!==note)summary.textContent=note;
   };
 }

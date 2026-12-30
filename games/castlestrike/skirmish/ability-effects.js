@@ -254,6 +254,37 @@ const R={
     const a=friends[0]||p;b.art('crook',b.at(q,.2,-.6),1.35*b.pop(),{turn:-.35+b.t*.6,k:b.hold(.35)});b.glow(q,1.7,.8-b.u*2);
     for(let i=0;i<4;i++)b.dart(q,a,'diamond',.34-i*.05,{from:.14+i*.05,time:.3,arc:1.3,color:i%2?white:undefined});
     if(b.u>.38){b.glow(a,1.8,.8*b.hold(.4));b.rise(a,6,'petal',{color:'#fff0bd'});}}},
+  // Hired camps
+  hatchet:{e:'axe',m:'wood',fly:{shape:'axe',size:.6,arc:.7,spin:14,n:3},hit:({p,aim,foes},b)=>{
+    b.slash(b.at(p,Math.cos(aim)*1.1,Math.sin(aim)*1.1),aim,1.5,{w:.3,color:'#ffb27a'});foes.forEach((a,i)=>{b.art('axe',b.at(a,.15,-.5),.7*b.pop(i*.03),{turn:.8+i,fill:'#d9dee6',k:b.hold(.45)});b.bits(a,5,1.2,'thorn',{seed:i,color:'#8a5a33'});});}},
+  filcher:{e:'hand',m:'web',hit:({p,foes,friends},b)=>{
+    foes.forEach((a,i)=>{b.ring(a,1.3*(1-.7*b.t),.14,{k:b.hold(.3),color:'#7fe6d8'});b.art('hand',b.at(a,0,-.9-b.t*.4),.7*b.pop(i*.04),{fill:'#c9fff3',k:b.hold(.4)});b.dart(a,p,'diamond',.3,{from:.12+i*.05,time:.3,arc:1.1});});
+    friends.forEach(a=>b.ring(a,1*b.pop(.3),.12,{k:b.hold()}));}},
+  nullmage:{e:'eye',m:'volt',mark:['rune',2.4,'all'],hit:({foes},b)=>{
+    foes.forEach((a,i)=>{b.disc(b.at(a,0,-.2),1.15*(1-b.t*.75),.8*b.hold(.3),'#2a1648',1);b.ring(b.at(a,0,-.2),1.7*(1-b.t*.6),.16,{flat:1,k:b.hold(.35)});b.art('eye',b.at(a,0,-1.2),.75*b.pop(.05),{fill:'#e0d2ff',k:b.hold(.45)});b.bits(a,6,1.5,'spark',{seed:i+3});});}},
+  powder:{e:'bomb',m:'stone',mark:['cracks',2.2],hit:({p,q,side},b)=>{
+    for(let i=0;i<4;i++)b.puff(b.at(b.lerp(p,q,i/4),0,.5),.8+b.t*.5,.45*b.hold(.2),'#a98a68');b.art('spark',q,1.5*b.pop(),{fill:'#ffcf7a',turn:side*b.u,k:b.hold(.25)});b.ring(q,.6+1.6*b.t,.22*(1-b.u),{k:b.hold(.3)});b.bits(q,8,1.9,'rock',{color:'#97795d'});}},
+  hurler:{e:'rock',m:'stone',fly:{shape:'rock',size:.75,from:'sky',n:3,spin:5,color:'#9c8d7e'},mark:['crater',2.6,'all'],hit:({foes},b)=>{
+    foes.forEach((a,i)=>{const g=b.at(a,0,.5);b.puff(g,1.2+b.t,.5*b.hold(.2),'#8c7b6a');b.ring(g,.5+1.4*b.t,.18*(1-b.u),{k:b.hold(.3)});b.bits(g,8,2.1,'rock',{seed:i+1,color:'#a08f7e',size:.3,up:2.2,fall:3.4});});}},
+  brute:{e:'hoof',m:'fire',mark:['cracks',4.8,'self'],hit:({p,aim,foes},b)=>{
+    for(let i=0;i<5;i++){const v=clamp(b.u*2.6-i*.18),r=1.2+i*1.7,a=b.at(p,Math.cos(aim)*r,Math.sin(aim)*r+.4);if(v>0)b.ring(a,(.6+i*.18)*(.6+.6*v),.26*(1-v),{k:1-v,start:aim-1.2,sweep:2.4});if(v>0)b.spikes(a,3,.5+i*.09,'rock',{seed:i,size:.45,color:'#b88a5e'});}
+    foes.forEach((a,i)=>b.bits(a,4,1.5,'rock',{seed:i,color:'#d9a45e'}));}},
+  mauler:{e:'paw',m:'fire',mark:['tracks',2],hit:({p,q,side},b)=>{
+    for(let i=-1;i<=1;i++)b.slash(b.at(q,i*.42,i*.1),side>0?-.5:3.6,1.25,{w:.2,color:'#ff7466',edge:'#ffe1c4'});b.ring(b.at(p,0,.5),1.2*b.pop(.1),.14,{k:b.hold(),color:'#ff5a3c'});b.rise(p,6,'flame',{color:'#ff8d57'});b.bits(q,6,1.4,'drop',{color:'#b90f24'});}},
+  totem:{e:'slab',m:'spirit',mark:['rune',3.4,'self'],hit:({p,foes},b)=>{
+    b.art('slab',b.at(p,0,-1.1-.7*(1-b.pop())),1.15,{fill:'#7a5236',k:b.hold(.6)});b.art('eye',b.at(p,0,-1.2),.55*b.pop(.08),{fill:'#c9f6ff',k:b.hold(.6)});b.ring(b.at(p,0,.5),.7+3.4*b.t,.2*(1-b.u),{k:b.hold(.3)});
+    foes.forEach((a,i)=>{b.ring(a,1.1,.12,{k:b.hold(.2)});b.bits(a,7,1.6,'shard',{seed:i,color:'#d6f8ff'});});}},
+  gorger:{e:'jawBottom',m:'bone',mark:['cracks',2],hit:({p,q,side},b)=>{
+    const gap=.8*(1-clamp(b.u/.12)),k=b.hold(.4);b.art('jawTop',b.at(q,0,-.35-gap),1.2,{flip:side,k,fill:'#f0e6cc'});b.art('jawBottom',b.at(q,0,.3+gap),1.2,{flip:side,k,fill:'#cbbf9e'});b.bits(q,8,1.7,'bone',{size:.26});
+    for(let i=0;i<4;i++)b.dart(q,p,'drop',.22,{from:.18+i*.05,time:.28,arc:.9,color:'#c3283c'});}},
+  flayer:{e:'boneSword',m:'venom',hit:({q,side},b)=>{
+    b.slash(q,side>0?.6:2.5,1.45,{w:.24,color:'#c7d65c',edge:'#faffd0'});if(b.u>.1)b.slash(q,side>0?-.9:4,1.25,{w:.22,color:'#8ea838',flip:-1});
+    for(const d of [-1,1])b.art('plate',b.at(q,d*(.2+1.2*b.t),-.4-b.t+2*b.u*b.u),.42,{turn:d*b.t*4,fill:'#a9b2bd',k:b.hold(.45)});b.bits(q,7,1.5,'drop',{color:'#b4d63c'});}},
+  hexer:{e:'rune',m:'spirit',mark:['rune',2.6,'all'],hit:({foes,friends},b)=>{
+    foes.forEach((a,i)=>{b.art('rune',b.at(a,0,-.3),1.05*(1+b.t*.5),{turn:-b.u*3,fill:'#86f0b8',k:b.hold(.25)});b.bits(a,6,1.6,'ghost',{seed:i,size:.24});});
+    friends.forEach((a,i)=>{b.ring(b.at(a,0,.4),1.05*b.pop(i*.04),.12,{k:b.hold()});b.rise(a,4,'diamond',{seed:i,color:'#dcffe9'});});}},
+  slayer:{e:'spear',m:'blood',fly:{shape:'spear',size:1.5,arc:.25,turn:0},mark:['cracks',2.2],hit:({q,aim},b)=>{
+    b.art('spear',b.at(q,-Math.cos(aim)*.5,-Math.sin(aim)*.5),1.7,{turn:aim,fill:'#ffe08a',k:b.hold(.45)});b.art('crown',b.at(q,0,-1.5-b.t*.5),.7*b.pop(.08),{turn:b.t*.6,fill:'#ffcf57',k:b.hold(.45)});b.ring(q,.5+1.5*b.t,.2*(1-b.u),{k:b.hold(.3)});b.bits(q,9,1.7,'drop',{color:'#c41a30'});}},
   // Horde
   grunt:{e:'axe',m:'blood',mark:['cracks',1.8],hit:({q,side},b)=>{
     b.slash(q,side>0?-.7:3.8,1.4,{w:.5,color:'#d3202c',edge:'#ffb39c'});if(b.u>.09)b.slash(q,side>0?.9:2.2,1.15,{w:.42,color:'#ff654b',flip:-1});b.bits(q,9,1.7,'drop',{color:'#b90f24'});}},

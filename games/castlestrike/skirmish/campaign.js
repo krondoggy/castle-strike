@@ -60,8 +60,8 @@ const houses={
   ],
 };
 const trials={
-  alliance:['Win with at least two towers standing.',s=>s.structures.filter(b=>b.team==='player'&&b.kind==='tower'&&b.hp>0).length>=2],
-  horde:['Win before the bridge guns fire at 20 minutes.',s=>s.time<BRIDGE_GUNS/10],
+  alliance:['Win with your tower standing.',s=>s.structures.filter(b=>b.team==='player'&&b.kind==='tower'&&b.hp>0).length>=(s.muster.direct?1:2)],
+  horde:['Win within 20 minutes.',s=>s.time<BRIDGE_GUNS/10],
   undead:['Win after casting a hero ultimate.',s=>s.muster.ledger.rows[0].ultimates>0],
   grove:['Win with at least 2,000 healing.',s=>s.muster.ledger.rows[0].healing>=2000],
   storm:['Win after a legendary siege special.',s=>Object.entries(s.muster.ledger.rows[0].units).some(([id,r])=>CARDS[id]?.legendary&&r.casts?.[0]>0)],
@@ -95,7 +95,7 @@ export function challengeOptions(faction,tier,top,house=RIVALS[tier]){
   if(!Number.isInteger(tier)||tier<0||tier>unlockedTier(top))throw Error('Win the previous battle first.');
   const {seed}=encounter(tier,house);
   const {difficulty,edge}=AI_TIERS[tier];
-  return {faction,teamSize:1,frontier:true,opponentFaction:house,difficulty,edge,seed};
+  return {faction,teamSize:1,frontier:true,opponentFaction:house,difficulty,edge,seed,direct:true};
 }
 export function validChallenge(s){
   const m=s.muster,i=m.campaign;
@@ -177,6 +177,9 @@ export const waveAt=(m,wave)=>wave*WAVE-head(m);
 export const waveOf=(m,tick=m.tick)=>Math.floor((tick+head(m))/WAVE);
 export const ticksToWave=m=>WAVE-(m.tick+head(m))%WAVE;
 export const BRIDGE_GUNS=20*60*10;
+// Direct Strike battles are decided by the armies. The guns only end a
+// stalemate that would otherwise never stop.
+export const gunsAt=m=>m.direct?30*60*10:BRIDGE_GUNS;
 // The guns use the same owner and payday as bridge income. Contested
 // ground or an enemy stepping onto an owned bridge cancels the shot.
 export function bombard(s,owner,hurt,effect){

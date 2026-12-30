@@ -129,7 +129,7 @@ const strikeTime=step=>step<7?step*.44/7:.44+(step-7)*.56/9;
 export function canvasFigures(compact=false,livery){
   const poses=new Map(),models=new Map(),limit=360;
   const temp=document.createElement('canvas');
-  temp.width=144;temp.height=120;
+  temp.width=158;temp.height=126;
   const paint=miniature(temp);
   let hero,paintHero,lastTime,renders=0;
   return (ctx,spec,unit,p,scale,time,reduced)=>{
@@ -202,7 +202,7 @@ export function canvasFigures(compact=false,livery){
       livery?.dressFighter(model,dye);
       if(advanced&&!hero){
         hero=document.createElement('canvas');
-        hero.width=176;hero.height=156;
+        hero.width=194;hero.height=162;
         paintHero=miniature(hero);
       }
       const phase=attacking?strikeTime(step)*tau:reaction?0:step*tau/frames;

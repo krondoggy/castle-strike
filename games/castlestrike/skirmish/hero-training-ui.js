@@ -1,3 +1,4 @@
+import { heroesOf } from './hero-roster.js';
 import { CARDS } from './armies.js';
 import { portrait } from './cards.js';
 import { fighterKit,laneUltimate,readyTier } from './evolution.js';
@@ -81,17 +82,21 @@ export function initHeroTraining({order,openTalents,notify,audio,match}){
     '<div class="tray-auto" hidden></div>';
   const [pick,call,auto]=tray.children;
   const title=pick.querySelector('header b'),row=pick.querySelector('.tray-row'),detail=pick.querySelector('.tray-detail');
-  post.append(button,tray);
+  // Portraits of the other heroes. Tap one to manage it instead.
+  const mates=document.createElement('div');
+  mates.id='hero-mates';mates.setAttribute('role','group');mates.setAttribute('aria-label','Your other heroes');
+  post.append(button,mates,tray);
   document.getElementById('field').append(post);
   document.getElementById('arena').append(panel);
   const face=button.firstChild,track=button.querySelector('.xp-track'),gain=button.lastChild;
   const rows=panel.querySelector('.learn-rows'),talents=panel.lastChild;
-  let current,previous,id,stamp,shownXp;
+  let current,previous,id,stamp,shownXp,held=null,matesKey;
+  const levels=new Map();
   // The tray opens by itself for every new point. On a phone it would hide
   // the formation grid, so there it waits behind the level-up button.
   const narrow=matchMedia('(max-width:950px),(max-height:530px)');
   let wanted=null,editing,list=[],focus=-1,trayStamp,autoStamp,openedAt=0,casts=null;
-  const hint='Cast automatically in battle, and by you in duels.';
+  const hint='Cast automatically in battle.';
   function describe(i){
     focus=i;
     const o=list[i];
@@ -101,7 +106,8 @@ export function initHeroTraining({order,openTalents,notify,audio,match}){
   function take(i){
     const o=list[i];
     if(!o?.ready)return false;
-    if(!order('learn',{tier:o.tier,choice:o.choice}))return false;
+    if(!order('learn',{tier:o.tier,choice:o.choice,id}))return false;
+    held=null;
     audio.play('upgrade');
     return true;
   }
@@ -116,11 +122,12 @@ export function initHeroTraining({order,openTalents,notify,audio,match}){
     pick.hidden=!open;
     const talent=!bank&&tier>=0;
     call.hidden=open||!bank&&!talent;
-    const key=[id,x.level,bank,tier,...ranks(l),...(l.build||[])].join('/');
+    const crew=heroesOf(s.muster.leaders[0]).length;
+    const key=[crew,id,x.level,bank,tier,...ranks(l),...(l.build||[])].join('/');
     if(key!==trayStamp){
       trayStamp=key;
       list=bank?offers(l):[];
-      title.innerHTML='<em>Level '+x.level+'</em> Choose '+(bank>1?bank+' abilities':'an ability');
+      title.innerHTML='<em>'+(crew>1?CARDS[id].name:'Level '+x.level)+'</em> Choose '+(bank>1?bank+' abilities':'an ability');
       row.innerHTML=list.map((o,i)=>'<button type="button" data-pick="'+i+'"'+(o.ready?'':' aria-disabled="true"')+
         (o.ultimate?' class="ultimate"':'')+' aria-keyshortcuts="'+o.key+'" aria-label="'+(o.rank?'Upgrade ':'Learn ')+o.name+'">'+
         o.icon+'<kbd>'+o.key+'</kbd>'+(o.ready?'<i class="plus" aria-hidden="true">+</i>':'')+
@@ -147,7 +154,7 @@ export function initHeroTraining({order,openTalents,notify,audio,match}){
         (ult?item('r',rune(laneUltimate(id,l.build)),laneUltimate(id,l.build).name):'')+'<small>Auto</small>';
       auto.dataset.hint='Your hero casts these by itself in battle. You cast them in duels.';
     }
-    const hero=s.units.find(u=>u.commander===0&&u.heroStage&&u.hp>0&&!u.summonedBy);
+    const hero=s.units.find(u=>u.commander===0&&u.unitId===id&&u.heroStage&&u.hp>0&&!u.summonedBy);
     auto.classList.toggle('away',!hero);
     const next={hero:hero?.id};
     for(const node of auto.querySelectorAll('[data-spell]')){
@@ -168,8 +175,34 @@ export function initHeroTraining({order,openTalents,notify,audio,match}){
   function close(){
     panel.hidden=true;button.setAttribute('aria-expanded','false');
   }
+  // Show the hero the player picked, or else one with a point to spend.
+  function shown(team){
+    const now=team.find(h=>h.heroChoice===held)||team.find(h=>h.heroChoice===id);
+    return now&&(held||points(now)||!team.some(points))?now:team.find(points)||team[0];
+  }
+  function drawMates(team,l){
+    const others=team.filter(h=>h!==l);
+    mates.hidden=!others.length;
+    const key=others.map(h=>[h.heroChoice,xpProgress(h).level,points(h)].join(':')).join('/');
+    if(key===matesKey)return;
+    matesKey=key;
+    mates.innerHTML=others.map(h=>{
+      const {level}=xpProgress(h),bank=points(h),name=CARDS[h.heroChoice].name;
+      return '<button type="button" data-mate="'+h.heroChoice+'"'+(bank?' class="can-learn"':'')+' aria-label="'+name+' · Level '+level+
+        (bank?' · '+bank+' spell point'+(bank===1?'':'s'):'')+'"><span class="hero-face">'+portrait(h.heroChoice)+'</span><b>'+level+'</b><strong>'+(bank?'+'+bank:'')+'</strong></button>';
+    }).join('');
+  }
   function refresh(s){
-    const l=s.muster.leaders[0];
+    const leader=s.muster.leaders[0],team=heroesOf(leader);
+    if(current!==s.muster.seed){levels.clear();held=null;}
+    for(const h of team){
+      const {level}=xpProgress(h),seen=levels.get(h.heroChoice);
+      levels.set(h.heroChoice,level);
+      if(!seen||level<=seen||h.heroChoice===id)continue;
+      held=null;audio.play('upgrade');
+      notify(CARDS[h.heroChoice].name+' reached level '+level+' · Choose an ability');
+    }
+    const l=shown(team)||leader;
     if(l.heroXp===undefined||s.muster.interlude||s.status!=='playing'){
       close();hideTray();previous=stamp=current=null;
       return;
@@ -208,6 +241,7 @@ export function initHeroTraining({order,openTalents,notify,audio,match}){
       track.style.setProperty('--xp',percent(x));
     }
     drawTray(s,l,x,bank,tier);
+    drawMates(team,l);
     if(panel.hidden)return;
     if(shownXp!==l.heroXp){
       shownXp=l.heroXp;
@@ -225,6 +259,11 @@ export function initHeroTraining({order,openTalents,notify,audio,match}){
   function burst(){
     button.classList.remove('leveled');void button.offsetWidth;button.classList.add('leveled');
   }
+  mates.onclick=e=>{
+    const mate=e.target.closest('[data-mate]');
+    if(!mate)return;
+    held=mate.dataset.mate;refresh(match());
+  };
   pick.querySelector('.tray-later').onclick=()=>{wanted=false;refresh(match());};
   call.onclick=()=>{
     if(call.dataset.talent)return openTalents(id);
@@ -259,7 +298,7 @@ export function initHeroTraining({order,openTalents,notify,audio,match}){
     if(post.hidden)return false;
     if(e.code==='KeyH'){
       if(!panel.hidden)close();
-      else if(points(match().muster.leaders[0])){wanted=pick.hidden;refresh(match());}
+      else if(points(shown(heroesOf(match().muster.leaders[0])))){wanted=pick.hidden;refresh(match());}
       else button.click();
       return true;
     }
@@ -275,7 +314,8 @@ export function initHeroTraining({order,openTalents,notify,audio,match}){
   rows.onclick=e=>{
     const option=e.target.closest('button');
     if(!option||option.disabled)return;
-    if(order('learn',{tier:+option.dataset.learn,choice:+option.dataset.spell})){
+    if(order('learn',{tier:+option.dataset.learn,choice:+option.dataset.spell,id})){
+      held=null;
       audio.play('upgrade');
       if(!previous?.bank)close();
     }

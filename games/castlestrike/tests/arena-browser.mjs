@@ -103,8 +103,8 @@ try{
   await a.waitForFunction(()=>/Waiting for Briar/.test(document.querySelector('#pregame-names').textContent));
   if(process.env.SHOTS)await a.screenshot({path:process.env.SHOTS+'/pregame-waiting.png'});
   await a.click('#keep');
-  await a.click('[data-hire="gold"]');
-  assert.deepEqual(await a.evaluate(()=>[castleStrike.state.muster.tick,castleStrike.state.muster.leaders[0].peasants.length]),[0,0]);
+  await a.click('#build-mine');
+  assert.deepEqual(await a.evaluate(()=>[castleStrike.state.muster.tick,castleStrike.state.muster.leaders[0].goldMines]),[0,0]);
   await a.click('#keep-panel .close');
   await b.click('#pregame-start');
   await Promise.all([a,b].map(p=>p.waitForFunction(()=>window.castleStrike?.game?.friendly&&castleStrike.state.muster.tick>0)));
@@ -189,17 +189,18 @@ try{
   // The server draws both factions, and they always differ.
   const drawn=await Promise.all([a,b].map(p=>p.evaluate(()=>castleStrike.state.faction)));
   assert.notEqual(drawn[0],drawn[1]);
-  for(const [player,job] of [[a,'gold'],[b,'lumber']]){
+  for(const [player,button] of [[a,'#build-mine'],[b,'#upgrade-keep']]){
     assert.equal(await player.evaluate(()=>castleStrike.state.muster.teamSize),2);
     assert.ok(await player.isHidden('#speed'));
     assert.ok(await player.isHidden('#pause'));
     await player.click('#keep');
-    await player.click('[data-hire="'+job+'"]');
-    await player.waitForFunction(j=>castleStrike.state.muster.leaders[0].peasants[0]?.job===j,job);
-    await player.click('#keep-panel .close');
+    if(player===b)await player.click('#keep-page');
+    await player.click(button);
+    // Starting a Keep upgrade closes the panel by itself.
+    if(player===a)await player.click('#keep-panel .close');
   }
-  await a.waitForFunction(()=>castleStrike.state.muster.leaders[3].peasants[0]?.job==='lumber');
-  await b.waitForFunction(()=>castleStrike.state.muster.leaders[3].peasants[0]?.job==='gold');
+  await a.waitForFunction(()=>castleStrike.state.muster.leaders[3].keepAt);
+  await b.waitForFunction(()=>castleStrike.state.muster.leaders[3].goldMines===1);
   const recruit=await a.evaluate(()=>document.querySelector('#roster [data-unit]').dataset.unit);
   await a.click('#roster [data-unit="'+recruit+'"]');
   await a.waitForFunction(()=>!castleStrike.battlefield.cameraTarget);
@@ -208,7 +209,7 @@ try{
   await b.waitForFunction(id=>castleStrike.state.muster.leaders[3].slots.some(unit=>unit?.id===id),recruit);
   await b.reload();
   await playing(b);
-  assert.equal(await b.evaluate(()=>castleStrike.state.muster.leaders[0].peasants[0].job),'lumber');
+  assert.ok(await b.evaluate(()=>{const l=castleStrike.state.muster.leaders[0];return l.keepAt||l.keep===2;}));
   assert.equal(await a.evaluate(key=>localStorage.getItem(key),FRONTIER_KEY),null);
   console.log('Orders reached the opposite camp and survived a reload.');
   await b.click('#home');

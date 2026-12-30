@@ -1,16 +1,18 @@
-import { EDGE_THINK, EDGE_INCOME } from './ai-tiers.js';
+import { EDGE_THINK, EDGE_INCOME, DIRECT_BONUS } from './ai-tiers.js';
 import { validHeroLeader, validHeroUnit, planHero, deployHero, castUltimate } from './heroes.js';
 import { battleCue } from './battle-cues.js';
 import { formUp, validLayout } from './field-orders.js';
 import { advanceFormation, validLibrary } from './formation-library.js';
-import { ROSTERS, HERO_OPTIONS } from './armies.js';
+import { ROSTERS, HERO_OPTIONS, enlisted } from './armies.js';
+import { MERCS } from '../src/mercenaries.js';
 import { createDuel, stepDuel, duelOrder, validateDuel } from './duel-combat.js';
+import { heroesOf, heroBearer, ownHero } from './hero-roster.js';
 import { draftHero, seatHero, validDraft } from './hero-draft.js';
 import { autoCast, castAlternate, validLaneSpells } from './lane-spells.js';
 import { learn, trainBot, validBuild, activeBuild, trainHero, refreshHero } from './evolution.js';
 import { training, validTraining, hasUltimate, awardExperience, heroLevel } from './lane-training.js';
 import { chooseReward, rewardTick, rotationReward, validRewards } from './duel-rewards.js';
-import { WAVE, waveAt, waveOf, ticksToWave, BRIDGE_GUNS, bombard, validChallenge, validRequest, requestAlly } from './campaign.js';
+import { WAVE, waveAt, waveOf, ticksToWave, gunsAt, bombard, validChallenge, validRequest, requestAlly } from './campaign.js';
 import { fallen as feedEngines, raise, validLegends } from './legendary-siege.js';
 import { tradition, TRADITIONS, validTradition, combatTradition, marchShield, SANCTUARY, FEAST } from './traditions.js';
 import { commandAI, heroFor, planOrders, playerLeads } from './commanders.js';
@@ -20,6 +22,7 @@ import { synergyHits, synergyDeath, growThickets, validSynergies } from './syner
 import { veteran, validPath, veteranStats, modifyHits } from './veterans.js';
 import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCrew, gather, output, beforeMarch, opening, KEEP_WOOD, industryCost, spendableGold, PEASANT_COST } from './frontier.js';
 import { HOUSE_COST, MAX_HOUSES, population, populationLimit, populationMessage } from './frontier.js';
+import { START_GOLD, DIRECT_KEEP_COST, KEEP_TICKS, heroCost, heroBlock, TROOP_LIFE, TOWER_BOUNTY, foundDirect, TOWER_CRYSTALS, crystalRefund, summonWait, hireBlock, crystalsAt, giveCrystals, hired, isDirect, directIncome, trickle, buildMine, validDirect } from './direct.js';
 import { createLedger, validateLedger, fighterRecord, armyInfo, valueOf } from './ledger.js';
 import { planMarch } from './march.js';
 import { advanceGates, WALL_SETBACK } from '../src/gates.js';
@@ -29,9 +32,9 @@ import { scheduleObjective, resolveObjective, routeFlanks, shrineBoost, mineInco
 import { fittedProfile, refit, validEquipment, validKit, workSiege } from './siege-workshop.js';
 import { LESSONS, LESSON_DELAY, MAX_SKILL, costOf, castSpecial } from './specials.js';
 import { createGame, restoreGame } from '../src/engine.js';
-import { COSTS, TECH, newForge, forgeLevel, nextResearch } from './forge.js';
+import { COSTS, TECH, newForge, forgeLevel, forgeBlock, nextResearch } from './forge.js';
 import { UNIT_MAP } from '../src/data.js';
-import { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered, pack, profile, HARVEST, VOW } from './armies.js';
+import { FACTION, TROOPS, SHIELD_SECONDS, cardsOf, front, price, unlock, covered, pack, profile, HARVEST, VOW } from './armies.js';
 export { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered } from './armies.js';
 
 export const KEY = 'castle-strike-teams-v1';
@@ -41,17 +44,23 @@ export const PICK_TICKS=200;
 // The duelists a player controls. The AI plays every other hero.
 export const duelists=m=>m.away?m.humans.filter(i=>playerLeads(m,i)):m.humans;
 export const isDuelWave=n=>n>=20&&n%10===0;
+// Whether this battle stops for a bridge duel at a wave.
+export const duelAt=(m,wave)=>!!m.heroDraft&&!m.practice&&!m.direct&&isDuelWave(wave);
 const MAX_COMMANDS = 25000;
 import { FIELD, TOWER_Z, KEEP_X, OUTER_X, INNER_X, WALLED_INNER_X, MINES, position, CAPACITY, TEAM_LIMIT, RANKS, FILES, isSlot, direction, deploymentOrder, oldSlot, LEGACY_CAPACITY, legacyCenterOf, pointOf, setPoint, fits, validPoint, canSwap } from './board.js';
 export { KEEP_X, OUTER_X, INNER_X, MINES, position, CAMPS, previewPosition, FILE_SPACING, ROW_SPACING, direction } from './board.js';
 export const KEEP_COST=[0,320,540];
+export const keepCost=l=>(isDirect(l)?DIRECT_KEEP_COST:KEEP_COST)[l.keep];
 export const keepName=tier=>'Keep '+['','I','II','III'][tier];
 export const SIDES = ['player','enemy'];
 export const COLORS = ['#59c6ff','#81edc6','#c997ff','#ff6460','#ffaf59','#ff81ad'];
 export const NAMES = ['You','Rowan','Vale','Magnus','Rook','Ash'];
-export const upgrade = p => Math.ceil(price(p.id)*(p.rank===1?.7:1));
+// Rules are the commander or the muster, whichever is at hand.
+export const upgrade = (p,rules) => Math.ceil(price(p.id,rules)*(p.rank===1?.7:1));
 export const spent = valueOf;
-export const refund = (s,p) => Math.floor(spent(p)*(beforeMarch(s)?1:.75));
+// Under Direct Strike rules a troop that has never marched sells for its full price.
+export const fullRefund = (s,p) => s.muster?.direct?!p.service:beforeMarch(s);
+export const refund = (s,p) => Math.floor(spent(p,s.muster)*(fullRefund(s,p)?1:.75));
 export const factionOf = (s,i) => s.muster.leaders[i].faction;
 export const side = i => i<3?'player':'enemy';
 // Keep seat IDs stable for formations, colors, combat records and old saves.
@@ -60,13 +69,15 @@ export const teamSize = s => s.muster?.teamSize ?? 3;
 export const activeSeats = s => [0,1,2,3,4,5].filter(i=>i%3<teamSize(s));
 const validSeats=(size,humans)=>[1,2,3].includes(size)&&Array.isArray(humans)&&humans.includes(0)&&
   humans.length===new Set(humans).size&&humans.every(i=>Number.isInteger(i)&&i>=0&&i<6&&i%3<size);
-function layout(old=false,towerZ=TOWER_Z,gates=false){
+function layout(old=false,towerZ=TOWER_Z,gates=false,direct=false){
   return SIDES.flatMap((team,k)=>{
     const building=(kind,suffix,x,z,hp)=>({
       id:team+'-'+kind+suffix,team,kind,x:k?x:-x,z,hp,maxHp:hp,cooldown:0,nextAttackAt:0,attackPose:null,
     });
     // Keep the original IDs so in-flight attacks and saved targets stay valid.
     const towers=(suffix,x)=>[-7,7].map(id=>building('tower',suffix+id,x,Math.sign(id)*towerZ,2200));
+    // Twice Direct Strike's 4000 and 1200, like the troops.
+    if(direct)return [building('castle','',KEEP_X,0,8000),building('tower','',OUTER_X,0,2400)];
     return [
       building('castle','',old?66:KEEP_X,0,9200),
       ...towers('-',old?31:OUTER_X),
@@ -90,10 +101,21 @@ export function turnsUntil(s,i=0){
 }
 export const timeToTurn = (s,i=0) => (s.status==='preparation'?0:timeToWave(s))+turnsUntil(s,i)*WAVE/10;
 export const timeToPay = s => (100-s.muster.tick%100)/10;
+function crossingTeams(s){
+  const here={player:false,enemy:false};
+  for(const u of s.units)if(u.hp>0&&Math.abs(u.x)<8&&Math.abs(u.z)<FIELD.bridgeZ)here[u.team]=true;
+  return here;
+}
 // Use live positions for both the simulation and the UI. A summoned troop
 // can contest the bridge, but only regular troops contribute capture strength.
 export function bridgeState(s) {
   const edge=s.muster?.gates?FIELD.bridgeX:8;
+  if(s.muster?.direct){
+    // Standing alone at the crossing takes it. It stays yours until the
+    // enemy stands there alone.
+    const here=crossingTeams(s),dir=Number(here.player)-Number(here.enemy);
+    return {contested:here.player&&here.enemy,pressure:dir===Math.sign(s.control)?0:dir,owner:Math.sign(s.control)};
+  }
   let side=0,pressure=0;
   for(const u of s.units){
     if(u.hp<=0||Math.abs(u.x)>=edge||Math.abs(u.z)>=FIELD.bridgeZ)continue;
@@ -107,9 +129,11 @@ export function bridgeState(s) {
   const held=Math.abs(s.control)>.7?Math.sign(s.control):0;
   return {contested:false,pressure,owner:!side||side===held?held:0};
 }
+const isHero=id=>!!UNIT_MAP[id].hero;
 export function earnings(s,i,owner=bridgeState(s).owner) {
   if(i%3>=teamSize(s))return 0;
   const l=s.muster.leaders[i];
+  if(isDirect(l))return directIncome(l,owner===direction(i),isHero);
   const base=s.muster.frontier?output(l,'gold'):40+l.mines.reduce((n,lv,j)=>n+lv*MINES[j].bonus,0);
   return base+(owner===direction(i)?4:0)+mineIncome(s.muster,side(i));
 }
@@ -132,7 +156,9 @@ export function factionsFor(faction,seed,allies=[],opponentFaction,rivals=[]){
   const friendly=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:pick());
   return [faction,...friendly,...east.map(f=>FACTION.includes(f)?f:pick())];
 }
-function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining) {
+function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining,direct=false) {
+  if(direct&&frontier)gates=strongholds=objectives=false;
+  else direct=false;
   if(!validSeats(size,humans))throw Error('Choose valid teams and human seats.');
   if(opponentFaction!==undefined&&!FACTION.includes(opponentFaction))throw Error('Choose an opposing faction.');
   if(!EDGE_THINK[edge])throw Error('Choose a valid AI tier.');
@@ -145,9 +171,10 @@ function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDra
   const factions=factionsFor(s.faction,s.seed,picks,opponentFaction,foes);
   s.enemyFaction=factions[3];
   s.roster=[]; s.enemyRoster=[]; s.supply=0;
-  s.gold=s.enemy.gold=300;
+  const purse=direct?START_GOLD:300;
+  s.gold=s.enemy.gold=purse;
   s.muster={version:9,teamSize:size,humans:[...humans],picks,seed:s.seed,tick:0,log:[],
-    leaders:factions.map(faction=>({faction,gold:300,keep:1,mines:[0,0],forge:newForge(),skills:{},slots:Array(CAPACITY).fill(null),sent:0,plan:0,aiAt:0}))};
+    leaders:factions.map(faction=>({faction,gold:purse,keep:1,mines:[0,0],forge:newForge(),skills:{},slots:Array(CAPACITY).fill(null),sent:0,plan:0,aiAt:0}))};
   if(edge)s.muster.edge=edge;
   if(foes.some(Boolean))s.muster.rivals=foes;
   if(frontier){
@@ -172,8 +199,12 @@ function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDra
     if(quickStart)s.muster.quickStart=true;
     s.status='playing';
     s.muster.leaders.forEach(foundKeep);
+    if(direct){
+      s.muster.direct=true;
+      s.muster.leaders.forEach(foundDirect);
+    }
   }
-  s.structures=fitDefenses(layout(false,TOWER_Z,s.muster.gates),s.muster.forts);
+  s.structures=fitDefenses(layout(false,TOWER_Z,s.muster.gates,s.muster.direct),s.muster.forts);
 }
 
 function migrate(s,check){
@@ -297,6 +328,7 @@ function validate(s) {
   check(validChallenge(s));
   check(m.edge===undefined||Number.isInteger(m.edge)&&m.edge>0&&m.edge<EDGE_THINK.length);
   check(m.frontier===undefined||m.frontier===true);
+  check(m.direct===undefined||m.direct===true&&m.frontier&&!m.gates&&!m.objectives&&!m.duels&&!m.interlude);
   check(m.timedStart===undefined||m.frontier&&m.timedStart===true);
   check(m.quickStart===undefined||m.quickStart===true&&m.timedStart);
   // Old saves waiting for a manual start enter the new opening. Matches
@@ -316,7 +348,7 @@ function validate(s) {
   check(m.heroDraft===undefined||m.frontier&&m.heroDraft===true);
   check(m.oneHero===undefined||m.oneHero===true&&m.heroDraft);
   if(m.oneHero){
-    const heroes=s.units.filter(u=>u.hero&&!u.summonedBy&&u.hp>0).map(u=>u.commander);
+    const heroes=s.units.filter(u=>u.hero&&!u.summonedBy&&u.hp>0).map(u=>u.commander+(m.direct?u.unitId:''));
     check(new Set(heroes).size===heroes.length);
   }
   check(m.evolution===undefined||m.evolution===true&&m.heroDraft);
@@ -330,13 +362,15 @@ function validate(s) {
   check(validSynergies(s));
   for(const l of m.leaders){
     check(l.slots.every(orderOK)&&orderOK(l.heroReserve)&&(!l.lastMarch||l.lastMarch.troops.every(orderOK)));
-    check(l.build===undefined||m.evolution&&l.heroChoice&&validBuild(l.build,s.wave,l));
-    check(validTraining(s,l));
-    if(m.evolution&&!m.practice)check(l.heroTalents===undefined);
+    for(const h of [l,...(Array.isArray(l.heroes)?l.heroes:[])]){
+      check(h.build===undefined||m.evolution&&h.heroChoice&&validBuild(h.build,s.wave,h));
+      check(validTraining(s,h));
+      if(m.evolution&&!m.practice)check(h.heroTalents===undefined);
+    }
   }
   for(const u of s.units)if(u.build!==undefined){
-    const b=m.leaders[u.commander]?.build;
-    check(m.evolution&&u.heroStage&&b&&validBuild(u.build,s.wave,m.leaders[u.commander])&&u.build.every((n,j)=>!n||n===b[j]));
+    const h=heroBearer(m.leaders[u.commander],u.unitId),b=h?.build;
+    check(m.evolution&&u.heroStage&&b&&validBuild(u.build,s.wave,h)&&u.build.every((n,j)=>!n||n===b[j]));
   }
   if(m.breakTicks!==undefined)check(m.heroDraft&&int(m.breakTicks,1000000)&&s.wave>=5);
   if(m.interlude!==undefined){
@@ -367,25 +401,29 @@ function validate(s) {
     check(validTradition(l,m.frontier&&i%3<m.teamSize));
     check(validHeroLeader(l,m.frontier&&i%3<m.teamSize));
     check(validDraft(s,l,i));
+    for(const h of l.heroes||[])check(validHeroLeader({...h,keep:l.keep,sent:l.sent},true));
     check(m.frontier?validKeep(l,m.tick):l.peasants===undefined&&l.lumber===undefined&&l.industry===undefined&&l.houses===undefined);
+    if(m.direct)l.crystals??=0;
+    check(validDirect(m,l));
     check(l.skills && typeof l.skills==='object' && !Array.isArray(l.skills));
     for(const [id,tier] of Object.entries(l.skills))check(ROSTERS[l.faction].some(t=>t.id===id&&!t.legendary&&
-      (!t.hero||!m.heroDraft||id===l.heroChoice))&&int(tier,MAX_SKILL));
+      (m.direct?!t.hero&&cardsOf(m)[id].upgrade.tier<=l.keep:!t.hero||!m.heroDraft||!!heroBearer(l,id)))&&int(tier,m.direct?1:MAX_SKILL));
     check(l.forge && !Array.isArray(l.forge) && TECH.every(t=>int(l.forge[t.id],COSTS.length)));
     const marchLimit=CAPACITY+Number(!!l.heroChoice);
     check(int(l.gold,99999)&&int(l.sent,s.wave*marchLimit)&&int(l.plan,10000)&&int(l.aiAt,m.tick+100));
-    check((l.keep>=2||!forgeLevel(l.forge))&&(l.keep>=3||!Object.keys(l.skills).length));
+    check(m.direct?TECH.every(t=>l.forge[t.id]<=2*l.keep):
+      (l.keep>=2||!forgeLevel(l.forge))&&(l.keep>=3||!Object.keys(l.skills).length));
     if(l.lastMarch!==undefined){
       const report=l.lastMarch;
       check(report?.tradition===undefined||report.tradition===l.tradition);
       check(report&&int(report.wave,s.wave)&&report.wave>0&&(report.wave-1)%m.teamSize===i%3);
       check(Array.isArray(report.troops)&&report.troops.length<=marchLimit&&report.troops.length<=l.sent);
-      for(const p of report.troops)check(p&&int(p.rank,3)&&p.rank>0&&ROSTERS[l.faction].some(d=>d.id===p.id)&&
+      for(const p of report.troops)check(p&&int(p.rank,3)&&p.rank>0&&enlisted(l.faction,p.id,m.direct)&&
         (p.tier===undefined||int(p.tier,l.skills[p.id]||0)));
     }
-    check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=1);
-    for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&ROSTERS[l.faction].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0&&
-      (p.id===l.heroChoice||unlock(UNIT_MAP[p.id])<=l.keep)&&validPath(p));
+    check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=Math.max(1,heroesOf(l).length));
+    for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&enlisted(l.faction,p.id,m.direct)&&int(p.rank,3)&&p.rank>0&&
+      (!!heroBearer(l,p.id)||unlock(cardsOf(m)[p.id])<=l.keep)&&validPath(p));
     check(validLegends(s,i));
     for(const p of [...l.slots,...(l.lastMarch?.troops||[])])if(p?.siegeKit!==undefined)check(m.strongholds&&validKit(p.id,p.siegeKit));
     check(validRequest(m,i));
@@ -399,9 +437,10 @@ function validate(s) {
   check(s.gold===m.leaders[0].gold&&s.enemy.gold===m.leaders[3].gold);
   validateLedger(s,check);
   for(const u of s.units)check(validPath(u)&&int(u.commander,5)&&u.commander%3<m.teamSize&&int(u.specialLevel,MAX_SKILL)&&
-    validHeroUnit(u,m.leaders[u.commander],m)&&validLaneSpells(m,u)&&
-    (!m.heroDraft||!u.hero||u.unitId===m.leaders[u.commander].heroChoice)&&
-    u.specialLevel<=(m.leaders[u.commander].skills[u.unitId]||0)&&(!u.summonedBy||!u.specialLevel)&&
+    validHeroUnit(u,heroBearer(m.leaders[u.commander],u.unitId)||m.leaders[u.commander],m)&&validLaneSpells(m,u)&&
+    (!m.heroDraft||!u.hero||!!heroBearer(m.leaders[u.commander],u.unitId))&&
+    u.specialLevel<=(m.direct?0:m.leaders[u.commander].skills[u.unitId]||0)&&
+    (u.upgraded===undefined||u.upgraded===true&&m.direct&&!!m.leaders[u.commander].skills[u.unitId])&&(!u.summonedBy||!u.specialLevel)&&
     (u.tradition===undefined||!u.summonedBy&&u.tradition===m.leaders[u.commander].tradition&&
       u.tradition===TRADITIONS[m.leaders[u.commander].faction][0].id)&&
     Number.isFinite(u.specialReady)&&u.specialReady>=0&&u.specialReady<=s.time+12&&
@@ -420,7 +459,7 @@ function attach({state:s,spawn,teamLimit}) {
   const ledger=createLedger(s);
   // Only two engines react to casualties. Rebuild this tiny index on
   // resume and keep it current as engines march and die.
-  const eatsFallen=u=>u.unitId==='archon'||u.unitId==='titan';
+  const eatsFallen=u=>u.unitId==='archon'||u.unitId==='gorger'||u.unitId==='titan';
   const watchers=new Set(s.units.filter(eatsFallen));
   const updateFunds=()=>{s.gold=leaders[0].gold;s.enemy.gold=leaders[3].gold;};
   function act(i,cmd){
@@ -441,7 +480,14 @@ function attach({state:s,spawn,teamLimit}) {
     const shortfall=cost=>no(cost<=leader.gold?'Keep '+PEASANT_COST+' gold for your first peasant.':
       'Need '+(cost-budget)+' more gold.');
     if(type==='hero'&&m.heroDraft){
+      const cost=m.direct&&!m.practice?heroCost(leader):0;
+      if(m.direct&&leader.heroChoice){
+        const block=heroBlock(leader);
+        if(block)return no(block);
+      }
+      if(cost>budget)return shortfall(cost);
       const result=draftHero(s,i,cmd);
+      if(result.ok&&cost){pay(cost);ledger.invest(i,cmd.id,cost);}
       if(result.ok&&m.interlude&&active.every(j=>leaders[j].heroChoice))delete m.interlude;
       return result;
     }
@@ -460,6 +506,10 @@ function attach({state:s,spawn,teamLimit}) {
       if(choice.id==='plunder')leader.plunder=0;
       if(choice.id==='tithe')leader.souls=0;
       return success(choice.name+' adopted');
+    }
+    if(m.direct){
+      if(type==='mine')return buildMine(leader,m.tick,pay);
+      if(['house','industry','hire','assign','refundPeasant','dismissPeasant'].includes(type))return no('Gold arrives on its own. Build gold mines for more.');
     }
     if(type==='house'&&m.frontier){
       if(leader.houses>=MAX_HOUSES)return no('All houses built.');
@@ -482,9 +532,14 @@ function attach({state:s,spawn,teamLimit}) {
       return success((job==='gold'?'Mine':'Sawmill')+' upgraded to rank '+rank);
     }
     if(type==='keep'){
-      const cost=KEEP_COST[leader.keep];
+      const cost=keepCost(leader);
       if(!cost)return no('Keep already at maximum tier.');
+      if(leader.keepAt!==undefined)return no(keepName(leader.keep+1)+' is already being built.');
       if(cost>budget)return shortfall(cost);
+      if(m.direct){
+        pay(cost);leader.keepAt=m.tick+KEEP_TICKS;
+        return success(keepName(leader.keep+1)+' ready in '+KEEP_TICKS/10+'s');
+      }
       if(m.frontier){
         const wood=KEEP_WOOD[leader.keep];
         if(wood>leader.lumber)return no('Need '+(wood-leader.lumber)+' more lumber.');
@@ -493,6 +548,16 @@ function attach({state:s,spawn,teamLimit}) {
       pay(cost);leader.keep++;
       improveCastle(s,side(i),leader.keep);
       return success(keepName(leader.keep)+' complete · '+(leader.keep===2?'Armory':'Academy')+' opened');
+    }
+    if(type==='skill'&&m.direct){
+      const {id}=cmd,card=typeof id==='string'?cardsOf(m)[id]:null,lesson=card?.upgrade;
+      if(!lesson||card.faction!==leader.faction)return no('This troop has no upgrade.');
+      if(leader.skills[id])return no(lesson.name+' is already learned.');
+      if(leader.keep<lesson.tier)return no(lesson.name+' requires '+keepName(lesson.tier)+'.');
+      if(!slots.some(p=>p?.id===id))return no('Recruit this troop first.');
+      if(lesson.cost>budget)return shortfall(lesson.cost);
+      pay(lesson.cost);ledger.invest(i,id,lesson.cost);leader.skills[id]=1;
+      return success(lesson.name+' ready for your next march');
     }
     if(type==='skill'){
       if(leader.keep<3)return no('Upgrade to Keep III to open the Academy.');
@@ -505,11 +570,12 @@ function attach({state:s,spawn,teamLimit}) {
       return success(LESSONS[id][tier].name+' learned for your next march');
     }
     if(type==='forge'){
-      if(leader.keep<2)return no('Upgrade to Keep II to open the Armory.');
+      if(leader.keep<2&&!m.direct)return no('Upgrade to Keep II to open the Armory.');
       const tech=TECH.find(t=>t.id===cmd.tech);
       if(!tech)return no('Choose an upgrade.');
       const tier=leader.forge[tech.id],cost=COSTS[tier];
       if(cost===undefined)return no('Already at maximum level.');
+      if(forgeBlock(leader,tech.id))return no('Requires '+keepName(leader.keep+1)+'.');
       if(cost>budget)return shortfall(cost);
       pay(cost);
       leader.forge[tech.id]++;
@@ -534,20 +600,25 @@ function attach({state:s,spawn,teamLimit}) {
     if(!isSlot(slot))return no('Select a spot in your formation.');
     const unit=slots[slot];
     if(type==='recruit'){
-      const def=(m.frontier?ROSTERS:TROOPS)[factionOf(s,i)].find(u=>u.id===cmd.id);
+      const known=typeof cmd.id==='string'&&(m.frontier?enlisted(factionOf(s,i),cmd.id,m.direct):TROOPS[factionOf(s,i)].some(u=>u.id===cmd.id)),def=known&&cardsOf(m)[cmd.id];
       if(!def||unit)return no('Choose an open spot.');
       if(cmd.siegeKit!==undefined&&(!m.strongholds||!validKit(def.id,cmd.siegeKit)))return no('Choose siege equipment.');
-      if(def.hero&&(m.heroDraft||def.baseHero))return no('Choose your free hero after wave 5.');
+      if(def.hero&&(m.heroDraft||def.baseHero))return no(m.direct?'Choose your hero from its card.':'Choose your free hero after wave 5.');
       if(unlock(def)>leader.keep)return no('Requires '+keepName(unlock(def))+'.');
       if(def.hero&&slots.some(p=>p&&UNIT_MAP[p.id].hero))return no('One hero per commander.');
       if(def.legendary&&slots.some(p=>p?.id===def.id))return no('One legendary engine per commander.');
       if(m.frontier&&population(leader)>=populationLimit(leader))return no(populationMessage(leader));
-      const cost=price(def.id);
+      const cost=price(def.id,m);
+      if(def.camp){
+        const block=hireBlock(s,i,def.id);
+        if(block)return no(block);
+      }
       if(cost>budget)return shortfall(cost);
       const wood=lumberPrice(def.id,m);
       if(wood>leader.lumber)return no('Need '+(wood-leader.lumber)+' more lumber.');
       if(!fits(slots,cmd.point===undefined?pointOf(slot):cmd.point,-1,def.id))return no('Troop footprints must not overlap.');
       if(wood)leader.lumber-=wood;
+      if(def.camp)leader.crystals-=def.crystals;
       pay(cost);ledger.invest(i,def.id,cost);slots[slot]={id:def.id,rank:1};
       if(cmd.siegeKit)slots[slot].siegeKit=cmd.siegeKit;
       setPoint(slots[slot],cmd.point);
@@ -574,21 +645,23 @@ function attach({state:s,spawn,teamLimit}) {
       return success('Formation updated');
     }
     if(type==='sell'){
-      if(unit.id===leader.heroChoice)return no('Your chosen hero stays for the battle.');
-      const amount=refund(s,unit);ledger.dismiss(unit);slots[slot]=null;pay(-amount);
+      if(heroBearer(leader,unit.id))return no('Your chosen hero stays for the battle.');
+      const amount=refund(s,unit),crystals=crystalRefund(unit,fullRefund(s,unit));ledger.dismiss(unit);slots[slot]=null;pay(-amount);
       if(leader.heroReserve)seatHero(leader,leader.heroReserve);
       ledger.invest(i,unit.id,-amount);
       const wood=lumberRefund(s,unit);
       if(wood)leader.lumber=Math.min(99999,leader.lumber+wood);
-      return success('Dismissed for '+amount+' gold'+(wood?' and '+wood+' lumber':''));
+      if(crystals)giveCrystals(leader,crystals);
+      return success('Dismissed for '+amount+' gold'+(crystals?' and '+crystals+' crystals':'')+(wood?' and '+wood+' lumber':''));
     }
     if(type==='upgrade'){
+      if(UNIT_MAP[unit.id].camp)return no('Mercenaries do not rank up. The Armory makes them stronger.');
       if(UNIT_MAP[unit.id].legendary)return no('Legendary engines benefit from the Armory.');
       if(unit.branch)return no('This veteran already chose a path.');
       if(unit.rank===1&&cmd.branch!==undefined)return no('Promote to Rank II first.');
       if(unit.rank>=2&&!veteran(unit.id,cmd.branch))return no('Choose a veteran path.');
       // Rank III recruits from older saves already paid for this promotion.
-      const cost=unit.rank===3?0:upgrade(unit);
+      const cost=unit.rank===3?0:upgrade(unit,m);
       if(cost>budget)return shortfall(cost);
       pay(cost);ledger.invest(i,unit.id,cost);
       unit.rank=Math.min(3,unit.rank+1);
@@ -696,41 +769,48 @@ function attach({state:s,spawn,teamLimit}) {
       const troops=[];
       l.lastMarch={wave:s.wave,troops};
       if(l.tradition)l.lastMarch.tradition=l.tradition;
-      let remaining=teamLimit,deployed=false,champion;
+      let remaining=teamLimit,deployed=false;
+      const champions=new Map();
       for(const u of s.units)if(u.team===team&&u.hp>0){
         remaining--;
         if(u.commander===i&&UNIT_MAP[u.unitId].legendary)deployed=true;
-        if(m.oneHero&&u.commander===i&&u.hero&&!u.summonedBy)champion=u;
+        if(m.oneHero&&u.commander===i&&u.hero&&!u.summonedBy)champions.set(m.direct?u.unitId:'',u);
       }
       // A hero still on the road stays the only one. It picks up new talents
       // and readies its ultimate when its wave marches.
-      if(champion)refreshHero(champion,l,m.evolution?activeBuild(l,s.wave):undefined);
+      for(const u of champions.values()){
+        const h=heroBearer(l,u.unitId)||l;
+        refreshHero(u,h,m.evolution?activeBuild(h,s.wave):undefined);
+      }
       // Fill front ranks first if survivors leave only part of a wave free.
       const order=deploymentOrder(l.slots);
       for(const index of l.heroReserve?[-1,...order]:order){
         if(!remaining)break;
         const reserve=index===-1,slot=reserve?40:index;
         const p=reserve?l.heroReserve:l.slots[slot];
-        if(!p||deployed&&UNIT_MAP[p.id].legendary||champion&&UNIT_MAP[p.id].hero)continue;
+        if(!p||deployed&&UNIT_MAP[p.id].legendary||UNIT_MAP[p.id].hero&&champions.has(m.direct?p.id:''))continue;
+        const h=heroBearer(l,p.id)||l;
+        if(m.direct&&UNIT_MAP[p.id].hero&&summonWait(h,m.tick))continue;
         const {x,z}=position(i,slot,p),u=spawn(p.id,team,x-(reserve?direction(i)*2:0),z);
         if(!u)continue;
         remaining--;l.sent++;
         troops.push({id:p.id,rank:p.rank,...(p.siegeKit?{siegeKit:p.siegeKit}:{}),...(l.skills[p.id]?{tier:l.skills[p.id]}:{})});
         if(p.tactic&&m.battlePlans)u.tactic=troops.at(-1).tactic=p.tactic;
         Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true,
-          specialLevel:l.skills[p.id]||0,specialReady:0,castAt:0});
+          specialLevel:m.direct?0:l.skills[p.id]||0,specialReady:0,castAt:0});
+        if(m.direct&&l.skills[p.id])u.upgraded=true;
         setPoint(u,p.point);
         if(p.branch)u.branch=p.branch;
         const perk=!reserve&&combatTradition(l,slot);
         if(perk)u.tradition=perk;
-        const level=u.hero&&training(m)?heroLevel(l):undefined;
+        const level=u.hero&&training(m)?heroLevel(h):undefined;
         if(level)u.level=level;
-        const stats=veteranStats(profile(p.id,p.rank,s.wave,pack(l.slots,slot),l.forge,level),veteran(p.id,p.branch));
+        const stats=veteranStats(profile(p.id,p.rank,s.wave,pack(l.slots,slot),l.forge,level,l),veteran(p.id,p.branch));
         Object.assign(u,fittedProfile(stats,p.siegeKit,u.specialLevel));
         if(p.siegeKit)u.siegeKit=p.siegeKit;
-        if(m.frontier&&u.hero)deployHero(u,l);
-        if(u.hero&&l.build){
-          u.build=activeBuild(l,s.wave);
+        if(m.frontier&&u.hero)deployHero(u,h);
+        if(u.hero&&h.build){
+          u.build=activeBuild(h,s.wave);
           trainHero(u,u.build);
         }
         if(shrineBoost(m,team,s.wave)){
@@ -741,6 +821,7 @@ function attach({state:s,spawn,teamLimit}) {
         if(boon==='banner'){u.boon=boon;u.damage=Math.round(u.damage*1.08);}
         if(boon==='arcane'&&u.hero)u.boon=boon;
         if(eatsFallen(u))watchers.add(u);
+        if(m.direct&&!u.hero)u.lifespan=TROOP_LIFE;
         ledger.deploy(u,p);
         u.hp=u.maxHp;
         const shield=!reserve&&marchShield(l,slot);
@@ -749,7 +830,7 @@ function attach({state:s,spawn,teamLimit}) {
       }
     }
     ledger.wave();
-    if(m.heroDraft&&!m.practice){
+    if(m.heroDraft&&!m.practice&&!m.direct){
       if(s.wave===5){
         for(const i of bots){
           draftHero(s,i,{id:heroFor(s,i,botDifficulty(i)).id});
@@ -807,7 +888,7 @@ function attach({state:s,spawn,teamLimit}) {
       const fields={keep:[],house:[],industry:['job'],hire:['job'],assign:['job'],refundPeasant:[],dismissPeasant:['count'],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[],tradition:['id'],talent:['id','branch','capstone'],formation:['id']};
       fields.request=['seat','id'];
       fields.deputy=['on'];
-      fields.learn=['tier','choice'];
+      fields.learn=['tier','choice','id'];
       fields.reward=['id'];
       fields.refit=['slot','id'];
       fields.tactic=['slot','id','group'];
@@ -834,10 +915,32 @@ function attach({state:s,spawn,teamLimit}) {
     if(i===0)s.stats.goldEarned+=gain;
     if(i===3)s.enemy.goldEarned+=gain;
   }
+  function advanceTown(){
+    for(const i of active){
+      const l=leaders[i];
+      if(l.keepAt===undefined||m.tick<l.keepAt)continue;
+      delete l.keepAt;
+      l.keep++;
+    }
+    const here=crossingTeams(s);
+    if(here.player!==here.enemy)s.control=here.player?1:-1;
+  }
+  // A fallen tower pays every enemy commander.
+  function record(kind,source,target,n){
+    ledger.record(kind,source,target,n);
+    if(!m.direct||kind!=='damage'||target.kind!=='tower'||target.hp>0)return;
+    for(const i of active)if(side(i)!==target.team){creditGold(i,TOWER_BOUNTY);giveCrystals(leaders[i],TOWER_CRYSTALS);}
+    updateFunds();
+  }
   const buildOrder=cmd=>command(cmd,0,true);
   function tick(hurt,effect,healGroup){
     if(m.blueprint)advanceFormation(m,buildOrder);
     m.tick++;
+    if(m.direct){
+      advanceTown();
+      const crystals=crystalsAt(m.tick);
+      if(crystals)for(const i of active)giveCrystals(leaders[i],crystals);
+    }
     if(m.thickets)growThickets(s,healGroup);
     if(m.evolution&&m.duels)rewardTick(s,spawn,creditGold,updateFunds);
     if(m.objectives&&!m.practice)scheduleObjective(s);
@@ -846,12 +949,14 @@ function attach({state:s,spawn,teamLimit}) {
     const payday=m.tick%100===0;
     if(m.frontier||payday){
       const owner=payday?bridgeState(s).owner:0;
-      if(m.frontier&&payday&&m.tick>=BRIDGE_GUNS)bombard(s,owner,hurt,effect);
+      const holder=m.direct?Math.sign(s.control):0;
+      if(m.frontier&&payday&&m.tick>=gunsAt(m))bombard(s,owner,hurt,effect);
       for(const i of active){
-        let income=m.frontier?gather(leaders[i],m.tick)+(owner===direction(i)?4:0):earnings(s,i,owner);
+        let income=m.direct?trickle(leaders[i],m.tick,holder===direction(i),isHero):m.frontier?gather(leaders[i],m.tick)+(owner===direction(i)?4:0):earnings(s,i,owner);
         // Higher ranked vs AI tiers gave the opposing bots a gold edge before
         // the sharp AI, which earns everything it spends.
-        if(m.edge&&!m.sharp&&i>=3&&!playerLeads(m,i))income=Math.round(income*(1+EDGE_INCOME[m.edge]));
+        if(m.direct){if(s.difficulty==='hard'&&payday&&i>=3&&!playerLeads(m,i))income+=Math.round(earnings(s,i,holder)*DIRECT_BONUS[m.edge||0]);}
+        else if(m.edge&&!m.sharp&&i>=3&&!playerLeads(m,i))income=Math.round(income*(1+EDGE_INCOME[m.edge]));
         if(payday&&m.objectives)income+=mineIncome(m,side(i));
         creditGold(i,income);
       }
@@ -893,7 +998,7 @@ function attach({state:s,spawn,teamLimit}) {
     if(victor?.tradition==='plunder'&&victor.plunder<5){
       victor.plunder++;
       creditGold(killer,6);
-      victor.lumber=Math.min(99999,victor.lumber+3);
+      if(!m.direct)victor.lumber=Math.min(99999,victor.lumber+3);
       updateFunds();
     }
     if(fallen?.tradition==='tithe'&&fallen.souls<15)fallen.souls++;
@@ -917,9 +1022,9 @@ function attach({state:s,spawn,teamLimit}) {
       healGroup(u,recipients,harvest.heal);
     }
   }
-  const raiseFallen=(source,percent,receive)=>raise(spawn,source,percent,receive);
+  const raiseFallen=(source,percent,receive)=>raise(spawn,source,percent,receive,m.direct?cardsOf(m):undefined);
   // The signature point unlocks both the active innate and its Academy chain.
-  const canActivate=u=>!u.heroStage||!training(m)||!!leaders[u.commander].spellRanks?.[3];
+  const canActivate=u=>!u.heroStage||!training(m)||!!ownHero(m,u).spellRanks?.[3];
   function cast(u,target,tools){
     // A ram, troop carrier or repair crew has no artillery to fire.
     if(u.siegeKit&&u.siegeKit!=='trebuchet'){
@@ -950,13 +1055,13 @@ function attach({state:s,spawn,teamLimit}) {
     planMarch(context,targets);
     if(m.objective)routeFlanks(context,targets,m.objective);
   }
-  return {command,tick,interlude,planMarch:march,cast,canActivate,onSummon,onDeath,record:ledger.record,modifyHits:hits,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,
+  return {command,tick,interlude,planMarch:march,cast,canActivate,onSummon,onDeath,record,modifyHits:hits,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,
     // Focused siege brings down exposed defenses sooner. Wait for the
     // first bridge duel before accelerating damage to fortifications.
     escalationAt:m.battlePlans&&m.heroDraft&&!m.practice?waveAt(m,20)/10:undefined,
     objectives:m.objectives?tools=>resolveObjective(s,tools):undefined,
     bastions:m.strongholds?tools=>stepBastions(s,tools):undefined,
-    capturePressure:()=>bridgeState(s).pressure,enemyControlMessage:'The enemy secured the bridge.',
+    capturePressure:()=>m.direct?0:bridgeState(s).pressure,enemyControlMessage:'The enemy secured the bridge.',
     controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
 }
 
@@ -965,27 +1070,28 @@ function ownsUnit(s,team,faction,commander){
   const leaders=s.muster.leaders;
   if(!Array.isArray(leaders))return false;
   // Projectiles can outlive their caster. Validate against the team's factions.
+  if(faction==='free')return !!s.muster.direct&&(commander===undefined||side(commander)===team);
   if(commander===undefined)return leaders.some((l,i)=>side(i)===team&&l?.faction===faction);
   return side(commander)===team&&leaders[commander]?.faction===faction;
 }
 const rules={factions:FACTION,units:UNIT_MAP,allowMirrorFactions:true,ownsUnit,attach,validate,limitX:KEEP_X+5,field:FIELD,teamLimit:TEAM_LIMIT,
-  layout:s=>s.muster?.version===2?null:fitDefenses(layout(s.muster?.version<5,s.muster?.version<8?7:TOWER_Z,s.muster?.gates),s.muster?.forts)};
+  layout:s=>s.muster?.version===2?null:fitDefenses(layout(s.muster?.version<5,s.muster?.version<8?7:TOWER_Z,s.muster?.gates,s.muster?.direct),s.muster?.forts)};
 function wrap(game){
   const {state,command,update,serialize,setSpeed,drainAudioEvents}=game;
   const togglePause=()=>opening(state)?no('The first wave is on a fixed timer.'):game.togglePause();
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};
 }
 export function teams({faction='alliance',difficulty='normal',seed=42,allies=[],frontier=false,
-  teamSize=3,humans=[0],opponentFaction,edge=0,rivals=[],heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining}={}){
-  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge,rivals,heroDraft,gates,strongholds,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps,quickStart,swordplay,sharp)}));
+  teamSize=3,humans=[0],opponentFaction,edge=0,rivals=[],heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining,direct=false}={}){
+  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge,rivals,heroDraft,gates,strongholds,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps,quickStart,swordplay,sharp,direct)}));
 }
 export function resume(json){return wrap(restoreGame(json,rules));}
 
 // Offline tournament runner. Use the same wallets, workers, choices and
 // combat clock as a normal match. No player orders can be injected.
-export function autobattle({faction,opponentFaction,difficulty='normal',seed=42,edge=0,teamSize=1,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining}){
+export function autobattle({faction,opponentFaction,difficulty='normal',seed=42,edge=0,teamSize=1,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining,direct=false}){
   return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>{
-    setup(s,[],true,teamSize,[0],opponentFaction,edge,[],true,true,true,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps,quickStart,swordplay,sharp);
+    setup(s,[],true,teamSize,[0],opponentFaction,edge,[],true,true,true,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps,quickStart,swordplay,sharp,direct);
     s.muster.humans=[];
   }}));
 }

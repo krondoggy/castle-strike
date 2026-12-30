@@ -66,7 +66,7 @@ try{
     assert.equal(await page.textContent('#clock-label'),'First wave');
     // Reading the instructions took nothing from the first wave's 30 seconds.
     assert.ok(await tick(page)<100);
-    assert.ok(await page.evaluate(()=>castleStrike.game.command({type:'hire',job:'gold'}).ok));
+    assert.ok(await page.evaluate(()=>castleStrike.game.command({type:'mine'}).ok));
     if(name==='desktop'){
       // A battle already under way resumes without the instructions.
       await page.click('#home');

@@ -1,3 +1,5 @@
+import { phoneShape } from './phone.js';
+import { heroesOf, heroBearer } from './hero-roster.js';
 import { RenderBudget } from './render-budget.js';
 import { primeGraphics, yieldToBrowser } from './loading.js';
 import { initOnline } from './lobby.js';
@@ -13,7 +15,7 @@ import { initRanks, rankBadge, rankHint, rankPrice } from './rank-ui.js';
 import { ranges } from './ranges.js';
 import { costOf } from './specials.js';
 import { initSmithy } from './smithy.js';
-import { COSTS, TECH } from './forge.js';
+import { COSTS, TECH, forgeBlock } from './forge.js';
 import { initRadar } from './radar.js';
 import { initObjectiveUI } from './objective-ui.js';
 import { initBattlePlans, tacticMark } from './battle-plan-ui.js';
@@ -34,11 +36,14 @@ import { kingdomGuide } from './tradition-panel.js';
 import { initHeroes } from './hero-panel.js';
 import { armyDeck, heroReady } from './armies.js';
 import { initHeroChoice } from './hero-choice.js';
+import { initCamp, campCard, crystalText, gem } from './camp-ui.js';
+import { MERCS } from '../src/mercenaries.js';
 import { initBridgeDuel } from './duel-ui.js';
 import { LEGEND } from '../src/legends.js';
 import { AI_TIERS } from './ai-tiers.js';
 import { chooseTier } from './tier-ladder.js';
-import { BRIDGE_GUNS, challengeOptions, opponentText, encounter, trialMet, rivalCount } from './campaign.js';
+import { crystalRefund, hireBlock, summonWait, crystalWait, CROSSING_INCOME, MINE_INCOME, MAX_HEROES, heroCost, heroBlock, isDirect } from './direct.js';
+import { gunsAt, challengeOptions, opponentText, encounter, trialMet, rivalCount } from './campaign.js';
 import { createMastery } from './mastery-ui.js';
 import { initFormationLibrary } from './formation-library-ui.js';
 import { createPlayback } from './replay-ui.js';
@@ -56,12 +61,13 @@ import { skyClock } from './sky-clock.js';
 import { initPresses } from './press.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
-import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile, placementHint } from './armies.js';
-import { initBook, portrait, factionButton, card, description, updateInspection } from './cards.js';
+import { ARMIES, SHOWN as UNIT_MAP, showRules, FACTION, pack, profile, placementHint } from './armies.js';
+import { enemyField, outlook, showSides } from './matchups.js';
+import { outlookLine, initBook, portrait, factionButton, card, description, updateInspection } from './cards.js';
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
-  KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, firstWave, teams, teamSize, resume, price, unlock, isDuelWave,
-  KEEP_X, CAMPS, keepName, nextPair, marchPair, timeToTurn, factionOf, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
+  KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, firstWave, teams, teamSize, resume, unlock, duelAt,
+  KEEP_X, CAMPS, keepName, nextPair, marchPair, timeToTurn, factionOf, refund, fullRefund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
 } from './lineup.js';
 
 import { seatInView } from './perspective.js';
@@ -74,19 +80,23 @@ const params=new URLSearchParams(location.search);
 // The entry page owns the ruleset. Bookmarked mode parameters cannot
 // switch the public game or change which match is resumed.
 const frontier=document.body.dataset.mode==='frontier';
+// New battles follow Direct Strike. A saved or replayed one brings its own rules.
+showRules({direct:frontier});
 const FIRST_WAVE=firstWave({quickStart:frontier});
+// Short enough for a recruit card on a phone.
+const KIND_LABELS={normal:'Normal',piercing:'Pierce',magic:'Magic',siege:'Siege',light:'Light',medium:'Med',heavy:'Heavy',unarmored:'None'};
 const lockedText=()=>'Buying opens when the battle starts, in '+pregame.seconds+'s.';
 const full=leader=>frontier&&population(leader)>=populationLimit(leader);
 const SAVE_KEY=frontier?FRONTIER_KEY:KEY;
 const costLabel=id=>{
   const wood=lumberPrice(id,game?.state.muster);
-  return price(id)+'g'+(wood?' '+wood+'L':'');
+  return UNIT_MAP[id].cost+'g'+(wood?' '+wood+'L':'');
 };
 document.body.classList.toggle('frontier',frontier);
 if(frontier){
   $('tip').innerHTML='<span class="starting-facts">'+
     '<span data-icon-fact="house">'+HOUSE_SIZE+' places</span>'+
-    '<span data-icon-fact="coin">Peasant '+PEASANT_COST+'g</span>'+
+    '<span data-icon-fact="coin">50 gold every 10s</span>'+
     '<span data-icon-fact="flag">First wave '+FIRST_WAVE+'s</span></span>';
   $('turn-guide').innerHTML='Your army marches after <b>'+FIRST_WAVE+'s</b>.';
 }
@@ -291,6 +301,7 @@ const workforce=frontier?initWorkforce({order,confirmAction,match:()=>game.state
 const heroes=frontier?initHeroes({show,order,match:()=>game?.state,practice:(id,build)=>duel.practice(id,build),leader:()=>!menuOpen()&&!finished?game?.state.muster.leaders[0]:null}):null;
 const trainer=frontier?initHeroTraining({match:()=>game.state,order,notify,audio,openTalents:id=>heroes.open(id)}):null;
 const draft=frontier?initHeroChoice({show,
+  talents:id=>heroes.open(id),
   match:()=>!menuOpen()&&!finished&&!game?.result?game:null,
   claim(id){
     const sworn=order('hero',{id}),m=game?.state.muster;
@@ -299,6 +310,14 @@ const draft=frontier?initHeroChoice({show,
     return sworn;
   },
 }):null;
+const camp=frontier?initCamp({show,pick:id=>pickCard(id,false),
+  match:()=>!menuOpen()&&!finished&&game?.state.muster.direct?game.state:null}):null;
+if(camp)$('crystals').onclick=()=>openCamp();
+function openCamp(){
+  clearDrag();hover=null;details();
+  if(pregame?.active){notify(lockedText());audio.play('deny');return;}
+  camp.open();
+}
 const pregame=frontier?initPregame({show,portrait,onStart(){
   // The first frame of the battle starts its clock at zero.
   previous=performance.now();lastHud=0;
@@ -418,17 +437,19 @@ const library=frontier?initFormationLibrary({
 }):null;
 $('war-archive').hidden=!frontier;
 $('heroes-menu').onclick=()=>heroes?.open(TROOPS[faction].find(d=>d.hero).id);
-let lastBoard,defenses;
+let lastBoard,defenses,shownKeep=null;
 function roster(s){
+  showRules(s.muster);showSides(s.muster);
   const l=s.muster.leaders[0],root=$('roster');
   const deck=frontier?[...armyDeck(l),LEGEND[s.faction]]:TROOPS[s.faction];
   root.dataset.hero=l.heroChoice||'';
-  root.innerHTML=deck.map((d,i)=>card(d,i,frontier,s.muster)).join('');
+  root.innerHTML=deck.map((d,i)=>card(UNIT_MAP[d.id],i,frontier,s.muster)).join('')+(s.muster.direct?campCard():'');
   for(const node of root.children){
+    if(!node.dataset.unit)continue;
     const d=UNIT_MAP[node.dataset.unit];
     node.dataset.hint=d.name+' · '+d.job+'\n'+d.ability+' · '+d.text+(d.legendary?'\nOne per commander. A survivor stays in battle until defeated.':'');
-    if(s.muster.heroDraft&&d.hero&&!l.heroChoice){
-      node.dataset.hint='Choose one of five heroes for free when wave 5 marches.';
+    if(s.muster.heroDraft&&d.hero&&(!l.heroChoice||s.muster.direct)){
+      node.dataset.hint=s.muster.direct?'Lead up to three different heroes. The second needs Keep II, the third Keep III.':'Choose one of five heroes for free when wave 5 marches.';
       node.querySelector('b').textContent='Heroes';
     }
   }
@@ -462,7 +483,7 @@ function enter(match){
   $('menu').hidden=true;$('arena').inert=false;
   $('message').hidden=$('inspection').hidden=$('wave-flash').hidden=true;
   selected=recruit=inspected=hover=null;
-  shownWave=s.wave;paid=frontier?s.muster.leaders[0].delivery?.tick:Math.floor(s.muster.tick/100);
+  shownKeep=null;shownWave=s.wave;paid=frontier?s.muster.leaders[0].delivery?.tick:Math.floor(s.muster.tick/100);
   prepareField(s);
   $('arena').dataset.house=s.faction;
   for(const team of SIDES){
@@ -527,21 +548,21 @@ function prepareField(s){
   field.tokens=$('tokens').getAttribute('aria-pressed')==='true';
   budget.reset();
   field.selected=null;field.dust=[];field.applyBudget();
+  document.body.classList.toggle('direct',!!s.muster.direct);
   const planning=beforeMarch(s);
   field.view(planning,true,!planning&&field.viewWidth>=700,0,frontier&&planning&&!s.muster.leaders[0].slots.some(Boolean));
   if(!planning&&s.status==='playing')field.follow(s);
 }
 function previewOrders(army,choice){
-  const plan=openingPlan(army,choice);
+  const plan=openingPlan(army,choice,true);
   const {guard,ranged}=plan;
   // Without an opening there is nothing to preview. The instructions come later.
   $('opening-preview').hidden=!guard;
   for(const b of all('#opening-orders button'))b.setAttribute('aria-pressed',String(b.dataset.plan===choice));
   $('plan-cost').textContent=guard?'Spend '+plan.gold+' gold at the start.':
     'Start with your full treasury and give every order yourself.';
-  $('brief-crew').textContent=!guard?'Hire a miner':ranged?'1 miner':'1 miner + 1 woodcutter';
-  $('crew-orders').textContent=!guard?'Open your keep and spend '+PEASANT_COST+' gold. Add a woodcutter for lumber.':
-    ranged?'Gold comes first. Hire a woodcutter later or switch jobs at the keep.':'Both start gathering immediately. Add miners to fund your next wave.';
+  $('brief-crew').textContent=ranged?'Save your gold':'1 gold mine';
+  $('crew-orders').textContent=ranged?'Build your first gold mine once the line holds.':'It adds '+MINE_INCOME+' gold every 10 seconds for the rest of the battle.';
   $('brief-line').textContent=!guard?'Build your formation':guard.name+(ranged?' + '+ranged.name:'');
   $('brief-unit').innerHTML=portrait((guard||TROOPS[army][0]).id)+(ranged?portrait(ranged.id):'');
   $('troop-orders').textContent=!guard?'Pick a card and tap open ground. Place guards on the right and ranged troops behind them.':
@@ -559,7 +580,7 @@ async function warmBattlefield(army,format,current){
   await graphicsReady;
   await yieldToBrowser();
   if(!current())return;
-  const preview=teams({frontier:true,faction:army,teamSize:format}).state;
+  const preview=teams({frontier:true,direct:true,faction:army,teamSize:format}).state;
   prepareField(preview);
   await yieldToBrowser();
   if(current())await field.warm(preview,current);
@@ -608,7 +629,7 @@ function briefing({army,format,opponent,solo,matched,begin,cancel,custom=false})
 }
 function fresh(seed = crypto.getRandomValues(new Uint32Array(1))[0],allies=allyInputs.map(el=>el.value),rivals=rivalInputs.map(el=>el.value)) {
   const begin=plan=>{
-    const match=teams({faction,difficulty,seed,allies,rivals,frontier,teamSize:size});
+    const match=teams({faction,difficulty,seed,allies,rivals,frontier,direct:frontier,teamSize:size});
     for(const cmd of plan?.orders||[]){
       const result=match.command(cmd);
       if(!result.ok){$('brief-status').textContent=result.message;return;}
@@ -770,7 +791,7 @@ function order(type,params={},reversing=false){
   if(type==='recruit'||type==='sell'||type==='move'||type==='formation'||type==='hero')selected=recruit=null;
   hover=null;
   if(type!=='start')audio.play(({fortify:'upgrade',refit:'swap',hero:'upgrade',house:'upgrade',dismissPeasant:'select',keep:'upgrade',skill:'upgrade',forge:'upgrade',industry:'upgrade',mine:'mine',hire:'recruit',assign:'select',refundPeasant:'pay',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
-  if(type==='keep'&&frontier&&game.state.muster.leaders[0].keep===2)notify(game.state.muster.strongholds?'Keep II built · Traditions and Siege unlocked':'Keep II built · Choose a tradition at the Keep');
+  if(type==='keep'&&frontier&&!game.state.muster.direct&&game.state.muster.leaders[0].keep===2)notify(game.state.muster.strongholds?'Keep II built · Traditions and Siege unlocked':'Keep II built · Choose a tradition at the Keep');
   else if(['mine','sell','upgrade','keep','assign','tradition','talent','learn','formation','hero','tactic'].includes(type))notify(res.message);
   else if(frontier&&type==='recruit'&&UNIT_MAP[params.id].hero)notify('Hero recruited · Tap the hero card to choose talents');
   updateHud();save();return true;
@@ -783,10 +804,14 @@ function pickCard(id,toggle=true){
   if(s.muster.heroDraft&&u.hero){
     const chosen=s.muster.leaders[0].heroChoice;
     hover=null;details();
-    if(chosen)heroes.open(chosen);
+    if(chosen&&!s.muster.direct)heroes.open(chosen);
     else if(heroReady(s))draft.open();
     else notify('Choose a free hero when wave 5 marches.');
     return;
+  }
+  if(u.camp){
+    const block=hireBlock(s,0,id);
+    if(block){hover=null;details();notify(block);audio.play('deny');return;}
   }
   if(u.legendary&&me().some(p=>p?.id===id)){
     if(!field.editing||field.baseOnly)setView(true);
@@ -803,14 +828,14 @@ function pickCard(id,toggle=true){
   if(full(s.muster.leaders[0])){
     hover=recruit=null;details();workforce.openHousing();return;
   }
-  if(s.gold>=price(id)&&spendableGold(s.muster.leaders[0])<price(id)){
+  if(s.gold>=UNIT_MAP[id].cost&&spendableGold(s.muster.leaders[0])<UNIT_MAP[id].cost){
     base.openKeep('You have '+PEASANT_COST+' gold set aside for your first peasant.',false);return;
   }
   if(frontier){
     const wait=recruitWait(s.muster.leaders[0],id,Math.round(timeToTurn(s)*10),s.muster);
     if(wait){notify(wait);audio.play('deny');return;}
-  }else if(s.gold<price(id)){
-    notify('Need '+(price(id)-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;
+  }else if(s.gold<UNIT_MAP[id].cost){
+    notify('Need '+(UNIT_MAP[id].cost-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;
   }
   if(!field.editing||field.baseOnly)setView(true);
   if(u.hero&&me().some(p=>p&&UNIT_MAP[p.id].hero)){notify('You already have a hero.');return;}
@@ -823,7 +848,7 @@ function choose(j,shift=false,point){
   if(recruit&&!me()[j]){
     const id=recruit;
     if(order('recruit',{id,slot:j,point})){
-      if((repeat||shift)&&!UNIT_MAP[id].hero&&!UNIT_MAP[id].legendary&&!full(game.state.muster.leaders[0])&&spendableGold(game.state.muster.leaders[0])>=price(id)&&me().includes(null)&&
+      if((repeat||shift)&&!UNIT_MAP[id].hero&&!(UNIT_MAP[id].camp&&hireBlock(game.state,0,id))&&!UNIT_MAP[id].legendary&&!full(game.state.muster.leaders[0])&&spendableGold(game.state.muster.leaders[0])>=UNIT_MAP[id].cost&&me().includes(null)&&
         (!frontier||game.state.muster.leaders[0].lumber>=lumberPrice(id,game.state.muster))){
         recruit=id;updateHud();
       }
@@ -835,6 +860,7 @@ function choose(j,shift=false,point){
   recruit=inspected=field.selected=hover=null;selected=selected===j?null:j;
   audio.play('select');updateHud();
 }
+const changeNode=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 $('march').onclick=()=>{
   if(opening(game.state))setView(true,false,0,field.editing&&!field.baseOnly);
   else if(game.state.status==='preparation')order('start');
@@ -877,8 +903,8 @@ $('rank').onclick=()=>{
   clearHints();
   if(focus.rank===1){order('upgrade',{slot:selected});return;}
   const s=game.state,p=me()[selected],leader=s.muster.leaders[0];
-  const level=p.id===leader.heroChoice&&leader.heroXp!==undefined?heroLevel(leader):undefined;
-  const promoted=profile(focus.id,3,focus.wave,pack(me(),selected),leader.forge,level);
+  const bearer=heroBearer(leader,p.id),level=bearer?.heroXp!==undefined?heroLevel(bearer):undefined;
+  const promoted=profile(focus.id,3,focus.wave,pack(me(),selected),leader.forge,level,leader);
   $('paths').dataset.house=s.faction;
   $('path-list').innerHTML=pathChoices(focus,rankPrice(p),promoted);
   show($('paths'));
@@ -889,15 +915,17 @@ $('path-list').onclick=e=>{
 };
 $('dismiss').onclick=()=>{
   const slot=selected;
-  if(me()[slot]?.id===game.state.muster.leaders[0].heroChoice)return;
-  if(beforeMarch(game.state))order('sell',{slot});
+  if(heroBearer(game.state.muster.leaders[0],me()[slot]?.id))return;
+  if(fullRefund(game.state,me()[slot]))order('sell',{slot});
   else{
     const wood=lumberRefund(game.state,me()[slot]);
-    confirmAction('Dismiss '+UNIT_MAP[me()[slot].id].name+'?', 'Remove this troop from future waves for '+refund(game.state,me()[slot])+' gold'+(wood?' and '+wood+' lumber':'')+'.', 'Dismiss',()=>order('sell',{slot}));
+    confirmAction('Dismiss '+UNIT_MAP[me()[slot].id].name+'?', 'Remove this troop from future waves for '+refund(game.state,me()[slot])+' gold'+(MERCS[me()[slot].id]?' and '+crystalRefund(me()[slot],false)+' crystals':'')+(wood?' and '+wood+' lumber':'')+'.', 'Dismiss',()=>order('sell',{slot}));
   }
 };
 if(!frontier)all('[data-site],[data-mine]').forEach(b=>b.onclick=()=>order('mine',{site:Number(b.dataset.site??b.dataset.mine)}));
-$('roster').onclick=e=>{const b=e.target.closest('[data-unit]');if(b)pickCard(b.dataset.unit);};
+$('roster').onclick=e=>{
+  if(e.target.closest('[data-camps]')){openCamp();return;}
+  const b=e.target.closest('[data-unit]');if(b)pickCard(b.dataset.unit);};
 $('roster').onpointermove=e=>{
   if(e.pointerType==='touch'||e.buttons)return;
   const next=e.target.closest('[data-unit]')?.dataset.unit||null;
@@ -922,11 +950,12 @@ function details(){
   hide(box,!hover||!$('inspection').hidden||$('roster').classList.contains('carrying'));
   if(box.hidden)return;
   const leader=game.state.muster.leaders[0],{forge,skills}=leader,wave=nextTurnWave(game.state);
-  const level=UNIT_MAP[hover].hero&&leader.heroXp!==undefined?heroLevel(leader):undefined;
-  const key=[hover,wave,forge.power,forge.health,forge.haste,skills[hover],level].join('/');
+  const level=UNIT_MAP[hover].hero&&leader.heroXp!==undefined?heroLevel(heroBearer(leader,hover)||{}):undefined;
+  const view=isDirect(leader)?outlook(hover,enemyField(game.state)):null,line=outlookLine(view);
+  const key=[hover,wave,forge.power,forge.health,forge.haste,skills[hover],level,line].join('/');
   if(tooltipKey===key)return;
   tooltipKey=key;
-  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,wave,{forge,tier:skills[hover],frontier,level}));
+  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,wave,{forge,tier:skills[hover],frontier,level,leader})+(line?'<div class="outlook">'+line+'</div>':''));
 }
 document.addEventListener('keydown',e=>{
   if(cinema?.active||game?.state.muster.interlude)return;
@@ -960,6 +989,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyV')$('go-battle').click();
   if(e.code==='KeyM')$('map-view').click();
   if(e.code==='KeyG')$('forge').click();
+  if(e.code==='KeyC'&&game.state.muster.direct)openCamp();
   if(e.code==='KeyF'){
     if(field.baseOnly)setView(true);
     else toggleView();
@@ -1126,7 +1156,7 @@ function layout(){
     hide(b,!showSites||p.x<32||p.x>field.viewWidth-32||y<20||(!atHome&&y+18>field.viewHeight));
     if(b.hidden)continue;
     // Leave room for the widest locked label without measuring each button per frame.
-    const inset=field.viewWidth<600?45:74;
+    const inset=field.viewWidth<600?45:74,start=phoneShape()==='wide'?118:inset;
     if(outside&&b.dataset.work!=='hall'){
       const side=Math.sign(site.z);
       const rail=field.viewHeight/2+side*Math.min(field.viewHeight*.31,scale*34);
@@ -1135,14 +1165,14 @@ function layout(){
       b.classList.toggle('above',side<0);
       b.style.setProperty('--point',p.x-left+'px');
       b.style.setProperty('--stem',Math.max(12,Math.abs(rail-p.y)-scale*5-15)+'px');
-    }else at(b,frontier?Math.max(inset,Math.min(field.viewWidth-inset,p.x)):p.x,atHome?Math.min(y,field.viewHeight-19):y);
+    }else at(b,frontier?Math.max(start,Math.min(field.viewWidth-inset,p.x)):p.x,atHome?Math.min(y,field.viewHeight-19):y);
     b.style.setProperty('--model',Math.max(28,scale*(frontier?offset+3.2:4.4))+'px');
   }
 }
 function waveFlash(s){
   const pair=marchPair(s);
   const flash=$('wave-flash');
-  if(s.muster.heroDraft&&!s.muster.practice&&isDuelWave(s.wave+1)){
+  if(duelAt(s.muster,s.wave+1)){
     flash.hidden=true;
     return;
   }
@@ -1156,8 +1186,8 @@ function waveFlash(s){
   const number=document.createElement('b');
   number.textContent='Wave '+s.wave;
   flash.replaceChildren(standard(pair),number,standard(pair+3));
-  if(s.muster.frontier&&s.muster.tick<BRIDGE_GUNS&&BRIDGE_GUNS-s.muster.tick<=WAVE)
-    flash.textContent='Hold the bridge · Siege guns in '+Math.ceil((BRIDGE_GUNS-s.muster.tick)/10)+'s';
+  if(s.muster.frontier&&s.muster.tick<gunsAt(s.muster)&&gunsAt(s.muster)-s.muster.tick<=WAVE)
+    flash.textContent='Hold the bridge · Siege guns in '+Math.ceil((gunsAt(s.muster)-s.muster.tick)/10)+'s';
   flash.hidden=false; clearTimeout(flashTimer);flashTimer=setTimeout(()=>flash.hidden=true,2350);
 }
 const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% speed',harvest:'In Soul Harvest range at launch',
@@ -1179,16 +1209,16 @@ function renderMarkers(slots,summary,only){
     }
     const hint=placing&&!unit&&fits(plan,point,-1,placing)?placementHint(plan,j,placing,point,leader.tradition):'';
     const aura=game.state.muster.battlePlans&&leader.heroChoice&&unit&&formationAura(leader,j);
-    const showAura=aura&&slots[selected]?.id===leader.heroChoice;
-    const level=unit&&unit.id===leader.heroChoice&&leader.heroXp!==undefined?heroLevel(leader):0;
-    const badge=(level?levelBadge(leader):'')+rankBadge(unit);
-    if(level)summary.heroSlot=j;
+    const showAura=aura&&slots[selected]?.id===aura.id;
+    const bearer=unit&&heroBearer(leader,unit.id),level=bearer?.heroXp!==undefined?heroLevel(bearer):0;
+    const badge=(level?levelBadge(bearer):'')+rankBadge(unit);
+    if(level&&only===undefined)summary.heroSlots.push(j);
     const tags=(hint?' hint '+hint:'')+(rankOf(guide)===RANKS-1?' front':'')+(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'')+(showAura?' aura-target':'');
     for(const b of [cell,mini]){
       locateMarker(b,point,unit?.id);
       const css='square'+tags;
       if(b.className!==css)b.className=css;
-      const title=label+(level?' · Level '+level+' · '+leader.heroXp+' total XP':'')+(hint?' · '+hints[hint]:'')+(shield?' · '+shield+' shield':hasPack?' · +15% attack speed':'')+
+      const title=label+(level?' · Level '+level+' · '+bearer.heroXp+' total XP':'')+(hint?' · '+hints[hint]:'')+(shield?' · '+shield+' shield':hasPack?' · +15% attack speed':'')+
         (unit?.tactic?' · '+TACTICS[unit.tactic].name:'')+(aura?' · '+aura.name+' at launch':'');
       attr(b,'aria-label',location+' · '+title);
       // Keep placement targets clear while moving a troop or placing recruits.
@@ -1208,14 +1238,14 @@ function formation(s){
   // The same formation appears on the large board and its miniature. A
   // countdown tick, a delivery or a hit in the lane doesn't change either.
   const order=s.muster.log.at(-1);
-  const xp=s.muster.leaders[0].heroXp;
+  const xp=heroesOf(s.muster.leaders[0]).map(h=>h.heroXp).join('/');
   if(!lastBoard||lastBoard.order!==order||lastBoard.selected!==selected||lastBoard.recruit!==recruit){
-    lastBoard={order,selected,recruit,xp,count:0,paired:0,units:slots.filter(Boolean)};
+    lastBoard={order,selected,recruit,xp,count:0,paired:0,heroSlots:[],units:slots.filter(Boolean)};
     renderMarkers(slots,lastBoard);
   }else if(lastBoard.xp!==xp){
     // One nearby death only changes the hero marker, not the whole grid.
     lastBoard.xp=xp;
-    if(lastBoard.heroSlot!==undefined)renderMarkers(slots,lastBoard,lastBoard.heroSlot);
+    for(const j of lastBoard.heroSlots)renderMarkers(slots,lastBoard,j);
     lastBoard.tier=null;
   }
   const {count,paired,units}=lastBoard,total=units.length;
@@ -1266,7 +1296,7 @@ function formation(s){
       (coarsePointer.matches?'Hold a card for its role. Tap to select, then tap open ground.':
         'Hover a card for its role. Select it, then click open ground to recruit.'));
   }
-  hide($('scout'),prep||field.viewWidth<550&&(edit||!!focus));
+  hide($('scout'),prep||field.viewWidth<550&&(!!recruit||!!focus));
   hide($('follow'),prep||edit);
   attr($('follow'),'aria-pressed',String(!!field.following));
   changeText('follow',field.following?'Following':'Follow');
@@ -1296,10 +1326,10 @@ function formation(s){
   hide($('mini'),!!p);
   refreshRanks(slots,lastBoard,spendableGold(s.muster.leaders[0]));
   if(p){
-    hide($('dismiss'),p.id===s.muster.leaders[0].heroChoice);
+    hide($('dismiss'),!!heroBearer(s.muster.leaders[0],p.id));
     if(!$('dismiss').hidden){
       const wood=lumberRefund(s,p);
-      changeText('dismiss','Dismiss · +'+refund(s,p)+'g'+(wood?' '+wood+'L':''));
+      changeText('dismiss','Dismiss · +'+refund(s,p)+'g'+(wood?' '+wood+'L':'')+(MERCS[p.id]?' '+crystalRefund(p,fullRefund(s,p))+'c':''));
     }
   }
   disable($('march'),s.status==='preparation'&&!total);
@@ -1311,20 +1341,61 @@ function refreshRoster(leader,wave,board){
   // Orders (including training), new matches and changing the selected card
   // replace the board. Grave Tithe can increase yields between orders.
   const budget=spendableGold(leader),yieldGold=frontier&&loadSize(leader,'gold');
-  const tier=game.state.muster.evolution&&leader.heroChoice?readyTier(game.state.wave,leader.build,leader):-1;
-  if(board.budget===budget&&board.lumber===leader.lumber&&board.wave===wave&&board.yieldGold===yieldGold&&board.tier===tier)return;
+  const led=heroesOf(leader),summons=Math.max(0,...led.map(h=>summonWait(h,game.state.muster.tick))),gems=leader.goldMines===undefined?'':crystalText(leader,game.state.muster.tick,game.state.muster.practice);
+  const tier=game.state.muster.evolution?Math.max(-1,...led.map(h=>readyTier(game.state.wave,h.build,h))):-1;
+  if(board.budget===budget&&board.lumber===leader.lumber&&board.wave===wave&&board.yieldGold===yieldGold&&board.tier===tier&&board.crystals===gems&&board.summons===Math.ceil(summons/10))return;
+  board.summons=Math.ceil(summons/10);
+  board.crystals=gems;
   board.tier=tier;
   board.yieldGold=yieldGold;
   board.budget=budget;board.lumber=leader.lumber;board.wave=wave;
   const atLimit=full(leader);
   board.countdowns=[];
   const turnTicks=Math.round(timeToTurn(game.state)*10);
-  const pending=frontier&&!atLimit&&leader.peasants.length?forecast(leader,turnTicks):null;
+  const camps=$('roster').querySelector('[data-camps]');
+  if(camps){
+    const n=board.units.filter(p=>MERCS[p.id]).length,badge=camps.querySelector('.copies');
+    hide(badge,!n);changeNode(badge,String(n));
+    const open=!Object.keys(MERCS).every(id=>hireBlock(game.state,0,id)||MERCS[id].cost>budget);
+    camps.classList.toggle('hero-ready',open);
+    camps.classList.toggle('poor',!open);
+    attr(camps,'aria-label','Mercenaries · '+n+' hired');
+    setHTML(camps.querySelector('.stats'),'4 camps');
+    setHTML(camps.querySelector('.purchase'),gem+crystalText(leader,game.state.muster.tick,game.state.muster.practice));
+  }
+  const pending=frontier&&!atLimit&&(leader.peasants.length||isDirect(leader))?forecast(leader,turnTicks):null;
+  const foes=isDirect(leader)?enemyField(game.state):[];
   for(const card of $('roster').children){
+    const mark=card.querySelector('.match');
+    if(mark){
+      const view=foes.length?outlook(card.dataset.unit,foes):null,verdict=view?.verdict;
+      const shown=verdict&&verdict!=='even'?verdict:'';
+      if((mark.dataset.verdict||'')!==shown){
+        mark.dataset.verdict=shown;mark.hidden=!shown;
+        mark.textContent=shown==='good'?'▲':shown?'▼':'';
+        if(shown)card.setAttribute('aria-description',(shown==='good'?'Strong':'Weak')+' against the army the enemy last marched.');
+        else card.removeAttribute('aria-description');
+      }
+    }
+    if(!card.dataset.unit)continue;
     const u=UNIT_MAP[card.dataset.unit],offer=u.hero&&game.state.muster.heroDraft;
     const lock=offer?!heroReady(game.state):unlock(u)>leader.keep;
     const copies=board.units.filter(p=>p.id===u.id).length+Number(leader.heroReserve?.id===u.id),max=(u.hero||u.legendary)&&copies>0;
     const recruited=frontier&&u.hero&&max;
+    if(offer&&game.state.muster.direct){
+      // One card stands for every hero, hired or not.
+      const next=heroCost(leader),block=led.length?heroBlock(leader):'',short=!block&&budget<next;
+      card.classList.toggle('locked',!!block&&!led.length);
+      card.classList.toggle('poor',!led.length&&short);
+      card.classList.toggle('hero-ready',!block&&!short);
+      card.classList.toggle('talented',!!led.length);
+      card.classList.toggle('talent-ready',tier>=0);
+      attr(card,'aria-label','Heroes · '+led.length+' of '+MAX_HEROES+' hired'+(block?'':' · Next costs '+next+' gold'));
+      attr(card,'aria-haspopup','dialog');
+      setHTML(card.querySelector('.stats'),summons?'Arrives '+Math.ceil(summons/10)+'s':led.length?led.length+' of '+MAX_HEROES:'Pick from 5');
+      setHTML(card.querySelector('.purchase'),led.length===MAX_HEROES?'View ›':block?'<i class="lock"></i>'+keepName(led.length+1):'<span class="'+(short?'short':'')+'"><i class="coin"></i>'+next+'</span>');
+      continue;
+    }
     if(offer&&!recruited){
       card.classList.toggle('locked',lock);
       card.classList.toggle('poor',lock);
@@ -1336,8 +1407,8 @@ function refreshRoster(leader,wave,board){
       continue;
     }
     const level=u.hero&&leader.heroXp!==undefined?heroLevel(leader):undefined;
-    const stats=recruited&&!leader.heroReserve?inspectUnit(game.state,{commander:0,slot:leader.slots.findIndex(p=>p?.id===u.id)}).stats:profile(u.id,1,wave,false,leader.forge,level);
-    setHTML(card.querySelector('.stats'),glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
+    const stats=recruited&&!leader.heroReserve?inspectUnit(game.state,{commander:0,slot:leader.slots.findIndex(p=>p?.id===u.id)}).stats:profile(u.id,1,wave,false,leader.forge,level,leader);
+    setHTML(card.querySelector('.stats'),u.upgrade?'<span class="kinds">'+KIND_LABELS[u.attackType]+' · '+KIND_LABELS[u.armorType]+'</span>':glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
     setHTML(card.querySelector('.skill-pips'),'<i></i>'.repeat(leader.skills[u.id]||0));
     card.classList.toggle('locked',lock||!!max&&!frontier);
     card.classList.toggle('talented',!!recruited);
@@ -1346,7 +1417,7 @@ function refreshRoster(leader,wave,board){
       card.dataset.recruitLabel??=card.getAttribute('aria-label');
       attr(card,'aria-label',recruited?u.name+' · '+(level?'Level '+level:FORMS[nextHeroStage(leader)])+' · Hero talents':card.dataset.recruitLabel);
     }
-    card.classList.toggle('poor',!recruited&&(atLimit||budget<price(u.id)||frontier&&leader.lumber<lumberPrice(u.id,game.state.muster)||lock||!!max));
+    card.classList.toggle('poor',!recruited&&(atLimit||budget<UNIT_MAP[u.id].cost||frontier&&leader.lumber<lumberPrice(u.id,game.state.muster)||lock||!!max));
     attr(card,'aria-pressed',String(recruit===u.id));
     const badge=card.querySelector('.copies');
     hide(badge,!copies);
@@ -1359,7 +1430,7 @@ function refreshRoster(leader,wave,board){
       if(soon)board.countdowns.push({node,at:game.state.muster.tick+due});
     }
     setHTML(card.querySelector('.purchase'),recruited?(level?'Lv '+level+(tier>=0?' ✦':' ›'):(game.state.muster.evolution?tier<0:leader.heroTalents)?'Hero '+['','I','II','III'][nextHeroStage(leader)]+' ›':'Talents ✦'):max?'Recruited':lock?'<i class="lock"></i>'+keepName(unlock(u)):
-      frontier?purchase(u.id,leader,price(u.id),game.state.muster):'<i class="coin"></i>'+price(u.id));
+      frontier?purchase(u.id,leader,UNIT_MAP[u.id].cost,game.state.muster):'<i class="coin"></i>'+UNIT_MAP[u.id].cost);
   }
 }
 function updateHud(){
@@ -1368,6 +1439,14 @@ function updateHud(){
   if($('roster').dataset.hero!==(leaders[0].heroChoice||''))roster(s);
   draft?.refresh();
   heroes?.refresh();
+  camp?.refresh();
+  if(m.direct){
+    const waiting=crystalWait(m.tick)>0&&!m.practice,text=crystalText(leaders[0],m.tick,m.practice),node=$('crystals');
+    setHTML(node.querySelector('b'),text);
+    setHTML(node.querySelector('small'),waiting?'until crystals':'+100 / min');
+    attr(node,'aria-label',waiting?'First crystals in '+text:text+' crystals · Hire mercenaries');
+    node.classList.toggle('waiting',waiting);
+  }
   trainer?.refresh(s);
   const counts=leaders.map(()=>0);
   for(const u of s.units)counts[u.commander]++;
@@ -1391,14 +1470,19 @@ function updateHud(){
     shownWave=s.wave;waveFlash(s);
     audio.warmSignatures(s.units);
   }
+  if(m.direct&&shownKeep&&leaders[0].keep>shownKeep){
+    audio.play('upgrade');
+    notify(leaders[0].keep===2?'Keep II is ready · New troops, upgrades and a tradition':'Keep III is ready · Your strongest troops and the last upgrades');
+  }
+  shownKeep=leaders[0].keep;
   const payment=frontier?leaders[0].delivery?.tick:Math.floor(m.tick/100);
   if(payment!==paid){paid=payment;audio.play('pay');}
   const first=opening(s),eta=Math.ceil(timeToWave(s));
-  duel?.warn(m.heroDraft&&!m.practice&&!finished&&!m.interlude&&s.status==='playing'?s:null,eta);
+  duel?.warn(m.heroDraft&&!m.practice&&!m.direct&&!finished&&!m.interlude&&s.status==='playing'?s:null,eta);
   // The seal counts launched waves. While preparing, it previews wave one.
   changeText('wave-number',s.wave||1);
   changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':pregame?.active?'Battle in':first?'First wave':
-    m.heroDraft&&!m.practice&&isDuelWave(s.wave+1)?'Duel in':'Next in');
+    duelAt(m,s.wave+1)?'Duel in':'Next in');
   changeText('clock',prep?'Ready':finished?clock(s.time):clock(pregame?.active?pregame.seconds:eta));
   changeText('elapsed',clock(s.time));
   dayClock?.(s.time);
@@ -1429,10 +1513,12 @@ function updateHud(){
     changeText('forge-wave',s.paused||first?next:'Wave '+nextTurnWave(s)+' in '+clock(Math.ceil(timeToTurn(s))));
   }
   const {forge,keep}=leaders[0],budget=spendableGold(leaders[0]);
-  const affordable=keep>=3&&leaders[0].slots.some(p=>p&&budget>=(costOf(p.id,leaders[0].skills[p.id]||0)??Infinity));
-  $('forge').classList.toggle('ready',affordable||keep>=2&&TECH.some(t=>budget>=COSTS[forge[t.id]]));
+  const {skills}=leaders[0],lesson=id=>UNIT_MAP[id].upgrade;
+  const affordable=m.direct?leaders[0].slots.some(p=>p&&!skills[p.id]&&lesson(p.id)?.tier<=keep&&budget>=lesson(p.id).cost):
+    keep>=3&&leaders[0].slots.some(p=>p&&budget>=(costOf(p.id,skills[p.id]||0)??Infinity));
+  $('forge').classList.toggle('ready',affordable||(m.direct||keep>=2)&&TECH.some(t=>!forgeBlock(leaders[0],t.id)&&budget>=COSTS[forge[t.id]]));
   const focus=me()[selected];
-  changeText('forge-count',keep===1?'Upgrades':keep===2?'Armory':focus?'Skills '+(leaders[0].skills[focus.id]||0)+'/3':'Upgrades');
+  changeText('forge-count',m.direct?focus&&lesson(focus.id)&&skills[focus.id]?'Upgraded':'Upgrades':keep===1?'Upgrades':keep===2?'Armory':focus?'Skills '+(leaders[0].skills[focus.id]||0)+'/3':'Upgrades');
   const pair=nextPair(s);
   const remaining=timeToTurn(s);
   $('orders').classList.toggle('imminent',!prep&&remaining<=10);
@@ -1475,7 +1561,7 @@ function updateHud(){
     const gateCount=gates.filter(g=>g.hp>0).length;
     const bank=k?'east':'west',liveCount=counts.slice(k*3,k*3+3).reduce((n,a)=>n+a,0);
     changeText(bank+'-count',liveCount+' '+(liveCount===1?'troop':'troops'));
-    changeText(bank+'-towers',towers.filter(t=>t.hp>0).length+'/4 towers');
+    changeText(bank+'-towers',towers.filter(t=>t.hp>0).length+'/'+towers.length+(towers.length===1?' tower':' towers'));
     const hp=panel.querySelector('.hp'),health=fmt(castle.hp);
     if(hp.textContent!==health)hp.textContent=health;
     const target=attacks[team];
@@ -1490,7 +1576,7 @@ function updateHud(){
     panel.querySelector('.track i').style.width=(100*castle.hp/castle.maxHp)+'%';
     const line=gates.length?[gates[0],...towers.slice(0,2),gates[1],...towers.slice(2)]:towers;
     setHTML(panel.querySelector('small'),line.map(t=>{
-      const gate=t.kind==='gate',name=(t.id.includes('inner')?'Inner':'Outer')+(gate?' gate':' tower');
+      const gate=t.kind==='gate',name=t.z===0&&!gate?'Tower':(t.id.includes('inner')?'Inner':'Outer')+(gate?' gate':' tower');
       const status=target===t?'hit':t.hp<=0?'fallen':'';
       return '<i class="'+(gate?'gate ':'')+status+'" title="'+name+' · '+fmt(t.hp)+' HP" style="--hp:'+100*t.hp/t.maxHp+'%"></i>';
     }).join('')+
@@ -1509,13 +1595,14 @@ function updateHud(){
     setHTML(camp,'<i class="crest '+factionOf(s,i)+'"></i>'+NAMES[i]+' <small>'+(prep?leaders[i].slots.filter(Boolean).length+' / '+CAPACITY:clock(Math.ceil(timeToTurn(s,i))))+'</small>');
   }
   hide($('crossing').querySelector('.track'),prep);
-  const crossing=contested?'Bridge contested':owner>0?'Allies +4 gold':owner<0?'Enemy +4 gold':
+  const bonus=m.direct?CROSSING_INCOME:4;
+  const crossing=contested&&!m.direct?'Bridge contested':owner>0?'Allies +'+bonus+' gold':owner<0?'Enemy +'+bonus+' gold':
     pressure>0?'Allies capturing':pressure<0?'Enemy capturing':'Bridge neutral';
-  const guns=frontier&&m.tick>=BRIDGE_GUNS;
+  const guns=frontier&&m.tick>=gunsAt(m);
   const battery=contested?'Guns contested':!owner?'Capture the guns':(owner>0?'Allied':'Enemy')+' guns · '+Math.ceil(timeToPay(s))+'s';
   changeText('owner',first||prep?teamSize(s)+' vs '+teamSize(s)+'  ·  King’s Crossing':guns?battery:crossing);
   const influence=$('influence').style;
-  influence.background=contested?'#e1bc75':s.control>0?'#6acbfa':'#f48265';
+  influence.background=contested&&!m.direct?'#e1bc75':s.control>0?'#6acbfa':'#f48265';
   influence.left=(50+Math.min(s.control,0)*50)+'%';
   influence.width=Math.abs(s.control)*50+'%';
   formation(s);layout();radar(s,field,owner);
@@ -1566,9 +1653,9 @@ function conclude() {
   $('numbers').innerHTML=[['Waves',s.wave],['Team kills',s.stats.kills],['Team losses',s.stats.losses]].map(([k,n])=>'<span><b>'+fmt(n)+'</b>'+k+'</span>').join('');
   $('debrief').innerHTML=SIDES.map((team,k)=>{
     const group=s.muster.leaders.slice(k*3,k*3+teamSize(s));
-    const towers=s.structures.filter(b=>b.team===team&&b.kind==='tower'&&b.hp>0).length;
+    const built=s.structures.filter(b=>b.team===team&&b.kind==='tower'),towers=built.filter(b=>b.hp>0).length;
     const gates=s.structures.filter(b=>b.team===team&&b.kind==='gate'&&b.hp>0).length;
-    return '<section><h3>'+(k?'East':'West')+' · '+towers+'/4 towers'+(s.muster.gates?' · '+gates+'/2 gates':'')+'</h3>'+group.map((l,n)=>{
+    return '<section><h3>'+(k?'East':'West')+' · '+towers+'/'+built.length+(built.length===1?' tower':' towers')+(s.muster.gates?' · '+gates+'/2 gates':'')+'</h3>'+group.map((l,n)=>{
       const i=k*3+n;
       return '<div><i class="crest '+l.faction+'"></i><span style="color:'+COLORS[i]+'">'+NAMES[i]+
         '<small>'+name(l.faction)+' · '+keepName(l.keep)+'</small></span><b>'+fmt(l.sent)+'</b></div>';

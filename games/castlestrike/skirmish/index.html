@@ -118,7 +118,7 @@
         <div id="mines"><button data-mine="0"></button><button data-mine="1"></button></div>
         <div class="base-actions">
           <button id="keep" aria-haspopup="dialog"></button>
-          <button id="forge" aria-haspopup="dialog" data-hint="Armory and Academy (G) · Select a troop to see its training."><span id="forge-count"></span></button>
+          <button id="forge" aria-haspopup="dialog" data-hint="Upgrades (G) · Select a troop to see its own upgrade."><span id="forge-count"></span></button>
         </div>
       </aside>
       <section id="line">
@@ -294,7 +294,7 @@
       <li><i class="brief-mine" aria-hidden="true"></i><div><b id="pregame-crew"></b><span id="pregame-crew-note"></span></div></li>
       <li><span id="pregame-unit" aria-hidden="true"></span><div><b id="pregame-line"></b>Pick a troop card and place it. Put guards in front and ranged troops behind them.</div></li>
       <li><i class="pregame-flag" aria-hidden="true" data-icon="march"></i><div><b>Your army marches on its own</b><span id="pregame-march-note"></span></div></li>
-      <li><i class="brief-keep" aria-hidden="true"></i><div><b>Destroy their castle</b>Hold the bridge for extra gold and bring siege to break enemy gates.</div></li>
+      <li><i class="brief-keep" aria-hidden="true"></i><div><b>Destroy their castle</b><span id="pregame-goal"></span></div></li>
     </ol>
     <p id="pregame-status"></p>
     <button id="pregame-start" class="gold" autofocus>Start now</button>
@@ -553,7 +553,7 @@
       </header>
       <div class="chapters">
         <ol aria-label="Your first wave">
-          <li class="first-hire">Hire a <b>miner</b> at the keep.</li>
+          <li class="first-hire">Build a <b>gold mine</b> in your town.</li>
           <li>Tap a <b>card</b>, then an open spot.</li>
           <li id="turn-guide">Select Begin battle to send your first wave.</li>
         </ol>
@@ -564,47 +564,44 @@
           <p><b>Move or swap.</b> Drag a troop or tap it and its destination. Right-click, press Esc or tap Cancel to clear your selection. Drag off the board and release to cancel a move.</p>
           <p><b>Tokens</b> shows portraits. <b>Repeat</b> keeps a card selected after placement.</p>
           <p class="village-chapter"><b>Orders.</b> Select a placed recruit and tap Orders. Choose that troop or All of this type, then tap an order to set it immediately. Symbols mark orders on the board. Standard clears an order.</p>
-          <p class="village-chapter"><b>Guard the line.</b> Hold the line protects shooters. Escort guards a nearby engine or support troop. Try Escort on infantry beside a ram and Siege focus on the ram to break a gate.</p>
+          <p class="village-chapter"><b>Guard the line.</b> Hold the line protects shooters. Escort guards a nearby engine or support troop. Siege focus sends a troop at buildings.</p>
           <p class="village-chapter"><b>Attack.</b> Flank goes around the front. Aggressive hunts wounded foes. Troops fight automatically and keep the orders they took at the horn. Rival commanders watch the road and adjust their next march.</p>
           <p class="village-chapter"><b>Faction formation.</b> Use the flag to preview a formation for your troops. Apply it to future marches or keep your own. Restore the previous layout before your next placement, move or dismissal.</p>
           <p><b>Grid and snap.</b> Grid shows guides. Turn on Snap to center each placement or move in a square. Use the arrow keys for fine adjustments.</p>
-          <p><b>Dismiss.</b> Recover the full cost before the first wave and 75% afterward. You can undo moves and pre-battle recruitment.</p>
+          <p><b>Dismiss.</b> Recover the full cost of a troop that has not marched yet and 75% afterward.</p>
         </details>
         <details class="village-chapter">
-          <summary><i data-icon="castle"></i>Peasants &amp; houses</summary>
+          <summary><i data-icon="castle"></i>Gold &amp; mines</summary>
           <div id="funding-guide"></div>
-          <p><b>Room for troops.</b> Share up to 100 places between peasants and troops in any combination. Each uses one place. Later waves and summons use no extra space.</p>
         </details>
         <details>
           <summary><i data-icon="battle"></i>Waves &amp; the bridge</summary>
           <p><b>March order.</b> The first wave marches after 30 seconds. After that, one commander per side marches every 35 seconds. Your formation returns for free every 35s in 1v1, 70s in 2v2 or 105s in 3v3. Survivors stay in the fight.</p>
           <p><b>Time.</b> The clock runs while you plan or shop. In solo play, you can pause after the first wave. Changes apply on your next march.</p>
-          <p><b>Bridge.</b> Hold it for 4 extra gold per commander every 10 seconds. When both sides are on it, capture and bonus gold stop until one side clears the bridge.</p>
-          <p class="village-chapter"><b>Gates.</b> Each pair of towers guards a gate. Allies pass freely. Enemies must break the gate, even when it opens. Place siege engines from Keep II behind a line of infantry to breach it faster.</p>
-          <p class="village-chapter"><b>Flank objectives.</b> The first shrine opens at wave 10. When the gold band appears, place troops there before they march. The top three rows head north, the bottom three head south and the middle keeps pushing. Tap the badge to see the reward.</p>
-          <p class="village-chapter"><b>Winning a flank.</b> Hold a shrine, outpost or mine until its ring fills. Capture freezes when both teams are inside. At the Titan, the team that deals the most damage to the defenders earns their help.</p>
-          <p class="village-chapter"><b>Siege.</b> Open the Siege tab in your Keep. Buy defenses once for the whole team. Use rams to break gates, siege towers to send infantry through the breach, trebuchets to outrange towers and engineers to repair your machines. Refit a machine free before its next march.</p>
-          <p><b>Siege guns.</b> After 20 minutes each bridge payday hits the nearest enemy gate or tower for 20% of its maximum health. Once the defenses fall, each shot takes 8% off the castle. Contest the bridge to silence the guns.</p>
-          <p><b>Victory.</b> Break both gate lines and destroy the enemy castle.</p>
+          <p><b>Bridge.</b> Stand on it alone to take it. It stays yours, with 5 extra gold every 10 seconds, until the enemy stands there alone.</p>
+          <p><b>Tower.</b> One tower guards the road to each castle. Bring siege engines from Keep II behind a line of infantry to break it. Its fall pays your whole team.</p>
+          <p><b>Siege guns.</b> Guns only join a battle that lasts 30 minutes. Every 10 seconds they hit the building nearest to the side that does not hold the bridge, for 20% of a tower or 8% of a castle.</p>
+          <p><b>Victory.</b> Break the enemy tower and destroy their castle.</p>
         </details>
         <details>
           <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l8-7 8 7M4 20l8-7 8 7"/></svg>Upgrades &amp; skills</summary>
           <p><b>Promote</b> a troop in formation for 32% more base health and damage per rank. Choose its permanent path at Rank III.</p>
-          <p><b>Keep II · Armory.</b> Raise damage, health and attack speed across your army. Each has six levels.</p>
+          <p><b>Keep upgrades.</b> Keep II costs 250 gold and Keep III costs 400. Each takes 45 seconds to build.</p>
+          <p><b>Attack and armor types.</b> Every troop has both. Normal attacks beat medium armor, piercing beats light and unarmored, magic beats heavy, and siege beats buildings and unarmored troops. Press and hold a troop's attack or armor in the unit guide to see the numbers.</p>
+          <p><b>Unlocks.</b> Keep I has basic infantry, archers and casters. Keep II adds siege engines and support. Keep III adds your strongest infantry or cavalry and your flyers.</p>
+          <p><b>Unit upgrades.</b> Each troop has one of its own for 50 to 150 gold, such as shields against arrows or attacks that splash. It reaches every copy for the rest of the match.</p>
+          <p><b>Armory.</b> Raise damage, health and attack speed across your army. Each has six ranks, two for every Keep level.</p>
           <p class="village-chapter"><b>Keep II · Traditions.</b> Choose a permanent battle or economy bonus at the Keep. Each commander gets one choice per match.</p>
-          <p><b>Keep III · Academy.</b> Teach each troop type three new moves. Training applies to every copy you send for the rest of the match.</p>
-          <p><b>In combat.</b> After its first attack, a recruit uses its special, then learned moves 0.9 seconds apart. Losing a target delays the next move. The sequence resets when the special is ready again. Summons use basic attacks.</p>
+          <p><b>In combat.</b> After its first attack, a recruit uses its special whenever it is ready. Summons use basic attacks.</p>
         </details>
         <details class="village-chapter">
-          <summary><i data-icon="flag"></i>Heroes &amp; duels</summary>
-          <p><b>Pick your hero.</b> Wave 5 pauses for up to 20 seconds. Claim one of five heroes free or the first joins automatically. Then choose its first ability from the tray beside its portrait, or press H. In battle your hero moves, attacks and casts learned abilities automatically. In duels you control the hero and cast its spells.</p>
-          <p><b>Earn experience.</b> While your hero is alive, every enemy troop that dies within 14 m grants XP, even if an ally lands the hit. The violet bar tracks your next level. Each level adds a spell point. Save it, learn a spell or improve a basic spell up to rank 3.</p>
-          <p><b>Commander aura.</b> Place your hero beside the troops they strengthen. Cassian guards infantry. Mogran helps infantry and siege engines break gates. Only the strongest attack and defense auras apply to each hit in the lane.</p>
-          <p><b>Choose an ultimate.</b> At level 5, spend one point to learn one of two ultimates for lane and duel combat. Tap your hero card for bonus talents at levels 2, 3, 7 and 9.</p>
-          <p><b>Bridge duels.</b> Take control at wave 20 and every 10 waves after. Move with WASD or click. Aim and press Q, E or F to cast, R for your ultimate, Space to dash and C or right click to parry. A ring closes on you before each blow: parry as it turns white, or step away. Switch to QWER for click or arrow movement. On touch, tap to move and drag spells to aim.</p>
+          <summary><i data-icon="flag"></i>Heroes</summary>
+          <p><b>Hire your heroes.</b> Lead up to three different heroes. The first costs 500 gold, the second 450 with Keep II and the third 400 with Keep III. Then choose each one's first ability from the tray beside its portrait, or press H. In battle your hero moves, attacks and casts learned abilities automatically. A hero stays until it falls and returns with your next march.</p>
+          <p><b>Earn experience.</b> While your hero is alive, every enemy troop that dies within 14 m grants XP, even if an ally lands the hit. Your heroes split it when several are near. The violet bar tracks your next level. Each level adds a spell point. Save it, learn a spell or improve a basic spell up to rank 3.</p>
+          <p><b>Commander aura.</b> Place your hero beside the troops they strengthen. Cassian guards infantry. Mogran helps infantry and siege engines break buildings. Only the strongest attack and defense auras apply to each hit in the lane.</p>
+          <p><b>Choose an ultimate.</b> At level 5, spend one point to learn one of two ultimates. Tap your hero card for bonus talents at levels 2, 3, 7 and 9.</p>
+          <p><b>Practice duel.</b> Open Heroes in the main menu, try any talents and choose Practice duel for an unranked 1v1 you control yourself. Move with WASD or click. Aim and press Q, E or F to cast, R for your ultimate, Space to dash and C or right click to parry. A ring closes on you before each blow: parry as it turns white, or step away.</p>
           <p><b>Use cover.</b> Pillars block shots until spells break them. Leave glowing vents before they erupt. Hit a slowed, rooted or stunned enemy with a spell for bonus damage.</p>
-          <p><b>Team reward.</b> Win a duel and choose a reward within 15 seconds as the battle resumes. If time runs out, the War Banner boosts your team's next marches. A draw gives neither side a reward.</p>
-          <p><b>Practice.</b> Open Heroes in the main menu, try any talents and choose Practice duel for an unranked 1v1.</p>
         </details>
         <details id="kingdom-guide">
           <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l8-3 8 3v6c0 5-5 9-8 11-3-2-8-6-8-11zM12 2v20M4 9h16"/></svg>Factions &amp; traditions</summary>
@@ -616,7 +613,7 @@
         <details>
           <summary><i data-icon="focus"></i>Controls &amp; scouting</summary>
           <p><b>Inspect.</b> Tap a fighter for stats. The gold ring shows range, the gold line points to the current target in reach, and dashed rings show nearby effects. Tap the stats for the unit guide.</p>
-          <p><b>Scout.</b> Tap a troop from a rival’s last wave to inspect it. Tap Counter beside it to see a response from your faction. Tap the wave clock for scores.</p>
+          <p><b>Scout.</b> Tap a troop from a rival’s last wave to inspect it. Tap Counter beside it to see a response from your faction. In the shop, a green arrow marks troops that beat the enemy’s last march and a red arrow marks troops that lose to it. Tap the wave clock for scores.</p>
           <p><b>Camera.</b> Swipe or drag with the right mouse button to pan. Scroll to zoom. Tap the lane map to jump or select Follow to track the action.</p>
           <p><b>Defenses.</b> Tap either castle’s health bar to visit it. When a tower or castle lights up, tap that side to jump to the attack.</p>
           <dl>
@@ -668,8 +665,8 @@
         <dt>K / L</dt><dd>Troops killed and lost</dd>
         <dt>Absorbed</dt><dd>Damage taken or blocked by shields</dd>
         <dt>Army</dt><dd>Gold value including promotions</dd>
-        <dt>Income</dt><dd id="income-key">Average gold and lumber per 10s, including bridge and mine bonuses</dd>
-        <dt>Upgrades</dt><dd>Armory / Academy / veterans</dd>
+        <dt>Income</dt><dd id="income-key">Gold per 10s, including bridge and mine bonuses</dd>
+        <dt>Upgrades</dt><dd>Armory / Units / veterans</dd>
         <dt class="live-key">Enemy intel</dt><dd class="live-key">Economy and upgrades at last march</dd>
         <dt class="final-key">Dmg / 100g</dt><dd class="final-key">Uses net gold spent, including buildings</dd>
         <dt class="final-key">Honors</dt><dd class="final-key">Damage + healing + half of damage absorbed. Top troop combines each commander’s copies.</dd>

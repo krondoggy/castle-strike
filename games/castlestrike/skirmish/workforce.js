@@ -1,7 +1,8 @@
 import { HOUSE_COST, HOUSE_SIZE, MAX_HOUSES, population, populationLimit, populationMessage, dismissLimit,
   PEASANT_COST, spendableGold, YIELD, INDUSTRY_BONUS, workers, remaining, tripTicks, loaded, lumberPrice,
   refundableHire, opening, loadSize, perMinute, industryCost, forecast } from './frontier.js';
-import { keepName, timeToTurn, refund } from './lineup.js';
+import { keepName, timeToTurn, refund, bridgeState, earnings } from './lineup.js';
+import { MAX_MINES, MINE_COSTS, MINE_INCOME, MINE_WAIT, BASE_INCOME, CROSSING_INCOME, TROOP_LIFE, TOWER_CRYSTALS, CRYSTAL_GIFT, CRYSTAL_TICKS, TOWER_BOUNTY, isDirect, mineCost, mineWait } from './direct.js';
 import { initTraditions } from './tradition-panel.js';
 import { initWarRoom } from './war-room.js';
 
@@ -67,12 +68,13 @@ function workRow(job,i){
 
 export function initWorkforce({order,match,visit,confirmAction}){
   $('funding-guide').innerHTML=
-    '<p><b>Hire.</b> Each peasant costs '+PEASANT_COST+' gold. The keep reserves that much for your first hire.</p>'+
-    '<p><b>Deliveries.</b> Every 20 seconds or so, a miner brings back '+YIELD.gold+' gold or a woodcutter brings back '+YIELD.lumber+' lumber. Each site upgrade adds '+INDUSTRY_BONUS+' per trip.</p>'+
-    '<p><b>Recruit timers.</b> A green countdown shows when deliveries will pay for a troop before your next march. You still choose when and where to recruit.</p>'+
-    '<p><b>Switch jobs.</b> Use + or − at the keep. Peasants finish their current delivery first.</p>'+
-    '<p><b>Housing.</b> Start with one house. Each extra house costs '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber. Each holds '+HOUSE_SIZE+'. Build up to '+MAX_HOUSES+' houses for '+MAX_HOUSES*HOUSE_SIZE+' places shared by troops and peasants.</p>'+
-    '<p><b>Free space.</b> Sell troops from your formation or dismiss peasants at the keep. Dismissals give no refund. You can undo a hire before the first wave and first delivery.</p>';
+    '<p><b>Income.</b> Every commander earns '+BASE_INCOME+' gold every 10 seconds, all battle long.</p>'+
+    '<p><b>Gold mines.</b> Build up to '+MAX_MINES+' in your town for '+MINE_COSTS.join(', ')+' gold. Each adds '+MINE_INCOME+' gold every 10 seconds. Wait '+MINE_WAIT/10+' seconds between mines.</p>'+
+    '<p><b>Bridge.</b> Holding it adds '+CROSSING_INCOME+' gold every 10 seconds for each commander on your side.</p>'+
+    '<p><b>Recruit timers.</b> A green countdown shows when your income will pay for a troop before your next march.</p>'+
+    '<p><b>Troops.</b> You buy a troop once and it marches with every wave. Each copy fights for up to '+TROOP_LIFE+' seconds. Your formation has room for 100.</p>'+
+    '<p><b>Tower.</b> Destroying the enemy tower pays '+TOWER_BOUNTY+' gold and '+TOWER_CRYSTALS+' crystals to every commander on your side.</p>'+
+    '<p><b>Crystals.</b> They pay for mercenaries. '+CRYSTAL_GIFT+' arrive at 2:00, then '+600/CRYSTAL_TICKS+' every minute, the same for everyone.</p>';
   for(const id of ['keep','forge']){
     $(id+'-wave').insertAdjacentHTML('beforebegin','<span class="wood-stock">'+log+'<b id="'+id+'-wood"></b><em class="sr-only"> lumber</em></span>');
   }
@@ -82,7 +84,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
   rows.innerHTML=jobs.map((job,i)=>
     '<button data-assign="'+job+'"><span class="stock">'+(i?log:coin)+'<b id="'+job+'"></b></span>'+
     '<span class="production"><b>'+peasant+'<span></span></b><small></small></span><strong>+</strong></button>'
-  ).join('');
+  ).join('')+'<button id="crystals" aria-haspopup="dialog" data-hint="Crystals\nPay for mercenaries (C). The first 100 arrive at 2:00, then 100 every minute."><span class="stock"><i class="gem" aria-hidden="true"></i><b></b></span><span class="production"><small></small></span></button>';
   $('homeland').onclick=()=>controls.atBase?$('keep').click():visit();
   $('preview-label').onclick=()=>$('keep').click();
   $('sites').insertAdjacentHTML('beforeend','<button data-work="village" aria-haspopup="dialog">'+townIcon('village')+'<span><b id="village-label"></b><small id="village-count"></small></span></button>');
@@ -96,7 +98,8 @@ export function initWorkforce({order,match,visit,confirmAction}){
     site.innerHTML=townIcon(job)+'<span><b></b></span><span class="staff" aria-hidden="true" hidden>'+peasant+'<strong></strong></span>';
     site.dataset.assign=job;
     button.onclick=site.onclick=()=>{
-      if(!match().muster.leaders[0].peasants.length)$('keep').click();
+      if(isDirect(match().muster.leaders[0]))$('keep').click();
+      else if(!match().muster.leaders[0].peasants.length)$('keep').click();
       else order('assign',{job});
     };
     const stock=$('keep-panel').querySelector(i?'.wood-stock':'.gold-stock');
@@ -128,6 +131,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
   const warRoom=initWarRoom({match,order,price});
   function showPage(upgrades){
     const target=upgrades==='war-room'?'war-room':upgrades==='traditions'?'traditions':upgrades?'expansion':'crew';
+    $('gold-works').hidden=!isDirect(match().muster.leaders[0]);
     $('siege-page').hidden=!match().muster.strongholds;
     for(const button of $('keep-pages').children){
       const id=button.getAttribute('aria-controls');
@@ -145,7 +149,66 @@ export function initWorkforce({order,match,visit,confirmAction}){
   $('keep-panel').insertAdjacentHTML('beforeend',
     '<div id="forecast"><span>March <b id="march-eta"></b></span>'+
     jobs.map((job,i)=>'<span class="'+(i?'wood':'gold')+'-stock">'+(i?log:coin)+'<b id="'+job+'-total"></b><em class="sr-only"> '+job+'</em><small id="'+job+'-gain"></small></span>').join('')+
-    '<button type="button" class="hint-seal" aria-label="March forecast" data-hint="Expected stock at your next march. (+) shows deliveries due before then. Excludes bridge income and purchases.">i</button></div>');
+    '<button type="button" class="hint-seal" aria-label="March forecast" data-hint="Expected stock at your next march. (+) shows gold due before then. Excludes bridge income and purchases.">i</button></div>');
+  // Direct Strike rules: one supply of gold, and mines that add to it.
+  $('crew').insertAdjacentHTML('beforeend',
+    '<section id="gold-works" aria-label="Gold mines"><h3 class="rule-title">Gold every 10 seconds</h3>'+
+    '<dl><dt>Base income</dt><dd>+'+BASE_INCOME+'</dd><dt id="mine-tally"></dt><dd id="mine-yield"></dd>'+
+    '<dt>Bridge</dt><dd id="bridge-yield"></dd><dt id="town-name">Tradition</dt><dd id="town-yield"></dd>'+
+    '<dt><b>Total</b></dt><dd><b id="total-yield"></b></dd></dl>'+
+    '<button id="build-mine"></button><p id="mine-note" role="status"></p></section>');
+  function refreshMines(s){
+    const l=s.muster.leaders[0],cost=mineCost(l),wait=Math.ceil(mineWait(l,s.muster.tick)/10);
+    const holding=bridgeState(s).owner>0,total=earnings(s,0),bridge=holding?CROSSING_INCOME:0;
+    change($('mine-tally'),'Gold mines · '+l.goldMines+' of '+MAX_MINES);
+    change($('mine-yield'),'+'+l.goldMines*MINE_INCOME);
+    change($('bridge-yield'),holding?'+'+bridge:'Hold it for +'+CROSSING_INCOME);
+    change($('town-yield'),l.tradition?'+'+(total-BASE_INCOME-bridge-l.goldMines*MINE_INCOME):l.keep<2?'Keep II':'Not chosen');
+    change($('total-yield'),'+'+total);
+    const button=$('build-mine'),short=cost?Math.max(0,cost-l.gold):0;
+    const key=[cost,wait>0].join('/');
+    if(button.dataset.state!==key){
+      button.dataset.state=key;
+      button.innerHTML=!cost?'All gold mines built':'<span>Build gold mine <b>+'+MINE_INCOME+'</b></span>'+price(cost);
+    }
+    disable(button,!cost||wait>0||short>0);
+    button.querySelector('.price span')?.classList.toggle('short',short>0);
+    change($('mine-note'),!cost?'':wait?'The next mine can be built in '+wait+'s.':short?'Need '+short+' more gold.':'Starts paying at once. Mines are built '+MINE_WAIT/10+' seconds apart.');
+    return {total,cost,wait,short};
+  }
+  function refreshDirectKeep(s){
+    const l=s.muster.leaders[0],{total}=refreshMines(s);
+    refreshTraditions();
+    const ticks=Math.round(timeToTurn(s)*10),income=forecast(l,ticks);
+    change($('march-eta'),'in '+Math.ceil(ticks/10)+'s');
+    change($('gold-total'),Math.min(99999,l.gold+income.gold).toLocaleString('en-US'));
+    change($('gold-gain'),'(+'+income.gold+')');
+    change($('gold-rate'),'+'+total*6+'/min');
+  }
+  function refreshDirect(s,atBase){
+    const l=s.muster.leaders[0],total=earnings(s,0),cost=mineCost(l),wait=Math.ceil(mineWait(l,s.muster.tick)/10);
+    controls.atBase=atBase;
+    previous='';
+    if($('keep-panel').open)refreshDirectKeep(s);
+    const ready=cost&&!wait&&l.gold>=cost,mines=l.goldMines+'/'+MAX_MINES;
+    const caption=!cost?'':wait?'Next gold mine in '+wait+'s':'Build a gold mine · '+cost+' gold';
+    if(atBase)change($('preview-label'),caption);
+    change($('gold'),l.gold);
+    const button=rows.children[0],site=$('sites').children[0];
+    change(button.querySelector('.production b span'),mines);
+    change(button.querySelector('small'),'+'+total+' / 10s');
+    button.classList.remove('unstaffed');
+    disable(button,false);disable(site,false);
+    const info='Gold mines '+mines+' · '+(caption||'All built');
+    for(const node of [button,site]){hint(node,info);attr(node,info);node.classList.toggle('ready',!!ready);}
+    change(site.querySelector('b'),'Gold mines '+mines);
+    hide(site.querySelector('.staff'),true);
+    change($('homeland').querySelector('span'),atBase?'Gold mines':'My base');
+    change($('population'),mines+' mines');
+    $('homeland').classList.remove('full');
+    hint($('homeland'),atBase?'Build gold mines and upgrade your Keep (K).':'Visit your base (B).');
+  }
+  const attr=(node,text)=>{if(node.getAttribute('aria-label')!==text)node.setAttribute('aria-label',text);};
   const controls={refresh,refreshKeep,showPage,openHousing,refit:slot=>{showPage('war-room');warRoom.open(slot);}};
   const sites=jobs.map(job=>$('crew').querySelector('[data-resource="'+job+'"]'));
   hint($('refund-worker'),'Refund the last hire before their first delivery or the first wave.');
@@ -177,13 +240,15 @@ export function initWorkforce({order,match,visit,confirmAction}){
     const b=e.target.closest('button');
     if(!b)return;
     const {hire,industry,shift}=b.dataset;
-    if(b.id==='build-house')order('house');
+    if(b.id==='build-mine')order('mine');
+    else if(b.id==='build-house')order('house');
     else if(b.id==='dismiss-worker')confirmDismissal();
     else if(b.id==='refund-worker')order('refundPeasant');
     else if(hire||industry||shift)order(hire?'hire':industry?'industry':'assign',{job:hire||industry||shift});
   };
   let planKey='',plans;
   function refreshKeep(){
+    if(isDirect(match().muster.leaders[0])){refreshDirectKeep(match());return;}
     refreshTraditions();
     warRoom.refresh();
     const s=match(),l=s.muster.leaders[0],size=l.peasants.length;
@@ -280,6 +345,12 @@ export function initWorkforce({order,match,visit,confirmAction}){
   }
   let previous='';
   function refresh(s,atBase){
+    const direct=isDirect(s.muster.leaders[0]);
+    if($('crew-page').dataset.direct!==String(direct)){
+      $('crew-page').dataset.direct=direct;
+      $('crew-page').querySelector('span').innerHTML=direct?'Gold mines':'Peasants<span class="house-tab"> &amp; houses</span>';
+    }
+    if(direct){refreshDirect(s,atBase);return;}
     const l=s.muster.leaders[0],size=l.peasants.length;
     const used=population(l),limit=populationLimit(l);
     // A queued change affects the next job only. Show the ETA and amount

@@ -129,9 +129,12 @@ test('casualties fall smoothly and are eventually removed; previews never become
   state.time = .1; state.units = [];
   const start = sample(motion, state).units[0];
   assert.equal(start.action, 'dead'); assert.equal(start.motion.death, 0);
-  state.time = .4;
-  assert.ok(sample(motion, state).units[0].motion.death > .4);
-  state.time = .8; sample(motion, state); state.time = 1;
+  state.time = .5;
+  assert.ok(sample(motion, state).units[0].motion.death > .2);
+  for (state.time = .9; state.time < 1.3; state.time += .4) sample(motion, state);
+  state.time = 1.3;
+  assert.ok(sample(motion, state).units[0].motion.death > .85);
+  state.time = 1.7;
   assert.equal(sample(motion, state).units.length, 0);
   state.status = 'preparation'; state.units = [makeUnit({ id: 'preview:player:r1', rosterId: 'r1' })]; sample(motion, state);
   state.units = [];

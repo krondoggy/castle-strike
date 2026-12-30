@@ -1,9 +1,14 @@
+import { heroBearer } from './hero-roster.js';
+import { namedCounter } from './matchups.js';
 import { veteran, benefits } from './veterans.js';
 import { keepName } from './lineup.js';
 import { lumberPrice } from './frontier.js';
+import { HERO_COST, HERO_COSTS } from './direct.js';
 import { SPECIALS } from './specials.js';
+import { MERCS, CAMPS } from '../src/mercenaries.js';
 import { createDisplay } from './display.js';
-import { ARMIES, FACTION, TROOPS, ROSTERS, CARDS, unlock, profile } from './armies.js';
+import { ATTACK_NAMES, ARMOR_NAMES, bane, upgradeText } from '../src/direct-units.js';
+import { ARMIES, FACTION, TROOPS, ROSTERS, SHOWN as CARDS, noCommander, unlock, profile } from './armies.js';
 import { legendPortrait } from './regalia.js';
 import { championPortrait } from './champion-art.js';
 import { typeIcon } from '../src/unit-types.js';
@@ -11,17 +16,25 @@ import { attributes, life, moves, moveBar, heroBar, laneIcons, tip, hint } from 
 import { statIcon } from './unit-glyphs.js';
 import { heroLevel } from './lane-training.js';
 
+// The guide lists the hired camps beside the six factions.
+const guides={...Object.fromEntries(FACTION.map(f=>[f,ARMIES[f]])),free:{name:'Mercenaries',style:'Hired for gold and crystals',trait:'Four camps for hire',
+  effect:'Any commander can hire them for gold and crystals, up to a limit per kind. They march with every wave.',counter:'They take no ranks, traditions or unit upgrades.'}};
+
 const round=n=>Number(n.toFixed(2));
 
 const art = Object.fromEntries(FACTION.flatMap((f,j)=>TROOPS[f].map(({id},i)=>{
   const tile=i===9?j:i, sheet=i===9?'extras':f;
   return [id,'<i aria-hidden="true" class="art '+sheet+'" style="background-position:'+tile%3*50+'% '+Math.floor(tile/3)*50+'%"></i>'];
 })));
+Object.values(MERCS).forEach(({id},i)=>{
+  art[id]='<i aria-hidden="true" class="art mercs" style="background-position:'+i%4*100/3+'% '+Math.floor(i/4)*50+'%"></i>';
+});
 export const portrait = id=>CARDS[id]?.legendary?legendPortrait(id):art[id]||championPortrait(id);
 const motifs={
   grove:'M3 35Q1 1 34 3Q12 8 8 22L7 31Z M12 21Q10 10 25 10Q22 20 12 21Z',
   storm:'M2 35V3H30L9 8Z M10 26L16 11L26 10L19 17H26L12 33L16 23Z',
   oath:'M3 34V3H32L12 8L8 13Z M10 23L17 10L24 15L18 25Z M12 28L17 31L11 36Z',
+  free:'M3 30V3H30L20 7L16 13L8 12L7 22Z M10 21L21 10L18 20Z',
   alliance:'M3 28V3H28L20 8H10L8 20Z M11 11L19 12L12 19Z M4 35L6 27L8 35L6 40Z',
   horde:'M2 33V2H31L17 8L21 13L8 10L12 18Z M5 38L16 21L10 36Z',
   undead:'M3 34V3H33Q12 7 10 19L12 22L7 30Z M11 9L15 4L19 9L15 14Z M15 21L22 13L18 25Z',
@@ -40,20 +53,32 @@ export function factionButton(f){
 export function card(d,i,frontier=false,muster){
   const wood=lumberPrice(d.id,muster);
   return '<button class="troop '+(d.legendary?'legendary':d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
-    'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(wood?' and '+wood+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
-    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(d.legendary?'L':(i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i>'+
+    'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(wood?' and '+wood+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.'+(d.upgrade?' '+kinds(d)+'. Upgrade: '+d.upgrade.name+'. '+upgradeText(d.upgrade):'')+'">'+
+    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(d.legendary?'L':(i+1)%10)+'</kbd><i class="match" hidden aria-hidden="true"></i><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i>'+
     (frontier?'<small class="recruit-eta" hidden></small>':'')+typeIcon(d.role)+'</div>'+
     '<b>'+(d.legendary?d.name.split(' ').at(-1):d.name)+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
+export const kinds=d=>ATTACK_NAMES[d.attackType]+' attack · '+ARMOR_NAMES[d.armorType]+(d.armorType==='unarmored'?'':' armor');
+// Name the attack type to bring as well as a troop that has it.
+const counterTo=d=>CARDS[namedCounter(d)||d.counter];
+const weakTo=(d,counter)=>'Weak to '+(d.direct&&d.upgrade?'<b>'+ATTACK_NAMES[bane(d.armorType)].toLowerCase()+'</b> attacks'+
+  (counter.attackType===bane(d.armorType)?', such as ':' and to '):'');
+// How a troop fares against the army the enemy last marched, in names.
+export function outlookLine(view){
+  if(!view)return '';
+  const names=ids=>ids.slice(0,3).map(id=>CARDS[id].name).join(', ')+(ids.length>3?' and '+(ids.length-3)+' more':'');
+  return [view.wins.length&&'<b class="good">▲ Beats their '+names(view.wins)+'.</b>',
+    view.loses.length&&'<b class="bad">▼ Loses to their '+names(view.loses)+'.</b>'].filter(Boolean).join(' ')||'An even match for their army.';
+}
 function readout(focus,list){
   const {id,rank,stats:p,live,tier,readiness,nextLesson,xp,record}=focus;
-  const d=CARDS[id],counter=CARDS[d.counter];
+  const d=CARDS[id],counter=counterTo(d);
   const current=list.find(m=>m.key===(nextLesson||0))||list[0];
   const rankLabel=d.hero?'Lv '+p.level+(xp?(xp.needed?' · '+xp.earned+'/'+xp.needed+' XP':' · Max'):''):
-    tier===null?'Summoned':d.legendary?'':'Rank '+rank;
+    tier===null?'Summoned':d.camp?CAMPS[d.camp].name:d.legendary?'':'Rank '+rank;
   const role=typeIcon(d.role)+d.job+(rankLabel?' · '+rankLabel:'');
   const effects=p.statuses.length?tip('conditions',p.statuses[0]+(p.statuses.length>1?' +'+(p.statuses.length-1):''),
-    'Active effects',p.statuses.join('\n')):'Weak to '+typeIcon(counter.role)+counter.name;
+    'Active effects',p.statuses.join('\n')):(d.upgrade?'Weak to '+ATTACK_NAMES[bane(d.armorType)].toLowerCase()+' · ':'Weak to ')+typeIcon(counter.role)+counter.name;
   const status=!current.known?'Unlearned':live&&current.key!=='trait'?readiness:current.meta;
   const totals=record?[record.kills,Math.round(record.damage),Math.round(record.healing)]:[];
   const tally=record?tip('unit-tally',statIcon('kill')+totals[0]+' '+statIcon('damage')+totals[1]+' '+statIcon('heal')+totals[2],
@@ -113,25 +138,26 @@ export function updateInspection(box,focus){
 const movePanel=(id,list)=>'<div class="skill-copy">'+moveBar(id,list,true)+
   '<div class="move-description"><b class="move-name"></b> <small></small><div class="move-text"></div></div></div>';
 
-export function description(id,wave,{rank=1,paired=false,forge,tier=0,inspection,linkCounter=false,frontier=false,level,abilities}={}){
-  const d=CARDS[id],p=inspection?.stats||profile(id,rank,wave,paired,forge,level);
-  const path=veteran(id,inspection?.branch),counter=CARDS[d.counter];
+export function description(id,wave,{rank=1,paired=false,forge,tier=0,inspection,linkCounter=false,frontier=false,level,abilities,leader=noCommander()}={}){
+  const d=CARDS[id],p=inspection?.stats||profile(id,rank,wave,paired,forge,level,leader);
+  const path=veteran(id,inspection?.branch),counter=counterTo(d);
   const health=inspection?life(p):p.maxHp+' HP';
   const status=inspection?[inspection.live?'In battle':'Wave '+inspection.wave,
     d.hero?'Lv '+p.level:'Rank '+inspection.rank,...p.statuses].join(' · '):'';
-  const weakness='Weak to <span>'+typeIcon(counter.role)+counter.name+' ('+counter.job+')</span>';
+  const weakness=weakTo(d,counter)+'<span>'+typeIcon(counter.role)+counter.name+' ('+counter.job+')</span>';
   const role=typeIcon(d.role)+d.job;
   const list=abilities||moves(d,tier,inspection);
   if(!linkCounter){
     return '<div class="unit-info"><div class="unit-identity"><strong>'+d.name+'</strong><small>'+role+'</small></div>'+
       '<div class="hover-vitals">'+statIcon('hp')+health+' '+statIcon('attack')+round(p.damage)+' '+statIcon('armor')+p.armor+' '+statIcon('range')+p.range+'m '+statIcon('speed')+round(p.attackSpeed??p.attackInterval)+'s</div>'+
-      '<div class="hover-skills">'+moveBar(id,list)+'<b>'+d.ability+'</b></div><div>'+d.text+'</div>'+
+      (d.upgrade?'<div class="hover-kinds">'+kinds(d)+'</div>':'')+'<div class="hover-skills">'+moveBar(id,list)+'<b>'+d.ability+'</b></div><div>'+d.text+'</div>'+
+      (d.upgrade?'<div class="hover-upgrade"><b>'+d.upgrade.name+'</b> '+list.at(-1).meta.replace('Upgrade · ','')+'<br>'+upgradeText(d.upgrade)+'</div>':'')+
       '<div class="counter">'+weakness+'</div></div>';
   }
   return '<div class="unit-info">'+
     '<div class="unit-identity"><div><strong>'+d.name+'</strong><small>'+role+'</small></div>'+
-      (frontier&&d.hero?tip('book-cost',statIcon('rank')+' Wave 5','Free hero','Choose one hero after wave five.'):
-      tip('book-cost',statIcon('gold')+d.cost+' '+statIcon('keep')+keepName(unlock(d)),d.cost+' gold',keepName(unlock(d))+' required.'+
+      (frontier&&d.hero?tip('book-cost','<i class="coin"></i>'+HERO_COST,'Hero','Hire up to three heroes from the hero card for '+HERO_COSTS.join(', ')+' gold. The second needs Keep II, the third Keep III.'):
+      tip('book-cost',statIcon('gold')+d.cost+' '+(d.camp?'<i class="gem" aria-hidden="true"></i>'+d.crystals+' ':'')+statIcon('keep')+keepName(unlock(d)),d.cost+' gold'+(d.camp?' and '+d.crystals+' crystals':''),(d.camp?'Up to '+d.limit+' per commander. ':'')+keepName(unlock(d))+' required.'+
         (d.legendary?' One per commander. Survives between waves until defeated.':'')))+'</div>'+
     '<div class="book-combat"><div class="vitals">'+statIcon('hp')+health+
       (inspection?tip('status-info',statIcon('info'),status,path?path.name+' · '+benefits(path).join(' · '):''):'')+'</div>'+
@@ -150,19 +176,19 @@ export function initBook(show,listen,frontier=false){
   function choose(id){
     for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
     const d=CARDS[id];
-    const counter=CARDS[d.counter];
+    const counter=counterTo(d);
     display(d,id===inspectedId?inspectedTeam:undefined,id===inspectedId?training?.inspection:null);
     const own=d.faction===training?.faction;
     const chosen=own&&training.unit?.id===id;
     const focus=id===inspectedId?training?.inspection:null;
     const tier=focus?focus.tier:own?training.skills?.[id]||0:id===inspectedId?training?.sighting||0:0;
-    const level=d.hero&&frontier?own&&training.heroChoice===id?heroLevel(training):1:undefined;
+    const level=d.hero&&frontier?heroLevel(own&&heroBearer(training,id)||{}):undefined;
     const list=moves(d,tier,focus);
     entry.innerHTML=lessonPreview?
       '<div class="unit-info"><div class="unit-identity"><strong>'+d.name+'</strong>'+typeIcon(d.role)+d.job+'</div>'+
       movePanel(id,list)+'</div>':
       description(id,wave,{rank:chosen?training.unit.rank:1,paired:chosen&&training.paired,forge:own?training.forge:null,
-        tier,inspection:focus,linkCounter:true,frontier,level,abilities:list});
+        tier,leader:own?training:undefined,inspection:focus,linkCounter:true,frontier,level,abilities:list});
     if(!lessonPreview)$('counter-link').onclick=()=>browse(counter.faction,counter.id);
     const section=entry.querySelector('.skill-copy');
     function describeMove(key){
@@ -176,20 +202,21 @@ export function initBook(show,listen,frontier=false){
       const b=e.target.closest('[data-move]');
       if(!b)return;
       describeMove(b.dataset.move);
-      display.preview(b.dataset.move==='trait'?'trait':+b.dataset.move);
+      display.preview(b.dataset.move==='trait'||d.direct&&b.dataset.move==='1'?'trait':+b.dataset.move);
     };
     describeMove(list.length===1?'trait':'0');
   }
   function browse(f,id){
     $('codex').dataset.house=f;
     for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.tab===f);
-    const a=ARMIES[f];
+    const a=guides[f];
+    tabs.lastElementChild.hidden=!noCommander().direct;
     $('book-trait').innerHTML=tip('house-trait',statIcon('shield')+a.trait+statIcon('info'),a.trait,a.effect+' '+a.counter);
-    units.innerHTML=(frontier?ROSTERS:TROOPS)[f].map(d=>'<button data-entry="'+d.id+'"'+hint(d.name+' · '+d.job,d.ability+' · '+d.text)+'><div>'+
+    units.innerHTML=(f==='free'?Object.values(MERCS):(frontier?ROSTERS:TROOPS)[f]).map(d=>'<button data-entry="'+d.id+'"'+hint(d.name+' · '+d.job,d.ability+' · '+d.text)+'><div>'+
       portrait(d.id)+typeIcon(d.role)+'</div><b data-role="'+d.job+'">'+d.name+'</b></button>').join('');
-    choose(id||TROOPS[f][0].id);
+    choose(id||(f==='free'?'hatchet':TROOPS[f][0].id));
   }
-  tabs.innerHTML=FACTION.map(f=>'<button data-tab="'+f+'" data-house="'+f+'"'+hint(ARMIES[f].name,ARMIES[f].style)+'><i class="crest '+f+'" aria-hidden="true"></i><span>'+ARMIES[f].name+'</span></button>').join('');
+  tabs.innerHTML=Object.keys(guides).map(f=>'<button data-tab="'+f+'" data-house="'+f+'"'+hint(guides[f].name,guides[f].style)+'><i class="crest '+f+'" aria-hidden="true"></i><span>'+guides[f].name+'</span></button>').join('');
   for(const button of $('pose-controls').children){
     const pose=button.dataset.pose,label=button.textContent;
     button.dataset.hint=label+' animation';

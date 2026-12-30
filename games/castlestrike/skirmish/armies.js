@@ -6,6 +6,9 @@ import { RECRUITS } from '../src/recruits.js';
 import { LEGEND, LEGENDS } from '../src/legends.js';
 import { CHAMPIONS } from '../src/champions.js';
 import { UNIT_MAP } from '../src/data.js';
+import { MERCS } from '../src/mercenaries.js';
+import { ODDS } from './odds.js';
+import { DIRECT_DAMAGE, DIRECT_UNITS, directCard } from '../src/direct-units.js';
 import { unitType } from '../src/unit-types.js';
 
 export const ARMIES = {
@@ -94,17 +97,55 @@ const profiles = [
   unit('deathknight','Morvath',430,980,60,7,1.4,2.2,'Soul drain','Every 6s in combat, heals nearby allies for 40 and hits ground enemies for 35.','mage'),
 ].map(d=>({...d,job:unitType(d.role)}));
 export const REGULAR_CARDS = Object.fromEntries(profiles.map(d=>[d.id,d]));
-export const CARDS = {...REGULAR_CARDS,...CHAMPIONS,...LEGENDS};
+for(const d of Object.values(MERCS))d.job=unitType(d.role);
+export const CARDS = {...REGULAR_CARDS,...CHAMPIONS,...LEGENDS,...MERCS};
+// The same troops with their prices, stats and types under Direct Strike rules.
+// How well a troop's attack and armor types suit a fight against another.
+export function edge(a,b){
+  if(b.role==='flying'&&!a.canHitAir)return 0;
+  const back=a.role==='flying'&&!b.canHitAir?.5:DIRECT_DAMAGE[b.attackType][a.armorType];
+  return DIRECT_DAMAGE[a.attackType][b.armorType]**2/back;
+}
+const worth=d=>d.damage/d.attackSpeed*d.hp/d.cost**2;
+// How a troop fares against another at equal gold, from -1 to 1. Troops were
+// measured in real fights. Mercenaries, heroes and engines have no record.
+const rows=Object.keys(ODDS);
+export function odds(a,b){
+  const at=rows.indexOf(b),row=ODDS[a];
+  return row&&at>=0?parseInt(row[at],36)/17.5-1:undefined;
+}
+// The best answer to a troop from a list. Between troops that win about as
+// clearly, the right attack and armor types decide.
+export const bestAnswer=(d,list)=>list.reduce((best,t)=>{
+  const suits=edge(t,d)*worth(t)**.25,record=odds(t.id,d.id);
+  const score=record===undefined?suits:2+Math.min(record,.6)+Math.min(suits,4)*.08;
+  return score>best.score?{score,id:t.id}:best;
+},{score:0}).id;
+export const DIRECT_CARDS=Object.fromEntries(Object.values(CARDS).map(d=>[d.id,directCard(d)]));
+for(const d of Object.values(DIRECT_CARDS))if(!d.hero&&!d.legendary)
+  d.counter=bestAnswer(d,profiles.map(t=>DIRECT_CARDS[t.id]).filter(t=>!t.hero&&t.tier<=Math.max(2,d.tier)));
+for(const id of Object.keys(MERCS))CARDS[id].counter=DIRECT_CARDS[id].counter;
+// Takes a commander or a whole match (state.muster).
+export const cardsOf=l=>l?.goldMines===undefined&&!l?.direct?CARDS:DIRECT_CARDS;
+export const troopsOf=l=>TROOPS[l.faction].map(d=>cardsOf(l)[d.id]);
+// The interface shows one match at a time. It sets the rules when the match
+// changes and reads its cards here. The simulation always asks cardsOf.
+export let SHOWN=CARDS;
+export const showRules=muster=>{SHOWN=cardsOf(muster);};
+// Stands in for a commander where the interface shows a troop without one.
+export const noCommander=()=>({direct:SHOWN===DIRECT_CARDS,skills:{}});
 export const TROOPS = Object.fromEntries(FACTION.map(f=>[f,profiles.filter(u=>u.faction===f).sort((a,b)=>Number(!!a.rig)-Number(!!b.rig))]));
 // Keep the hotkeys, original portrait tiles and legacy roster order stable.
 export const HERO_OPTIONS=Object.fromEntries(FACTION.map(f=>[f,[TROOPS[f].find(d=>d.hero),
   ...Object.values(CHAMPIONS).filter(d=>d.faction===f)]]));
 export const ROSTERS=Object.fromEntries(FACTION.map(f=>[f,[...TROOPS[f],LEGEND[f],...HERO_OPTIONS[f].slice(1)]]));
-export const heroReady=s=>!!s.muster.heroDraft&&(s.wave>=5||!!s.muster.practice);
+// A commander fields their own army and, under Direct Strike rules, mercenaries.
+export const enlisted=(faction,id,direct=true)=>ROSTERS[faction]?.some(d=>d.id===id)||direct&&Object.hasOwn(MERCS,id);
+export const heroReady=s=>!!s.muster.heroDraft&&(s.wave>=5||!!s.muster.direct||!!s.muster.practice);
 export const armyDeck=l=>l.heroChoice?TROOPS[l.faction].map(d=>d.hero?CARDS[l.heroChoice]:d):TROOPS[l.faction];
-export const price = id => CARDS[id].cost;
+export const price = (id,l) => cardsOf(l)[id].cost;
 const advanced=new Set(['knight','mage','ballista','ironmaw','tauren','demolisher','banshee','abomination','graveengine']);
-export const unlock=def=>def.rig||def.legendary?def.tier:def.hero||def.role==='flying'?3:advanced.has(def.id)?2:1;
+export const unlock=def=>def.camp||def.direct&&DIRECT_UNITS[def.id]?def.tier:def.rig||def.legendary?def.tier:def.hero||def.role==='flying'?3:advanced.has(def.id)?2:1;
 export const front = def => def.role==='frontline';
 
 const outerWing=(p)=>Math.abs(p.z)>=(FILES/2-1)*ROW_SPACING?Math.sign(p.z):0;
@@ -145,12 +186,14 @@ export function placementHint(slots,slot,id,point,tradition){
 }
 // New heroes gain half an old growth step per XP level.
 export const heroGrowth=level=>(level-1)/2;
-export function profile(id,rank=1,wave=1,paired=false,forge,level){
-  const d=CARDS[id],growth=d.hero?(level?heroGrowth(level):Math.floor((Math.max(1,wave)-1)/5)):0;
+// l is the commander, whose match rules and upgrades count.
+export function profile(id,rank=1,wave=1,paired=false,forge,level,l){
+  const d=cardsOf(l)[id],lesson=(d.direct&&l.skills?.[id]&&d.upgrade)||{},growth=d.hero?(level?heroGrowth(level):Math.floor((Math.max(1,wave)-1)/5)):0;
   const factor=1+(rank-1)*.32;
   return {
-    maxHp:Math.round(d.hp*factor*(1+growth*.12)*multiplier(forge,1)),
-    damage:Math.round(d.damage*factor*(1+growth*.1)*multiplier(forge,0)),
-    armor:d.armor,range:d.range,attackSpeed:d.attackSpeed/(paired?PACK_SPEED:1)/multiplier(forge,2),
+    maxHp:Math.round(d.hp*factor*(1+growth*.12)*multiplier(forge,1)*(1+(lesson.health||0)/100)),
+    damage:Math.round(d.damage*factor*(1+growth*.1)*multiplier(forge,0)*(1+(lesson.power||0)/100)),
+    armor:d.armor+(lesson.armor||0),range:d.range+(lesson.reach||0),
+    attackSpeed:d.attackSpeed/(paired?PACK_SPEED:1)/multiplier(forge,2)/(1+(lesson.haste||0)/100),
   };
 }

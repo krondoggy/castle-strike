@@ -22,8 +22,10 @@ test('Workshop kits survive export, practice and automatic formation refits',()=
   act(g,{type:'recruit',slot:40,id:'ballista',siegeKit:'ram'});
   const leader=g.state.muster.leaders[0];
   const layout=parseFormation(JSON.stringify(captureFormation(leader,'First through the wall')));
-  const practice=practiceBattle(teams,'horde',layout);
-  assert.equal(practice.state.muster.leaders[3].slots[40].siegeKit,'ram');
+  // Direct Strike battles field the engine without its workshop kit.
+  const practice=practiceBattle(teams,'horde',layout),engine=practice.state.muster.leaders[3].slots[40];
+  assert.equal(engine.id,'ballista');
+  assert.equal(engine.siegeKit,undefined);
   act(g,{type:'refit',slot:40,id:'crew'});
   const wallet=leader.gold;
   queueFormation(g.state,layout);
@@ -159,7 +161,7 @@ test('Practice deploys the saved faction against any selected faction and keeps 
     const g=practiceBattle(teams,'storm',p),s=g.state,m=s.muster;
     assert.equal(s.enemyFaction,faction);assert.equal(s.faction,'storm');
     assert.equal(m.practice,'Field drill');assert.equal(m.campaign,undefined);
-    assert.equal(s.gold,formationCost(p).gold+PEASANT_COST);
+    assert.equal(s.gold,formationCost(p,m).gold+PEASANT_COST);
     assert.equal(m.leaders[0].keep,3);assert.equal(m.leaders[3].slots[18].branch,1);
     assert.equal(resume(g.serialize()).serialize(),g.serialize());
     g.update(35);

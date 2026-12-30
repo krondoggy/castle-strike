@@ -1,4 +1,6 @@
+import { heroesOf, heroBearer } from './hero-roster.js';
 import { UNIT_MAP } from '../src/data.js';
+import { DIRECT_MAP } from '../src/direct-units.js';
 import { position } from './board.js';
 
 // Auras are checked at impact. They never change stored unit stats, projectile
@@ -43,7 +45,7 @@ export const AURAS={
   vesper:defend('Veil of Dread',8,'','Troops take 5% less damage from enemy troops, or 13% less from cursed enemies.',
     p=>p.source.kind?0:p.source.curseTime>0?13:5),
   ossian:attack('Bone Splitter',8,line,'Infantry and siege engines deal 11% more damage to heavily armored troops.',
-    p=>UNIT_MAP[p.target.unitId]?.armorType==='heavy'?11:0),
+    (p,direct)=>(direct?DIRECT_MAP:UNIT_MAP)[p.target.unitId]?.armorType==='heavy'?11:0),
 
   sylva:defend('Heartwood',8,'','Troops below half health take 9% less damage.',p=>wounded(p.target)?9:0),
   faelan:defend('Briar Guard',7,file,'Infantry and cavalry take 10% less damage from melee troops.',
@@ -80,11 +82,12 @@ for(const [id,a] of Object.entries(AURAS))a.id=id;
 const troop=u=>u.hp>0&&!u.kind&&!u.hero&&!!UNIT_MAP[u.unitId]&&!UNIT_MAP[u.unitId].hero;
 export function formationAura(l,slot){
   if(!l.heroChoice||!l.slots[slot])return;
-  const j=l.slots.findIndex(q=>q?.id===l.heroChoice);
-  if(j<0||slot===j)return;
-  const a=AURAS[l.heroChoice],p=l.slots[slot];
-  const h=position(0,j,l.slots[j]),u={...position(0,slot,p),unitId:p.id};
-  if(a&&reaches(h,u,a))return a;
+  const p=l.slots[slot],u={...position(0,slot,p),unitId:p.id};
+  if(heroBearer(l,p.id))return;
+  for(const {heroChoice} of heroesOf(l)){
+    const j=l.slots.findIndex(q=>q?.id===heroChoice),a=AURAS[heroChoice];
+    if(j>=0&&a&&reaches(position(0,j,l.slots[j]),u,a))return a;
+  }
 }
 function reaches(h,u,a){
   return h.team===u.team&&(h.x-u.x)**2+(h.z-u.z)**2<=a.radius*a.radius&&
@@ -105,7 +108,7 @@ export function applyAuras(s,packets){
   if(!s.muster?.battlePlans||!packets.length)return;
   // Build a small local list once per impact batch. Multiple deployments
   // can cover a troop, but only the strongest effect in each direction wins.
-  const heroes=[];
+  const heroes=[],direct=!!s.muster.direct;
   for(const h of s.units)if(h.hero&&h.hp>0&&AURAS[h.unitId])heroes.push(h);
   if(!heroes.length)return;
   for(const p of packets){
@@ -115,8 +118,8 @@ export function applyAuras(s,packets){
     for(const h of heroes){
       const a=AURAS[h.unitId];
       if(a.guard){
-        if(guards&&reaches(h,p.target,a))guard=Math.max(guard,a.power(p));
-      }else if(attacks&&reaches(h,p.source,a))power=Math.max(power,a.power(p));
+        if(guards&&reaches(h,p.target,a))guard=Math.max(guard,a.power(p,direct));
+      }else if(attacks&&reaches(h,p.source,a))power=Math.max(power,a.power(p,direct));
     }
     p.damage*=(1+power/100)*(1-guard/100);
   }
