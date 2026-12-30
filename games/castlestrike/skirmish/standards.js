@@ -21,7 +21,7 @@ export function standardBearers(units,held){
     const i=u.commander;
     if(!Number.isInteger(i)||i<0||i>=6||u.rosterId==='plan'||u.summonedBy||u.hp<=0||u.action==='dead')continue;
     const d=CARDS[u.unitId];
-    if(!d||d.role==='flying'||d.role==='siege')continue;
+    if(!d||d.role==='flying'||d.role==='siege'||d.camp)continue; // No hired troop carries a crown's flag.
     const cost=held[i]===u.id?-Infinity:Math.abs(u.z)*.45+u.x*(i<3?1:-1)+(u.hero?8:0);
     if(cost<weights[i]){bearers[i]=u;weights[i]=cost;}
   }

@@ -1,6 +1,6 @@
-import { CARDS, cardsOf, FACTION, ROSTERS, unlock } from './armies.js';
+import { CARDS, cardsOf, FACTION, enlisted, unlock } from './armies.js';
 import { CAPACITY, deploymentOrder, fits, isSlot, pointOf, canSwap } from './board.js';
-import { isDirect, MAX_HEROES } from './direct.js';
+import { giveCrystals, isDirect, MAX_HEROES } from './direct.js';
 import { heroesOf, heroBearer } from './hero-roster.js';
 import { MAX_HOUSES, PEASANT_COST, lumberPrice, population, populationLimit } from './frontier.js';
 import { valueOf } from './ledger.js';
@@ -29,10 +29,11 @@ function normalize(raw){
   let engine=false;
   for(const p of raw.troops){
     requirePlan(p&&isSlot(p.slot)&&!slots[p.slot],'Invalid or repeated troop slot.');
-    const d=ROSTERS[faction].find(d=>d.id===p.id);
+    const d=enlisted(faction,p.id)&&CARDS[p.id];
     requirePlan(d,'A troop belongs to another faction.');
     requirePlan(!d.hero||!heroes.has(d.id)&&heroes.size<MAX_HEROES,'Up to '+MAX_HEROES+' different heroes per formation.');
     requirePlan(!d.legendary||!engine,'One siege legend per formation.');
+    requirePlan(!d.camp||p.rank===1&&slots.filter(u=>u?.id===d.id).length<d.limit,d.name+': '+d.limit+' at most, without ranks.');
     if(d.hero)heroes.add(d.id);
     engine||=!!d.legendary;
     const troop={id:p.id,slot:p.slot,rank:p.rank};
@@ -117,6 +118,7 @@ export function queueFormation(s,raw){
   requirePlan(m.leaders[0].faction===plan.faction,'This army belongs to another faction.');
   requirePlan(m.battlePlans||!plan.troops.some(p=>p.tactic),'Start a new Frontier game to use battle orders.');
     requirePlan(m.strongholds||m.direct||!plan.troops.some(p=>p.siegeKit),'Start a new Frontier game to use siege equipment.');
+  requirePlan(m.direct||!plan.troops.some(p=>CARDS[p.id].camp),'Mercenaries need a new battle.');
   m.blueprint={plan,paused:false};
 }
 
@@ -218,6 +220,7 @@ export function practiceBattle(teams,faction,raw){
   for(const seat of [0,3]){
     const l=m.leaders[seat];
     if(!m.direct)l.houses=MAX_HOUSES;
+    else giveCrystals(l,plan.troops.reduce((n,p)=>n+(CARDS[p.id].crystals||0),1000));
     l.keep=3;
     improveCastle(s,seat?'enemy':'player',3);
     l.gold=Math.max(gold+PEASANT_COST,300);

@@ -1,4 +1,5 @@
 import { EXPANSION } from './recruits.js';
+import { MERCS } from './mercenaries.js';
 import { livery, sculpt } from './recruit-models.js';
 import * as THREE from '../vendor/three.module.js';
 import { part as put, bake } from './model-parts.js';
@@ -298,7 +299,7 @@ function compactParts(parts,distant){
 }
 
 function buildTemplate(model,team,compact,stage,siegeKit) {
-  const recruit=EXPANSION[model];
+  const recruit=EXPANSION[model]||MERCS[model];
   const champion=championDesigns[model];
   const rig=champion?.rig||recruit?.rig||model;
   const chunks=[],colors=palette(rig,team);

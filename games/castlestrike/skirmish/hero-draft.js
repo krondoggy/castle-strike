@@ -1,5 +1,5 @@
 import { CARDS, HERO_OPTIONS, heroReady } from './armies.js';
-import { heroBlock } from './direct.js';
+import { heroBlock, SUMMON_TICKS } from './direct.js';
 import { heroesOf, heroBearer } from './hero-roster.js';
 import { training } from './lane-training.js';
 import { fits, pointOf, isSlot, setPoint, RANKS, FILES } from './board.js';
@@ -52,15 +52,19 @@ export function draftHero(s,i,cmd){
   const h=extra?{}:l;
   h.heroChoice=d.id;
   if(extra)(l.heroes??=[]).push(h);
+  if(s.muster.direct)h.heroAt=s.muster.tick+(s.muster.practice?0:SUMMON_TICKS);
   if(training(s.muster)){
     h.heroXp=0;
+    if(h.heroAt)return {ok:true,message:d.name+' arrives in 30s and marches with your next wave. Choose its first ability.'};
     return {ok:true,message:d.name+' joins at level 1. Choose its first ability.'};
   }
   return {ok:true,message:d.name+' joins your next march. Tap the hero card to choose talents.'};
 }
-const HERO_FIELDS=['heroChoice','heroXp','spellRanks','build','heroMarches','heroTalents'];
+const HERO_FIELDS=['heroChoice','heroXp','spellRanks','build','heroMarches','heroTalents','heroAt'];
+const validSummons=(m,h)=>h.heroAt===undefined||m.direct&&!!h.heroChoice&&Number.isInteger(h.heroAt)&&h.heroAt>=0&&h.heroAt<=m.tick+SUMMON_TICKS;
 export function validDraft(s,l,i){
   const m=s.muster,reserve=l.heroReserve;
+  if(![l,...(Array.isArray(l.heroes)?l.heroes:[])].every(h=>h&&validSummons(m,h)))return false;
   if(!m.heroDraft)return l.heroChoice===undefined&&l.heroes===undefined&&reserve===undefined;
   if(l.heroes!==undefined&&(!m.direct||!l.heroChoice||!Array.isArray(l.heroes)||!l.heroes.length||l.heroes.length>=l.keep||
     !l.heroes.every(h=>h&&typeof h==='object'&&Object.keys(h).every(k=>HERO_FIELDS.includes(k)))))return false;

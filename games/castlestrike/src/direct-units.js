@@ -13,10 +13,11 @@ export const DIRECT_DAMAGE={
   piercing:{light:2,   medium:.75, heavy:1,fortified:.35,hero:.5, unarmored:1.5},
   magic:   {light:1.25,medium:.75, heavy:2,fortified:.35,hero:.5, unarmored:1},
   siege:   {light:1,   medium:.5,  heavy:1,fortified:1.5,hero:.5, unarmored:1.5},
+  chaos:   {light:1,   medium:1,   heavy:1,fortified:1,  hero:1,  unarmored:1},
   hero:    {light:1,   medium:1,   heavy:1,fortified:.5, hero:1,  unarmored:1},
   spell:   {light:1,   medium:1,   heavy:1,fortified:1,  hero:.75,unarmored:1},
 };
-export const ATTACK_NAMES={normal:'Normal',piercing:'Piercing',magic:'Magic',siege:'Siege',hero:'Hero'};
+export const ATTACK_NAMES={normal:'Normal',piercing:'Piercing',magic:'Magic',siege:'Siege',chaos:'Chaos',hero:'Hero'};
 export const ARMOR_NAMES={light:'Light',medium:'Medium',heavy:'Heavy',fortified:'Fortified',hero:'Hero',unarmored:'Unarmored'};
 
 // Effects of an upgrade. The first group changes the troop's stats, the

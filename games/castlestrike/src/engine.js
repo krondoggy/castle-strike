@@ -408,6 +408,8 @@ function makeEngine(state, rules) {
         effect('magic', target, target, .7, null, { semanticKind: 'revive' });
       } else {
         target.action = 'dead'; sound('death', target);
+        if (underDirect(state) && !target.summonedBy) ABILITY_RULES[def.abilityId]?.fall?.(target, spellTools,
+          (victim, damage) => bursts.push({ target: victim, damage, source: target, type: 'magic' }));
         if (!target.summonedBy) mode?.onDeath?.(target, nearby, healGroup, source);
         if (!target.summonedBy) { if (target.team === 'enemy') state.stats.kills++; else state.stats.losses++; }
       }
@@ -423,6 +425,8 @@ function makeEngine(state, rules) {
   const legalAir = (target, allowed) => target.kind || UNIT_MAP[target.unitId].role !== 'flying' || allowed;
   const nearby = (source, team, radius, canHitAir = true) => state.units.filter(u => u.hp > 0 && u.team === team && legalAir(u, canHitAir) && distance(source, u) <= radius + EPSILON);
   const abilityHits = [];
+  // Blasts of troops that fell in this step. They resolve before it ends.
+  const bursts = [];
   const healGroup = (source, targets, amount) => {
     const restored = targets.map(target => ({ target, amount: heal(target, amount, source) }));
     for (const entry of restored.filter(v => v.amount > EPSILON && v.target !== source).sort((a, b) => b.amount - a.amount).slice(0, 6)) {
@@ -606,6 +610,9 @@ function makeEngine(state, rules) {
     }
     for (const action of after) action();
   };
+  const settleBursts = () => {
+    while (bursts.length) resolvePackets(bursts.splice(0));
+  };
   const processAttacks = () => {
     if (!state.pendingAttacks.length && !state.projectiles.length) return;
     // Release due attacks together before resolving any impacts at that timestamp.
@@ -768,6 +775,7 @@ function makeEngine(state, rules) {
       if (u.stunTime > EPSILON) interrupt(u);
     }
     processAttacks();
+    settleBursts();
     const context = buildTacticalContext(state, rules?.limitX, field, mode?.escalationAt);
     const living = context.units;
     const teams = { player: [], enemy: [] };
@@ -788,6 +796,7 @@ function makeEngine(state, rules) {
     // the opposing team's choices. Every commitment sees the same pre-cast state.
     for (const u of living) if (u.hp > 0 && u.stunTime <= EPSILON) useAbility(u, targets.get(u.id), dt);
     if (abilityHits.length) resolvePackets(abilityHits.splice(0));
+    settleBursts();
     const winding = new Set(state.pendingAttacks.map(a => a.sourceId));
     mode?.planMarch?.(context, targets);
     const movementIntents = new Map();
@@ -1089,7 +1098,7 @@ export function restoreGame(json, rules = null) {
       if (!Array.isArray(queue) || queue.length > 8192) reject();
       for (const a of queue) {
         unique(a);
-        if (!reference(a.sourceId) || !reference(a.targetId) || !['player', 'enemy'].includes(a.team) || !['melee', 'arrow', 'bolt', 'siege', 'meteor'].includes(a.kind) || !['normal', 'piercing', 'magic', 'siege', ...(underDirect(s) ? ['hero'] : [])].includes(a.attackType)) reject();
+        if (!reference(a.sourceId) || !reference(a.targetId) || !['player', 'enemy'].includes(a.team) || !['melee', 'arrow', 'bolt', 'siege', 'meteor'].includes(a.kind) || !['normal', 'piercing', 'magic', 'siege', ...(underDirect(s) ? ['hero', 'chaos'] : [])].includes(a.attackType)) reject();
         if (a.unitId !== null && !ownsUnit(a.unitId, a.team)) reject();
         const gate = s.muster?.strongholds && s.structures.find(b => b.kind === 'gate' && b.id === a.sourceId);
         if (gate || a.sourceKind === 'gate') {

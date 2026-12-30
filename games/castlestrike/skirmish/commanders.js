@@ -1,10 +1,11 @@
 import { heroesOf } from './hero-roster.js';
-import { CARDS, TROOPS, cardsOf, troopsOf, unlock, HERO_OPTIONS, heroReady } from './armies.js';
+import { MERCS, CAMPS } from '../src/mercenaries.js';
+import { CARDS, TROOPS, edge, cardsOf, troopsOf, unlock, HERO_OPTIONS, heroReady } from './armies.js';
 import { pointOf, fits, RANKS, FILES, fileOf, gridSlot, assignedFlank } from './board.js';
 import { forgeLevel, nextResearch, TECH, COSTS, forgeBlock } from './forge.js';
 import { crewOrder, industryCost, HOUSE_COST, MAX_HOUSES, populationLimit, workers, lumberPrice, spendableGold, forecast } from './frontier.js';
 import { GROWTH, DIRECT_PLAN, DIRECT_HEROES } from './ai-tiers.js';
-import { mineCost, mineWait, heroCost, heroBlock, isDirect } from './direct.js';
+import { mineCost, mineWait, heroCost, heroBlock, isDirect, crystalWait, hired } from './direct.js';
 import { valueOf } from './ledger.js';
 import { counterFor, summarizeMarch, threatOrder } from './matchups.js';
 import { MAX_SKILL } from './specials.js';
@@ -553,6 +554,22 @@ export function heroFor(s,i,difficulty){
   return pool[seed%pool.length];
 }
 
+// Crystals only buy mercenaries, so spend them as they come in. Each captain
+// favors one camp, unless another answers the enemy's troops much better.
+function hireling(s,i,l,level){
+  if(s.muster.practice||crystalWait(s.muster.tick))return null;
+  // What the rival last sent is public. Squires don't look.
+  const foes=level<0?[]:s.muster.leaders[distant(i)].lastMarch?.troops||[],home=Object.keys(CAMPS)[(s.muster.seed+i*3)%4];
+  let best=null,top=0;
+  for(const d of Object.values(MERCS)){
+    if(d.tier>l.keep||hired(l,d.id)>=d.limit)continue;
+    let score=(d.camp===home?1.25:1)*(1+.5*d.tier)/(1+.4*hired(l,d.id));
+    if(foes.length)score*=Math.sqrt(foes.reduce((n,p)=>n+edge(d,cardsOf(l)[p.id]),0)/foes.length);
+    if(score>top){top=score;best=d;}
+  }
+  return best&&l.crystals>=best.crystals?best:null;
+}
+
 export function commandAI(s,i,act,difficulty,ticksToMarch){
   const m=s.muster,l=m.leaders[i],level=rankOfBot(s,i,difficulty);
   const style=personality(s,i),goal=objective(s,i,style,level),asked=request(s,i);
@@ -589,8 +606,9 @@ export function commandAI(s,i,act,difficulty,ticksToMarch){
   if(!full&&l.keep===3){
     const legend=LEGEND[l.faction];
     if(!m.heroDraft&&!hasHero)priority=TROOPS[l.faction].find(d=>d.hero);
-    else if(n>=(early||level>=4?8:10)&&!units.some(p=>p.id===legend.id))priority=legend;
+    else if(!(m.direct&&crystalWait(m.tick)===0&&l.crystals>=900)&&n>=(early||level>=4?8:10)&&!units.some(p=>p.id===legend.id))priority=legend;
   }
+  if(m.direct&&!priority&&!full&&n>=3)priority=hireling(s,i,l,level);
   if(!priority){
     if(m.strongholds&&!asked){
       const defense=defenseOrder(s,i,paid,level,style,full);

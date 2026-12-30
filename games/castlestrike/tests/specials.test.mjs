@@ -9,7 +9,9 @@ import { signatureBuffer } from '../skirmish/signatures.js';
 import { specialPose } from '../skirmish/gestures.js';
 import { createUnitModel, animateUnit } from '../src/unit-models.js';
 
-const ids=Object.keys(CARDS).filter(id=>!CARDS[id].legendary);
+const all=Object.keys(CARDS).filter(id=>!CARDS[id].legendary);
+// Mercenaries have a special but no Academy lessons. direct.test hires them.
+const ids=all.filter(id=>!CARDS[id].camp);
 const order=(g,id)=>g.command({type:'skill',id});
 function encounter(id,level){
   const g=teams({faction:CARDS[id].faction,seed:2}),s=g.state,l=s.muster.leaders[0];
@@ -161,7 +163,7 @@ test('Army forge saves migrate with purchases intact and malformed skill data is
 test('Every ability has its own sound phrase and individual articulated special poses',()=>{
   const pcm=new Set(),poses=new Set();
   const ctx={createBuffer:(_,n)=>{const a=new Float32Array(n);return {getChannelData:()=>a};}};
-  for(const id of ids){
+  for(const id of all){
     const buf=signatureBuffer(ctx,id).getChannelData(0);
     assert.ok(buf.every(v=>Number.isFinite(v)&&Math.abs(v)<.93));
     assert.ok(buf.some(v=>Math.abs(v)>.4));
@@ -178,7 +180,7 @@ test('Every ability has its own sound phrase and individual articulated special 
     assert.ok(data.flat().some(v=>v!==0),id);
     poses.add(JSON.stringify(data));
   }
-  assert.equal(pcm.size,ids.length);
+  assert.equal(pcm.size,all.length);
   assert.ok(poses.size>=60);
 });
 

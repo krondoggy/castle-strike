@@ -6,6 +6,7 @@ import { RECRUITS } from '../src/recruits.js';
 import { LEGEND, LEGENDS } from '../src/legends.js';
 import { CHAMPIONS } from '../src/champions.js';
 import { UNIT_MAP } from '../src/data.js';
+import { MERCS } from '../src/mercenaries.js';
 import { DIRECT_DAMAGE, DIRECT_UNITS, directCard } from '../src/direct-units.js';
 import { unitType } from '../src/unit-types.js';
 
@@ -95,7 +96,8 @@ const profiles = [
   unit('deathknight','Morvath',430,980,60,7,1.4,2.2,'Soul drain','Every 6s in combat, heals nearby allies for 40 and hits ground enemies for 35.','mage'),
 ].map(d=>({...d,job:unitType(d.role)}));
 export const REGULAR_CARDS = Object.fromEntries(profiles.map(d=>[d.id,d]));
-export const CARDS = {...REGULAR_CARDS,...CHAMPIONS,...LEGENDS};
+for(const d of Object.values(MERCS))d.job=unitType(d.role);
+export const CARDS = {...REGULAR_CARDS,...CHAMPIONS,...LEGENDS,...MERCS};
 // The same troops with their prices, stats and types under Direct Strike rules.
 // How well a troop's attack and armor types suit a fight against another.
 export function edge(a,b){
@@ -112,6 +114,7 @@ export const bestAnswer=(d,list)=>list.reduce((best,t)=>{
 export const DIRECT_CARDS=Object.fromEntries(Object.values(CARDS).map(d=>[d.id,directCard(d)]));
 for(const d of Object.values(DIRECT_CARDS))if(!d.hero&&!d.legendary)
   d.counter=bestAnswer(d,profiles.map(t=>DIRECT_CARDS[t.id]).filter(t=>!t.hero&&t.tier<=Math.max(2,d.tier)));
+for(const id of Object.keys(MERCS))CARDS[id].counter=DIRECT_CARDS[id].counter;
 // Takes a commander or a whole match (state.muster).
 export const cardsOf=l=>l?.goldMines===undefined&&!l?.direct?CARDS:DIRECT_CARDS;
 export const troopsOf=l=>TROOPS[l.faction].map(d=>cardsOf(l)[d.id]);
@@ -126,11 +129,13 @@ export const TROOPS = Object.fromEntries(FACTION.map(f=>[f,profiles.filter(u=>u.
 export const HERO_OPTIONS=Object.fromEntries(FACTION.map(f=>[f,[TROOPS[f].find(d=>d.hero),
   ...Object.values(CHAMPIONS).filter(d=>d.faction===f)]]));
 export const ROSTERS=Object.fromEntries(FACTION.map(f=>[f,[...TROOPS[f],LEGEND[f],...HERO_OPTIONS[f].slice(1)]]));
+// A commander fields their own army and, under Direct Strike rules, mercenaries.
+export const enlisted=(faction,id,direct=true)=>ROSTERS[faction]?.some(d=>d.id===id)||direct&&Object.hasOwn(MERCS,id);
 export const heroReady=s=>!!s.muster.heroDraft&&(s.wave>=5||!!s.muster.direct||!!s.muster.practice);
 export const armyDeck=l=>l.heroChoice?TROOPS[l.faction].map(d=>d.hero?CARDS[l.heroChoice]:d):TROOPS[l.faction];
 export const price = (id,l) => cardsOf(l)[id].cost;
 const advanced=new Set(['knight','mage','ballista','ironmaw','tauren','demolisher','banshee','abomination','graveengine']);
-export const unlock=def=>def.direct&&DIRECT_UNITS[def.id]?def.tier:def.rig||def.legendary?def.tier:def.hero||def.role==='flying'?3:advanced.has(def.id)?2:1;
+export const unlock=def=>def.camp||def.direct&&DIRECT_UNITS[def.id]?def.tier:def.rig||def.legendary?def.tier:def.hero||def.role==='flying'?3:advanced.has(def.id)?2:1;
 export const front = def => def.role==='frontline';
 
 const outerWing=(p)=>Math.abs(p.z)>=(FILES/2-1)*ROW_SPACING?Math.sign(p.z):0;

@@ -21,7 +21,7 @@ const plan=(s,slot)=>inspectUnit(s,{commander:0,slot});
 const fund=(s,n=20000)=>{s.gold=s.muster.leaders[0].gold=n;};
 
 test('Every unit has two distinct paths with working casts, matching previews and save support',()=>{
-  const profiles=Object.values(ALL_CARDS).filter(d=>!d.legendary);
+  const profiles=Object.values(ALL_CARDS).filter(d=>!d.legendary&&!d.camp);
   assert.deepEqual(Object.keys(PATHS).sort(),profiles.map(d=>d.id).sort());
   const names=new Set();
   for(const d of profiles){

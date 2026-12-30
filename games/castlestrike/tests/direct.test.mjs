@@ -7,10 +7,11 @@ import {createReferee} from '../skirmish/friendly-match.js';
 import {replica} from '../skirmish/online.js';
 import {forecast,recruitWait,townCrew,workerPose} from '../skirmish/frontier.js';
 import {MINE_COSTS,HERO_COSTS,TOWER_BOUNTY,TROOP_LIFE} from '../skirmish/direct.js';
-import {awardExperience} from '../skirmish/lane-training.js';
+import {awardExperience,heroLevel} from '../skirmish/lane-training.js';
 import {TROOPS,HERO_OPTIONS,price} from '../skirmish/armies.js';
 import {DIRECT_UNITS,damageRatio,upgradeRatio} from '../src/direct-units.js';
 import {TECH} from '../skirmish/forge.js';
+import {MERCS} from '../src/mercenaries.js';
 
 const make=(options={})=>teams({frontier:true,direct:true,teamSize:1,...options});
 const quiet=options=>make({humans:[0,3],...options});
@@ -143,10 +144,10 @@ test('heroes level and learn on their own and split shared experience',()=>{
   second.x=first.x;second.z=first.z;
   const xp=()=>[l.heroXp,l.heroes[0].heroXp],before=xp();
   fall();
-  assert.deepEqual(xp(),before.map(n=>n+10));
+  assert.deepEqual(xp(),before.map(n=>n+9));
   second.x=first.x+50;
   for(let i=0;i<4;i++)fall();
-  assert.deepEqual(xp(),[before[0]+90,before[1]+10]);
+  assert.deepEqual(xp(),[before[0]+85,before[1]+9]);
   assert.equal(first.level,2);assert.equal(second.level,1);
   second.x=first.x;
   resume(g.serialize());
@@ -321,4 +322,103 @@ test('each Keep level opens two more Armory ranks per path',()=>{
   const g=quiet(),l=rich(g,20000),id=TECH[0].id;
   const forge=()=>{for(let n=0;n<9&&g.command({type:'forge',tech:id}).ok;n++);return l.forge[id];};
   assert.equal(forge(),2);l.keep=2;assert.equal(forge(),4);l.keep=3;assert.equal(forge(),6);
+});
+
+const allMercs=Object.values(MERCS);
+const wealthy=(...args)=>{const g=quiet(...args),l=rich(g);l.keep=3;l.crystals=9000;return {g,s:g.state,l};};
+
+test('crystals start at 2:00 and arrive at 100 a minute for everyone',()=>{
+  const g=quiet({teamSize:3}),m=g.state.muster;
+  assert.match(g.command({type:'recruit',id:'hatchet',slot:3}).message,/first crystals in 120s/);
+  run(g,119.9);
+  assert.deepEqual(m.leaders.map(l=>l.crystals),[0,0,0,0,0,0]);
+  run(g,.1);
+  assert.deepEqual(m.leaders.map(l=>l.crystals),Array(6).fill(100));
+  run(g,60);
+  assert.deepEqual(m.leaders.map(l=>l.crystals),Array(6).fill(200));
+  assert.equal(resume(g.serialize()).serialize(),g.serialize());
+});
+
+test('mercenaries cost gold and crystals, obey Keep and limit, and never rank up',()=>{
+  const {g,l}=wealthy();
+  run(g,121);
+  l.keep=1;l.crystals=209;
+  assert.match(g.command({type:'recruit',id:'filcher',slot:0}).message,/Keep II/);
+  assert.match(g.command({type:'recruit',id:'hatchet',slot:0}).message,/1 more crystals/);
+  l.keep=3;l.crystals=2000;
+  const gold=l.gold;
+  ok(g,{type:'recruit',id:'brute',slot:0});ok(g,{type:'recruit',id:'brute',slot:2});
+  assert.deepEqual([gold-l.gold,l.crystals],[900,200]);
+  l.crystals=2000;
+  assert.match(g.command({type:'recruit',id:'brute',slot:4}).message,/Limit reached: 2/);
+  assert.equal(g.command({type:'upgrade',slot:0}).ok,false);
+  assert.equal(g.command({type:'skill',id:'brute'}).ok,false);
+  // A full refund until it has marched, then 75%.
+  ok(g,{type:'sell',slot:2});
+  assert.equal(l.crystals,2900);
+  run(g,36);
+  assert.ok(g.state.units.some(u=>u.unitId==='brute'));
+  const before=l.crystals;
+  ok(g,{type:'sell',slot:0});
+  assert.equal(l.crystals-before,675);
+  const bad=JSON.parse(g.serialize());
+  (bad.state||bad).muster.leaders[0].crystals=-1;
+  assert.throws(()=>resume(JSON.stringify(bad)));
+});
+
+test('older battles have no crystals and refuse mercenaries',()=>{
+  const g=teams({faction:'alliance',seed:3,frontier:true});
+  assert.equal(g.state.muster.leaders[0].crystals,undefined);
+  assert.equal(g.command({type:'recruit',id:'hatchet',slot:3}).ok,false);
+});
+
+test('all 12 mercenaries march, fight, cast and survive a save',()=>{
+  const {g,s,l}=wealthy();
+  run(g,121);l.gold=s.gold=9000;l.crystals=9000;
+  allMercs.forEach((d,i)=>ok(g,{type:'recruit',id:d.id,slot:i*2+(i>5?20:0)}));
+  run(g,36);
+  assert.deepEqual([...new Set(s.units.filter(u=>MERCS[u.unitId]&&u.commander===0).map(u=>u.unitId))].sort(),Object.keys(MERCS).sort());
+  for(let i=0;i<12;i++){
+    run(g,5);
+    const text=g.serialize(),copy=resume(text);
+    assert.equal(copy.serialize(),text);
+    copy.update(3);
+    const again=resume(text);again.update(3);
+    assert.equal(copy.serialize(),again.serialize());
+  }
+});
+
+test('a powder ogre takes nearby ground enemies with it',()=>{
+  const {g,s,l}=wealthy();
+  run(g,121);l.gold=s.gold=9000;l.crystals=9000;
+  ok(g,{type:'recruit',id:'powder',slot:0});ok(g,{type:'recruit',id:guard,slot:4});
+  run(g,36);
+  const ogre=s.units.find(u=>u.unitId==='powder'),foe=s.units.find(u=>u.unitId===guard&&u.commander===0);
+  assert.ok(ogre&&foe);
+  foe.team='enemy';foe.commander=3;foe.x=ogre.x+1;foe.z=ogre.z;foe.maxHp=foe.hp=330;foe.damage=9999;foe.armor=0;foe.shield=0;ogre.hp=1;ogre.shield=0;
+  s.units=s.units.filter(u=>u===ogre||u===foe);
+  for(let i=0;i<40&&ogre.hp>0;i++)g.update(.1);
+  g.update(.2);
+  assert.ok(ogre.hp<=0);
+  assert.ok(foe.hp<=330-100,'hp '+foe.hp);
+});
+
+test('a hired hero is summoned for 30 seconds and stops at level 10',()=>{
+  const g=quiet(),l=rich(g),[a]=HERO_OPTIONS.alliance.map(h=>h.id);
+  run(g,20);
+  ok(g,{type:'hero',id:a});
+  run(g,15);
+  assert.ok(!g.state.units.some(u=>u.unitId===a));
+  run(g,35);
+  const u=g.state.units.find(u=>u.unitId===a);
+  assert.ok(u);
+  const fall=(unitId,more)=>awardExperience(g.state,{team:'enemy',unitId,x:u.x,z:u.z,...more});
+  let xp=l.heroXp;
+  const gain=(...args)=>{fall(...args);const d=l.heroXp-xp;xp=l.heroXp;return d;};
+  const [weak,strong]=[TROOPS.horde[0].id,'tauren'].map(id=>gain(id));
+  assert.ok(strong>weak);
+  assert.ok(gain(HERO_OPTIONS.horde[0].id,{hero:true,level:5})>gain(HERO_OPTIONS.horde[0].id,{hero:true,level:1}));
+  for(let i=0;i<60;i++)fall(HERO_OPTIONS.horde[0].id,{hero:true,level:10});
+  assert.equal(heroLevel(l),10);
+  assert.equal(resume(g.serialize()).serialize(),g.serialize());
 });

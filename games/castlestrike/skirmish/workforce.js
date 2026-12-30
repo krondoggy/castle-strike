@@ -2,7 +2,7 @@ import { HOUSE_COST, HOUSE_SIZE, MAX_HOUSES, population, populationLimit, popula
   PEASANT_COST, spendableGold, YIELD, INDUSTRY_BONUS, workers, remaining, tripTicks, loaded, lumberPrice,
   refundableHire, opening, loadSize, perMinute, industryCost, forecast } from './frontier.js';
 import { keepName, timeToTurn, refund, bridgeState, earnings } from './lineup.js';
-import { MAX_MINES, MINE_COSTS, MINE_INCOME, MINE_WAIT, BASE_INCOME, CROSSING_INCOME, TROOP_LIFE, TOWER_BOUNTY, isDirect, mineCost, mineWait } from './direct.js';
+import { MAX_MINES, MINE_COSTS, MINE_INCOME, MINE_WAIT, BASE_INCOME, CROSSING_INCOME, TROOP_LIFE, TOWER_CRYSTALS, CRYSTAL_GIFT, CRYSTAL_TICKS, TOWER_BOUNTY, isDirect, mineCost, mineWait } from './direct.js';
 import { initTraditions } from './tradition-panel.js';
 import { initWarRoom } from './war-room.js';
 
@@ -73,7 +73,8 @@ export function initWorkforce({order,match,visit,confirmAction}){
     '<p><b>Bridge.</b> Holding it adds '+CROSSING_INCOME+' gold every 10 seconds for each commander on your side.</p>'+
     '<p><b>Recruit timers.</b> A green countdown shows when your income will pay for a troop before your next march.</p>'+
     '<p><b>Troops.</b> You buy a troop once and it marches with every wave. Each copy fights for up to '+TROOP_LIFE+' seconds. Your formation has room for 100.</p>'+
-    '<p><b>Tower.</b> Destroying the enemy tower pays '+TOWER_BOUNTY+' gold to every commander on your side.</p>';
+    '<p><b>Tower.</b> Destroying the enemy tower pays '+TOWER_BOUNTY+' gold and '+TOWER_CRYSTALS+' crystals to every commander on your side.</p>'+
+    '<p><b>Crystals.</b> They pay for mercenaries. '+CRYSTAL_GIFT+' arrive at 2:00, then '+600/CRYSTAL_TICKS+' every minute, the same for everyone.</p>';
   for(const id of ['keep','forge']){
     $(id+'-wave').insertAdjacentHTML('beforebegin','<span class="wood-stock">'+log+'<b id="'+id+'-wood"></b><em class="sr-only"> lumber</em></span>');
   }
@@ -83,7 +84,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
   rows.innerHTML=jobs.map((job,i)=>
     '<button data-assign="'+job+'"><span class="stock">'+(i?log:coin)+'<b id="'+job+'"></b></span>'+
     '<span class="production"><b>'+peasant+'<span></span></b><small></small></span><strong>+</strong></button>'
-  ).join('');
+  ).join('')+'<button id="crystals" aria-haspopup="dialog" data-hint="Crystals\nPay for mercenaries (C). The first 100 arrive at 2:00, then 100 every minute."><span class="stock"><i class="gem" aria-hidden="true"></i><b></b></span><span class="production"><small></small></span></button>';
   $('homeland').onclick=()=>controls.atBase?$('keep').click():visit();
   $('preview-label').onclick=()=>$('keep').click();
   $('sites').insertAdjacentHTML('beforeend','<button data-work="village" aria-haspopup="dialog">'+townIcon('village')+'<span><b id="village-label"></b><small id="village-count"></small></span></button>');

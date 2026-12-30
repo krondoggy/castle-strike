@@ -36,7 +36,7 @@ export function inspectUnit(s,target){
     if(u.retainer)stats.statuses.push('Elite guard · '+Math.ceil(u.lifespan-u.age)+'s left');
     if(u.prize)stats.statuses.push('Wave '+u.prizeWave+' · '+Math.ceil(u.lifespan-u.age)+'s left');
     if(u.tradition==='rage')stats.damage*=1+rageBonus(u.attacks||0);
-    if(u.tradition)stats.statuses.push(tradition(CARDS[u.unitId].faction,u.tradition).name);
+    if(u.tradition)stats.statuses.push(tradition(s.muster.leaders[u.commander].faction,u.tradition).name);
     if(u.heroStage){
       stats.statuses.push(FORMS[u.heroStage]);
       const limit=u.build?.[4]===1?2:3;
@@ -71,7 +71,7 @@ export function inspectUnit(s,target){
   if(unit.tactic)statuses.unshift(TACTICS[unit.tactic].name);
   if(aura)statuses.push(aura.name+' · '+aura.radius+'m');
   if(near)statuses.push(near.name);
-  if(perk)statuses.push(tradition(d.faction,perk).name);
+  if(perk)statuses.push(tradition(leader.faction,perk).name);
   const h=heroBearer(leader,id)||leader;
   const stage=d.hero&&s.muster.frontier?nextHeroStage(h):0;
   const level=stage&&training(s.muster)?heroLevel(h):undefined;

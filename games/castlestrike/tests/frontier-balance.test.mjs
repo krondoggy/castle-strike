@@ -23,14 +23,14 @@ test('Frontier balance covers every card with matched budgets and legal Keep unl
       }
     }
   }
-  assert.deepEqual(seen,new Set(Object.keys(CARDS).filter(id=>!CARDS[id].legendary)));
+  assert.deepEqual(seen,new Set(Object.keys(CARDS).filter(id=>!CARDS[id].legendary&&!CARDS[id].camp)));
   for(const {rosters,stage} of scenarios({legends:true}))for(const r of rosters){
     assert.equal(r.wood,0);
     assert.equal(r.slots.filter(p=>CARDS[p.id].legendary).length,1);
     assert.ok(r.cost<=stage.gold&&r.wood<=stage.lumber);
     r.slots.forEach(p=>seen.add(p.id));
   }
-  assert.deepEqual(seen,new Set(Object.keys(CARDS)));
+  assert.deepEqual(seen,new Set(Object.keys(CARDS).filter(id=>!CARDS[id].camp)));
 });
 
 test('The early forms field legal spells and cannot cast an ultimate before level five',()=>{

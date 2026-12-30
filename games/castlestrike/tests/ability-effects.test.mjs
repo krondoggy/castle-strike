@@ -31,7 +31,7 @@ const cast=(id,more={})=>({unitId:id,source:{x:0,z:0,y:1.2},targets:[{x:4,z:0,y:
 
 globalThis.Path2D??=class{constructor(path){this.path=path;}};
 
-test('all 90 main abilities have a painter, and no two share a silhouette and material',()=>{
+test('all 102 main abilities have a painter, and no two share a silhouette and material',()=>{
   const pairs=new Set(),drawn=new Set();
   for(const id of Object.keys(CARDS)){
     const look=LOOKS[id];
@@ -52,9 +52,9 @@ test('all 90 main abilities have a painter, and no two share a silhouette and ma
     paintWindup(c,id,.8,{x:0,z:0,y:1.2},{x:4,z:0,y:1.2},18,project);
     assert.ok(calls.length>4,id);
   }
-  assert.equal(Object.keys(CARDS).length,90);
-  assert.equal(pairs.size,90);
-  assert.equal(drawn.size,90);
+  assert.equal(Object.keys(CARDS).length,102);
+  assert.equal(pairs.size,102);
+  assert.equal(drawn.size,102);
 });
 
 test('every follow-up paints its unit and has its own sound, and all ability sounds stay level',()=>{
@@ -77,7 +77,7 @@ test('every follow-up paints its unit and has its own sound, and all ability sou
     paintCast(late,cast(id,{lesson:i+1,style}),LESSON_LIFE,18,project);
     assert.equal(none.length,0);
   });
-  assert.equal(count,342);
+  assert.equal(count,354);
   assert.equal(heard.size,count);
 });
 

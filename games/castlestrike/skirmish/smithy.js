@@ -223,9 +223,10 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     $('skill-tab').textContent=$('skill-tab').disabled?'Academy (III)':muster.direct?'Unit upgrades':'Academy';
     $('army-tab').textContent='Armory';
     active=(leader.slots[selected()]||leader.slots.find(Boolean)||TROOPS[leader.faction][0]).id;
-    if(CARDS[active].legendary||muster.direct&&CARDS[active].hero){
+    const plain=id=>!CARDS[id].legendary&&!CARDS[id].camp&&!(muster.direct&&CARDS[id].hero);
+    if(!plain(active)){
       if(!tab)skills=false;
-      active=leader.slots.find(p=>p&&!CARDS[p.id].legendary&&!(muster.direct&&CARDS[p.id].hero))?.id||TROOPS[leader.faction][0].id;
+      active=leader.slots.find(p=>p&&plain(p.id))?.id||TROOPS[leader.faction][0].id;
     }
     $('forge-note').textContent='';
     render();show(panel);content.scrollTop=0;

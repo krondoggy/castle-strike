@@ -1,0 +1,67 @@
+.gem{display:inline-block;width:.78em;height:1em;vertical-align:-.12em;margin-right:.28em;clip-path:polygon(50% 0,100% 32%,78% 100%,22% 100%,0 32%);background:linear-gradient(125deg,#f2dcff 0 28%,#b86dff 29% 58%,#7331c9 59%)}
+.crest.free{background-image:url(../assets/ui/free-crest.svg)}
+.direct #book-tabs{grid-template-columns:repeat(7,minmax(0,1fr))}
+.direct #book-tabs span{font-size:.86em}
+#book-tabs [hidden]{display:none!important}
+#arena #roster .camp-card b{font-size:.78em;letter-spacing:-.02em}
+.art.mercs{background-image:url(../assets/war-mercs.webp);background-size:400% 300%}
+.direct #roster:has(.legendary){--cards:12}
+#roster .camp-card .portrait{border-color:#b98cf0}
+#roster .camp-card .purchase .short,.camp-price .short{color:#ff9a83}
+#crystals{display:none!important}
+.direct #crystals{display:flex!important}
+.frontier.direct #arena #harvest,.frontier.direct #harvest{grid-template:1fr 1fr/1fr}
+.frontier #arena #harvest #crystals .stock b{color:#dcbcff}
+#crystals .gem{font-size:clamp(14px,1.3vw,21px)}
+.frontier #arena #harvest #crystals .production small{color:#cdb6ea}
+#crystals.waiting .stock{opacity:.7}
+@media(max-width:700px){.frontier.direct #harvest{grid-template:1fr/1fr 1fr}}
+body dialog#camp{width:min(980px,97vw);max-width:97vw;max-height:95dvh;padding:14px;overflow:hidden;
+  background:linear-gradient(130deg,#1b110bee,#0b0a0ef9),var(--timber) center/cover}
+#camp[open]{display:flex;flex-direction:column}
+#camp::backdrop{background:#05020aba}
+.camp-heading{display:flex;align-items:center;gap:16px;padding:4px 6px 12px;flex:none;border-bottom:1px solid #987242}
+body #camp :is(h2,h3){margin:0;color:#ffe3aa;font:800 26px/1.15 var(--serif);text-shadow:var(--chisel)}
+body #camp h3{font-size:16px}
+#camp p{margin:4px 0 0;color:#eddfc7;font:500 13px/1.45 Inter,sans-serif}
+.camp-purse{margin-left:auto;display:flex;gap:16px;font:800 19px/1 var(--serif);white-space:nowrap}
+.camp-purse span:first-child{color:#ffdb65}.camp-purse span:last-child{color:#dcbcff}
+.camp-purse .coin{margin-right:5px}
+body #camp .close{position:static;float:none;flex:none;width:36px;height:36px;margin:0}
+.camp-list{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;padding:12px 4px;overflow:auto;min-height:0}
+.camp-list header{display:flex;align-items:baseline;gap:9px;margin-bottom:6px}
+.camp-list header small{color:#cdbb9a;font:500 12px/1.3 Inter,sans-serif}
+.camp-list section>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+body #camp [data-hire-merc]{display:grid;grid-template-columns:1fr auto;gap:3px 4px;width:auto;min-height:0;margin:0;padding:5px 6px 7px;text-align:left;
+  color:#f6ead3;background:linear-gradient(#262330,#11111c);border:1px solid #7d6240;box-shadow:inset 0 0 0 2px #0a0b12}
+body #camp [data-hire-merc]:hover{border-color:#e3bd7a}
+body #camp [data-hire-merc][aria-pressed=true]{border-color:#ffe08c;box-shadow:inset 0 0 0 2px #0a0b12,0 0 9px #ffcf6a80}
+.camp-face{grid-column:1/-1;position:relative;height:92px;overflow:hidden}
+.camp-face .art{position:absolute;inset:0;margin:auto;height:auto;width:100%;aspect-ratio:1;top:-8px;bottom:auto}
+.camp-face .role-badge{position:absolute;left:3px;bottom:3px;width:21px}
+[data-hire-merc]>b{font:700 13px/1.2 Inter,sans-serif}
+.camp-count{font:600 11px/1.4 Inter,sans-serif;color:#cdbb9a;white-space:nowrap}
+.camp-price{grid-column:1/-1;display:flex;gap:11px;align-items:center;font:750 13px/1.1 Inter,sans-serif;color:#ffe29a;font-variant-numeric:tabular-nums}
+.camp-price .coin{margin-right:3px}
+[data-hire-merc].locked .art{filter:saturate(.3) brightness(.55)}
+[data-hire-merc].poor .art{filter:saturate(.6) brightness(.78)}
+.camp-detail{flex:none;display:flex;gap:18px;align-items:center;padding:11px 6px 2px;border-top:1px solid #987242}
+.camp-copy{flex:1;min-height:118px;color:#f6ead3;font:500 13px/1.45 Inter,sans-serif}
+.camp-copy strong{font:800 18px/1.2 var(--serif);color:#ffe3aa;margin-right:12px}
+.camp-copy em{font-style:normal;color:#ffe29a;font-weight:650}
+.camp-stats{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-weight:650;margin-right:12px}
+.camp-copy p b{color:#8fd0ff}
+body #camp #camp-hire{flex:none;width:230px;min-height:52px;margin:0}
+@media(max-width:700px){
+  .camp-list{grid-template-columns:1fr;gap:10px}
+  .camp-heading p{display:none}
+  .camp-heading{gap:10px}body #camp h2{font-size:20px}.camp-purse{font-size:16px;gap:10px}
+  .camp-face{height:70px}
+  .camp-detail{flex-direction:column;align-items:stretch;gap:8px}
+  .camp-copy{min-height:128px;font-size:12.5px}
+  body #camp #camp-hire{width:100%;min-height:46px}
+}
+@media(max-height:460px){
+  .camp-detail{flex-direction:row}.camp-face{height:52px}.camp-copy{min-height:0;max-height:84px;overflow:auto}
+  .camp-heading{padding-bottom:5px}.camp-heading p{display:none}body #camp #camp-hire{width:170px}
+}

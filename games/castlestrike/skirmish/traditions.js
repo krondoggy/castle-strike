@@ -75,7 +75,8 @@ export function marchShield(l,slot){
 
 export function combatTradition(l,slot){
   const [military]=TRADITIONS[l.faction];
-  if(l.tradition!==military.id)return;
+  // Mercenaries follow no crown.
+  if(l.tradition!==military.id||CARDS[l.slots[slot]?.id]?.camp)return;
   if(l.tradition==='rage'&&!pack(l.slots,slot))return;
   if(l.tradition==='bastion'&&marchShield(l,slot)!==55)return;
   return military.id;

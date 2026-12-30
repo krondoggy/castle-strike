@@ -1,6 +1,20 @@
 // One ordered design per named ability: trait, special, then Academy I–III.
 // Each design selects the foreground, its material, backlight and an optional second motif.
 export const designs={
+  // Hired camps have no Academy lessons, just a trait and a special.
+  hatchet:['brokenShield amber slash','axe iron gust'],
+  filcher:['hand tide gust','hands spirit swirls'],
+  nullmage:['flower dusk burst','magnet dusk shards'],
+  powder:['bomb amber flame','crack fire gust'],
+  hurler:['ruin stone gust','rocks iron rain'],
+  brute:['armor amber wall','wave amber burst'],
+  mauler:['paw amber claw','claw blood flame'],
+  totem:['mask tide rays','snowflake tide ripple'],
+  gorger:['bones blood claw','jaw bone burst'],
+  flayer:['crescent venom slash','dagger venom blood'],
+  hexer:['stitches jade swirls','rune jade ring'],
+  slayer:['crown blood target','spear blood rays'],
+
   // Sunward
   footman:['shield sun rays','brokenShield iron slash','hook iron gust','cloak sun stars','lion amber burst'],
   archer:['target sun wings','arrows iron burst','arrow sun wings','wind tide gust','hawk amber target'],
@@ -70,7 +84,7 @@ export const designs={
   rowth:['paw wild wall','claw wild sweep','paw amber slash claw','honey sun stars','mouth wild burst'],
 
   // Stormkin
-  crag:['shield thunder shards','fist stone burst','rocks stone rain','armor stone wall','crack stone burst'],
+  crag:['shield thunder shards','fist stone burst','rocks amber rain','armor stone wall','crack stone burst'],
   harpoon:['barb thunder chain','hook thunder gust','barb tide thorns wave','hawk iron chain','anchor tide chain'],
   ram:['horn stone gust','rocks snow rain','tusks iron blood','hoof stone shards','peak snow burst'],
   stormseer:['bolt iron ripple','fork thunder burst','vortex thunder chain','fork amber bolts rune','bolt sun target cloud'],

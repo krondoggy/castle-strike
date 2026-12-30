@@ -4,6 +4,7 @@ import { keepName } from './lineup.js';
 import { lumberPrice } from './frontier.js';
 import { HERO_COST, HERO_COSTS } from './direct.js';
 import { SPECIALS } from './specials.js';
+import { MERCS, CAMPS } from '../src/mercenaries.js';
 import { createDisplay } from './display.js';
 import { ATTACK_NAMES, ARMOR_NAMES, bane, upgradeText } from '../src/direct-units.js';
 import { ARMIES, FACTION, TROOPS, ROSTERS, SHOWN as CARDS, noCommander, unlock, profile } from './armies.js';
@@ -14,17 +15,25 @@ import { attributes, life, moves, moveBar, heroBar, laneIcons, tip, hint } from 
 import { statIcon } from './unit-glyphs.js';
 import { heroLevel } from './lane-training.js';
 
+// The guide lists the hired camps beside the six factions.
+const guides={...Object.fromEntries(FACTION.map(f=>[f,ARMIES[f]])),free:{name:'Mercenaries',style:'Hired for gold and crystals',trait:'Four camps for hire',
+  effect:'Any commander can hire them for gold and crystals, up to a limit per kind. They march with every wave.',counter:'They take no ranks, traditions or unit upgrades.'}};
+
 const round=n=>Number(n.toFixed(2));
 
 const art = Object.fromEntries(FACTION.flatMap((f,j)=>TROOPS[f].map(({id},i)=>{
   const tile=i===9?j:i, sheet=i===9?'extras':f;
   return [id,'<i aria-hidden="true" class="art '+sheet+'" style="background-position:'+tile%3*50+'% '+Math.floor(tile/3)*50+'%"></i>'];
 })));
+Object.values(MERCS).forEach(({id},i)=>{
+  art[id]='<i aria-hidden="true" class="art mercs" style="background-position:'+i%4*100/3+'% '+Math.floor(i/4)*50+'%"></i>';
+});
 export const portrait = id=>CARDS[id]?.legendary?legendPortrait(id):art[id]||championPortrait(id);
 const motifs={
   grove:'M3 35Q1 1 34 3Q12 8 8 22L7 31Z M12 21Q10 10 25 10Q22 20 12 21Z',
   storm:'M2 35V3H30L9 8Z M10 26L16 11L26 10L19 17H26L12 33L16 23Z',
   oath:'M3 34V3H32L12 8L8 13Z M10 23L17 10L24 15L18 25Z M12 28L17 31L11 36Z',
+  free:'M3 30V3H30L20 7L16 13L8 12L7 22Z M10 21L21 10L18 20Z',
   alliance:'M3 28V3H28L20 8H10L8 20Z M11 11L19 12L12 19Z M4 35L6 27L8 35L6 40Z',
   horde:'M2 33V2H31L17 8L21 13L8 10L12 18Z M5 38L16 21L10 36Z',
   undead:'M3 34V3H33Q12 7 10 19L12 22L7 30Z M11 9L15 4L19 9L15 14Z M15 21L22 13L18 25Z',
@@ -56,7 +65,7 @@ function readout(focus,list){
   const d=CARDS[id],counter=CARDS[d.counter];
   const current=list.find(m=>m.key===(nextLesson||0))||list[0];
   const rankLabel=d.hero?'Lv '+p.level+(xp?(xp.needed?' · '+xp.earned+'/'+xp.needed+' XP':' · Max'):''):
-    tier===null?'Summoned':d.legendary?'':'Rank '+rank;
+    tier===null?'Summoned':d.camp?CAMPS[d.camp].name:d.legendary?'':'Rank '+rank;
   const role=typeIcon(d.role)+d.job+(rankLabel?' · '+rankLabel:'');
   const effects=p.statuses.length?tip('conditions',p.statuses[0]+(p.statuses.length>1?' +'+(p.statuses.length-1):''),
     'Active effects',p.statuses.join('\n')):(d.upgrade?'Weak to '+ATTACK_NAMES[bane(d.armorType)].toLowerCase()+' · ':'Weak to ')+typeIcon(counter.role)+counter.name;
@@ -138,7 +147,7 @@ export function description(id,wave,{rank=1,paired=false,forge,tier=0,inspection
   return '<div class="unit-info">'+
     '<div class="unit-identity"><div><strong>'+d.name+'</strong><small>'+role+'</small></div>'+
       (frontier&&d.hero?tip('book-cost','<i class="coin"></i>'+HERO_COST,'Hero','Hire up to three heroes from the hero card for '+HERO_COSTS.join(', ')+' gold. The second needs Keep II, the third Keep III.'):
-      tip('book-cost',statIcon('gold')+d.cost+' '+statIcon('keep')+keepName(unlock(d)),d.cost+' gold',keepName(unlock(d))+' required.'+
+      tip('book-cost',statIcon('gold')+d.cost+' '+(d.camp?'<i class="gem" aria-hidden="true"></i>'+d.crystals+' ':'')+statIcon('keep')+keepName(unlock(d)),d.cost+' gold'+(d.camp?' and '+d.crystals+' crystals':''),(d.camp?'Up to '+d.limit+' per commander. ':'')+keepName(unlock(d))+' required.'+
         (d.legendary?' One per commander. Survives between waves until defeated.':'')))+'</div>'+
     '<div class="book-combat"><div class="vitals">'+statIcon('hp')+health+
       (inspection?tip('status-info',statIcon('info'),status,path?path.name+' · '+benefits(path).join(' · '):''):'')+'</div>'+
@@ -190,13 +199,14 @@ export function initBook(show,listen,frontier=false){
   function browse(f,id){
     $('codex').dataset.house=f;
     for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.tab===f);
-    const a=ARMIES[f];
+    const a=guides[f];
+    tabs.lastElementChild.hidden=!noCommander().direct;
     $('book-trait').innerHTML=tip('house-trait',statIcon('shield')+a.trait+statIcon('info'),a.trait,a.effect+' '+a.counter);
-    units.innerHTML=(frontier?ROSTERS:TROOPS)[f].map(d=>'<button data-entry="'+d.id+'"'+hint(d.name+' · '+d.job,d.ability+' · '+d.text)+'><div>'+
+    units.innerHTML=(f==='free'?Object.values(MERCS):(frontier?ROSTERS:TROOPS)[f]).map(d=>'<button data-entry="'+d.id+'"'+hint(d.name+' · '+d.job,d.ability+' · '+d.text)+'><div>'+
       portrait(d.id)+typeIcon(d.role)+'</div><b data-role="'+d.job+'">'+d.name+'</b></button>').join('');
-    choose(id||TROOPS[f][0].id);
+    choose(id||(f==='free'?'hatchet':TROOPS[f][0].id));
   }
-  tabs.innerHTML=FACTION.map(f=>'<button data-tab="'+f+'" data-house="'+f+'"'+hint(ARMIES[f].name,ARMIES[f].style)+'><i class="crest '+f+'" aria-hidden="true"></i><span>'+ARMIES[f].name+'</span></button>').join('');
+  tabs.innerHTML=Object.keys(guides).map(f=>'<button data-tab="'+f+'" data-house="'+f+'"'+hint(guides[f].name,guides[f].style)+'><i class="crest '+f+'" aria-hidden="true"></i><span>'+guides[f].name+'</span></button>').join('');
   for(const button of $('pose-controls').children){
     const pose=button.dataset.pose,label=button.textContent;
     button.dataset.hint=label+' animation';

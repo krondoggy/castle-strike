@@ -3,7 +3,8 @@ import { validHeroLeader, validHeroUnit, planHero, deployHero, castUltimate } fr
 import { battleCue } from './battle-cues.js';
 import { formUp, validLayout } from './field-orders.js';
 import { advanceFormation, validLibrary } from './formation-library.js';
-import { ROSTERS, HERO_OPTIONS } from './armies.js';
+import { ROSTERS, HERO_OPTIONS, enlisted } from './armies.js';
+import { MERCS } from '../src/mercenaries.js';
 import { createDuel, stepDuel, duelOrder, validateDuel } from './duel-combat.js';
 import { heroesOf, heroBearer } from './hero-roster.js';
 import { draftHero, seatHero, validDraft } from './hero-draft.js';
@@ -21,7 +22,7 @@ import { synergyHits, synergyDeath, growThickets, validSynergies } from './syner
 import { veteran, validPath, veteranStats, modifyHits } from './veterans.js';
 import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCrew, gather, output, beforeMarch, opening, KEEP_WOOD, industryCost, spendableGold, PEASANT_COST } from './frontier.js';
 import { HOUSE_COST, MAX_HOUSES, population, populationLimit, populationMessage } from './frontier.js';
-import { START_GOLD, DIRECT_KEEP_COST, KEEP_TICKS, heroCost, heroBlock, TROOP_LIFE, TOWER_BOUNTY, foundDirect, isDirect, directIncome, trickle, buildMine, validDirect } from './direct.js';
+import { START_GOLD, DIRECT_KEEP_COST, KEEP_TICKS, heroCost, heroBlock, TROOP_LIFE, TOWER_BOUNTY, foundDirect, TOWER_CRYSTALS, crystalRefund, summonWait, hireBlock, crystalsAt, giveCrystals, hired, isDirect, directIncome, trickle, buildMine, validDirect } from './direct.js';
 import { createLedger, validateLedger, fighterRecord, armyInfo, valueOf } from './ledger.js';
 import { planMarch } from './march.js';
 import { advanceGates, WALL_SETBACK } from '../src/gates.js';
@@ -402,6 +403,7 @@ function validate(s) {
     check(validDraft(s,l,i));
     for(const h of l.heroes||[])check(validHeroLeader({...h,keep:l.keep,sent:l.sent},true));
     check(m.frontier?validKeep(l,m.tick):l.peasants===undefined&&l.lumber===undefined&&l.industry===undefined&&l.houses===undefined);
+    if(m.direct)l.crystals??=0;
     check(validDirect(m,l));
     check(l.skills && typeof l.skills==='object' && !Array.isArray(l.skills));
     for(const [id,tier] of Object.entries(l.skills))check(ROSTERS[l.faction].some(t=>t.id===id&&!t.legendary&&
@@ -416,11 +418,11 @@ function validate(s) {
       check(report?.tradition===undefined||report.tradition===l.tradition);
       check(report&&int(report.wave,s.wave)&&report.wave>0&&(report.wave-1)%m.teamSize===i%3);
       check(Array.isArray(report.troops)&&report.troops.length<=marchLimit&&report.troops.length<=l.sent);
-      for(const p of report.troops)check(p&&int(p.rank,3)&&p.rank>0&&ROSTERS[l.faction].some(d=>d.id===p.id)&&
+      for(const p of report.troops)check(p&&int(p.rank,3)&&p.rank>0&&enlisted(l.faction,p.id,m.direct)&&
         (p.tier===undefined||int(p.tier,l.skills[p.id]||0)));
     }
     check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=Math.max(1,heroesOf(l).length));
-    for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&ROSTERS[l.faction].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0&&
+    for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&enlisted(l.faction,p.id,m.direct)&&int(p.rank,3)&&p.rank>0&&
       (!!heroBearer(l,p.id)||unlock(cardsOf(m)[p.id])<=l.keep)&&validPath(p));
     check(validLegends(s,i));
     for(const p of [...l.slots,...(l.lastMarch?.troops||[])])if(p?.siegeKit!==undefined)check(m.strongholds&&validKit(p.id,p.siegeKit));
@@ -457,7 +459,7 @@ function attach({state:s,spawn,teamLimit}) {
   const ledger=createLedger(s);
   // Only two engines react to casualties. Rebuild this tiny index on
   // resume and keep it current as engines march and die.
-  const eatsFallen=u=>u.unitId==='archon'||u.unitId==='titan';
+  const eatsFallen=u=>u.unitId==='archon'||u.unitId==='gorger'||u.unitId==='titan';
   const watchers=new Set(s.units.filter(eatsFallen));
   const updateFunds=()=>{s.gold=leaders[0].gold;s.enemy.gold=leaders[3].gold;};
   function act(i,cmd){
@@ -598,7 +600,7 @@ function attach({state:s,spawn,teamLimit}) {
     if(!isSlot(slot))return no('Select a spot in your formation.');
     const unit=slots[slot];
     if(type==='recruit'){
-      const known=(m.frontier?ROSTERS:TROOPS)[factionOf(s,i)].some(u=>u.id===cmd.id),def=known&&cardsOf(m)[cmd.id];
+      const known=typeof cmd.id==='string'&&(m.frontier?enlisted(factionOf(s,i),cmd.id,m.direct):TROOPS[factionOf(s,i)].some(u=>u.id===cmd.id)),def=known&&cardsOf(m)[cmd.id];
       if(!def||unit)return no('Choose an open spot.');
       if(cmd.siegeKit!==undefined&&(!m.strongholds||!validKit(def.id,cmd.siegeKit)))return no('Choose siege equipment.');
       if(def.hero&&(m.heroDraft||def.baseHero))return no(m.direct?'Choose your hero from its card.':'Choose your free hero after wave 5.');
@@ -607,11 +609,16 @@ function attach({state:s,spawn,teamLimit}) {
       if(def.legendary&&slots.some(p=>p?.id===def.id))return no('One legendary engine per commander.');
       if(m.frontier&&population(leader)>=populationLimit(leader))return no(populationMessage(leader));
       const cost=price(def.id,m);
+      if(def.camp){
+        const block=hireBlock(s,i,def.id);
+        if(block)return no(block);
+      }
       if(cost>budget)return shortfall(cost);
       const wood=lumberPrice(def.id,m);
       if(wood>leader.lumber)return no('Need '+(wood-leader.lumber)+' more lumber.');
       if(!fits(slots,cmd.point===undefined?pointOf(slot):cmd.point,-1,def.id))return no('Troop footprints must not overlap.');
       if(wood)leader.lumber-=wood;
+      if(def.camp)leader.crystals-=def.crystals;
       pay(cost);ledger.invest(i,def.id,cost);slots[slot]={id:def.id,rank:1};
       if(cmd.siegeKit)slots[slot].siegeKit=cmd.siegeKit;
       setPoint(slots[slot],cmd.point);
@@ -639,14 +646,16 @@ function attach({state:s,spawn,teamLimit}) {
     }
     if(type==='sell'){
       if(heroBearer(leader,unit.id))return no('Your chosen hero stays for the battle.');
-      const amount=refund(s,unit);ledger.dismiss(unit);slots[slot]=null;pay(-amount);
+      const amount=refund(s,unit),crystals=crystalRefund(unit,fullRefund(s,unit));ledger.dismiss(unit);slots[slot]=null;pay(-amount);
       if(leader.heroReserve)seatHero(leader,leader.heroReserve);
       ledger.invest(i,unit.id,-amount);
       const wood=lumberRefund(s,unit);
       if(wood)leader.lumber=Math.min(99999,leader.lumber+wood);
-      return success('Dismissed for '+amount+' gold'+(wood?' and '+wood+' lumber':''));
+      if(crystals)giveCrystals(leader,crystals);
+      return success('Dismissed for '+amount+' gold'+(crystals?' and '+crystals+' crystals':'')+(wood?' and '+wood+' lumber':''));
     }
     if(type==='upgrade'){
+      if(UNIT_MAP[unit.id].camp)return no('Mercenaries do not rank up. The Armory makes them stronger.');
       if(UNIT_MAP[unit.id].legendary)return no('Legendary engines benefit from the Armory.');
       if(unit.branch)return no('This veteran already chose a path.');
       if(unit.rank===1&&cmd.branch!==undefined)return no('Promote to Rank II first.');
@@ -781,6 +790,7 @@ function attach({state:s,spawn,teamLimit}) {
         const p=reserve?l.heroReserve:l.slots[slot];
         if(!p||deployed&&UNIT_MAP[p.id].legendary||UNIT_MAP[p.id].hero&&champions.has(m.direct?p.id:''))continue;
         const h=heroBearer(l,p.id)||l;
+        if(m.direct&&UNIT_MAP[p.id].hero&&summonWait(h,m.tick))continue;
         const {x,z}=position(i,slot,p),u=spawn(p.id,team,x-(reserve?direction(i)*2:0),z);
         if(!u)continue;
         remaining--;l.sent++;
@@ -919,14 +929,18 @@ function attach({state:s,spawn,teamLimit}) {
   function record(kind,source,target,n){
     ledger.record(kind,source,target,n);
     if(!m.direct||kind!=='damage'||target.kind!=='tower'||target.hp>0)return;
-    for(const i of active)if(side(i)!==target.team)creditGold(i,TOWER_BOUNTY);
+    for(const i of active)if(side(i)!==target.team){creditGold(i,TOWER_BOUNTY);giveCrystals(leaders[i],TOWER_CRYSTALS);}
     updateFunds();
   }
   const buildOrder=cmd=>command(cmd,0,true);
   function tick(hurt,effect,healGroup){
     if(m.blueprint)advanceFormation(m,buildOrder);
     m.tick++;
-    if(m.direct)advanceTown();
+    if(m.direct){
+      advanceTown();
+      const crystals=crystalsAt(m.tick);
+      if(crystals)for(const i of active)giveCrystals(leaders[i],crystals);
+    }
     if(m.thickets)growThickets(s,healGroup);
     if(m.evolution&&m.duels)rewardTick(s,spawn,creditGold,updateFunds);
     if(m.objectives&&!m.practice)scheduleObjective(s);
@@ -1056,6 +1070,7 @@ function ownsUnit(s,team,faction,commander){
   const leaders=s.muster.leaders;
   if(!Array.isArray(leaders))return false;
   // Projectiles can outlive their caster. Validate against the team's factions.
+  if(faction==='free')return !!s.muster.direct&&(commander===undefined||side(commander)===team);
   if(commander===undefined)return leaders.some((l,i)=>side(i)===team&&l?.faction===faction);
   return side(commander)===team&&leaders[commander]?.faction===faction;
 }

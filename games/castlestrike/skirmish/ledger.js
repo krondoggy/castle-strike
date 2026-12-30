@@ -1,4 +1,4 @@
-import { cardsOf, ROSTERS } from './armies.js';
+import { cardsOf, enlisted } from './armies.js';
 import { forgeLevel } from './forge.js';
 import { veteran } from './veterans.js';
 import { output } from './frontier.js';
@@ -129,7 +129,7 @@ export function validateLedger(s,check){
   const {leaders,ledger}=s.muster;
   if(ledger===undefined)return;
   check(ledger&&validNumber(ledger.since)&&ledger.since<=s.time&&Array.isArray(ledger.rows)&&ledger.rows.length===6);
-  const owns=(i,id)=>ROSTERS[leaders[i]?.faction]?.some(d=>d.id===id);
+  const owns=(i,id)=>enlisted(leaders[i]?.faction,id,s.muster.direct);
   for(const [i,r] of ledger.rows.entries()){
     check(validStats(r)&&validNumber(r.earned)&&validNumber(r.spent)&&r.units&&typeof r.units==='object');
     for(const [id,v] of Object.entries(r.units))check(owns(i,id)&&validStats(v)&&

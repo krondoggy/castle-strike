@@ -2,6 +2,18 @@ import { LOOKS } from './ability-effects.js';
 // Original one-shots. Bake each whole phrase into one voice so a volley of
 // overlapping spells still leaves room for impact and casualty recordings.
 const tracks={
+  hatchet:({wind,metal})=>{for(let j=0;j<3;j++){wind(j*.07,.16,760,4100);metal(j*.07+.05,640+j*120,.42);}},
+  filcher:({bell,wind})=>{wind(0,.4,5200,480);[988,740,554].forEach((f,i)=>bell(.07*i,f,.6));},
+  nullmage:({growl,bell,wind})=>{wind(0,.36,3900,210);growl(.02,.4,240,72);bell(.09,415,.7);},
+  powder:({hit,growl,wind})=>{growl(0,.24,132,58);wind(.02,.24,210,1300);hit(.13,71);},
+  hurler:({hit,spray})=>{[0,.085,.16,.24].forEach((t,i)=>hit(t,104-i*11));spray(.03,30,.34,1180);},
+  brute:({hit,growl,wind})=>{growl(0,.42,108,44);hit(.03,58);wind(.05,.52,1240,96);hit(.2,49);},
+  mauler:({growl,hit})=>{growl(0,.46,176,82);hit(.06,148);hit(.14,131);},
+  totem:({bell,hit,wind})=>{hit(0,138);[294,440,587].forEach((f,i)=>bell(.05+.08*i,f,.8));wind(.02,.4,900,3400);},
+  gorger:({growl,hit,spray})=>{hit(0,112);spray(.01,17,.22,1480);growl(.08,.44,126,61);},
+  flayer:({wind,metal,spray})=>{wind(0,.14,620,5600);metal(.04,1040,.5);spray(.07,14,.2,1700);},
+  hexer:({growl,bell,spray})=>{growl(0,.3,410,205);bell(.06,622,.7);bell(.14,466,.7);spray(.05,16,.3,3000);},
+  slayer:({wind,metal,hit})=>{wind(0,.26,480,5000);hit(.13,96);metal(.15,784,.7);},
   footman:({hit,metal})=>{hit(0,125);metal(.015,488);metal(.08,747,.4);},
   archer:({wind,pluck})=>{for(let j=0;j<3;j++){pluck(j*.079,405+j*94);wind(j*.079,.21,5300,870);}},
   spearman:({wind,metal,hit})=>{wind(0,.12,550,4300);metal(.057,936);hit(.09,177);},

@@ -172,7 +172,8 @@ test('A full salvo fits in bounded layers and clears when the camera pans away',
 
 test('Compact troops preserve the full skeleton and promoted gear for every unit type',()=>{
   let full=0,small=0,distant=0;
-  for(const {model} of Object.values(UNIT_MAP)){
+  for(const {model,camp} of Object.values(UNIT_MAP)){
+    if(camp)continue; // Mercenaries earn no ranks. skins.test covers their figures.
     const normal=createUnitModel(model),compact=createUnitModel(model,'player',true);
     assert.deepEqual(Object.keys(compact.userData.limbs),Object.keys(normal.userData.limbs));
     assert.equal(compact.userData.height,normal.userData.height);

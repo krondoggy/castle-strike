@@ -5,6 +5,7 @@
 // saves and replays still work.
 import { forgeLevel } from './forge.js';
 import { heroesOf } from './hero-roster.js';
+import { MERCS } from '../src/mercenaries.js';
 
 export const START_GOLD=280;
 export const MINE_COSTS=[150,200,250,300];
@@ -22,6 +23,24 @@ export function heroBlock(l){
   if(n+1>l.keep)return 'Your '+(n===1?'second':'third')+' hero needs Keep '+(n===1?'II':'III')+'.';
   return '';
 }
+// A new hero is summoned for 30 seconds, then joins its commander's next march.
+export const SUMMON_TICKS=300;
+export const summonWait=(h,tick)=>Math.max(0,(h.heroAt||0)-tick);
+// Crystals pay for mercenaries. They start two minutes in, for everyone alike.
+export const CRYSTAL_START=1200, CRYSTAL_GIFT=100, CRYSTAL_TICKS=6, TOWER_CRYSTALS=75, MAX_CRYSTALS=99999;
+export const crystalWait=tick=>Math.max(0,CRYSTAL_START-tick);
+export const crystalsAt=tick=>tick===CRYSTAL_START?CRYSTAL_GIFT:Number(tick>CRYSTAL_START&&(tick-CRYSTAL_START)%CRYSTAL_TICKS===0);
+export const giveCrystals=(l,n)=>{l.crystals=Math.min(MAX_CRYSTALS,l.crystals+n);};
+export const hired=(l,id)=>l.slots.filter(p=>p?.id===id).length;
+export const crystalRefund=(p,full)=>Math.floor((MERCS[p.id]?.crystals||0)*(full?1:.75));
+export function hireBlock(s,i,id){
+  const m=s.muster,l=m.leaders[i],d=MERCS[id],wait=m.practice?0:crystalWait(m.tick);
+  if(d.tier>l.keep)return 'Requires Keep '+['','I','II','III'][d.tier]+'.';
+  if(wait)return 'Mercenaries arrive with the first crystals in '+Math.ceil(wait/10)+'s.';
+  if(hired(l,id)>=d.limit)return 'Limit reached: '+d.limit+' per commander.';
+  if(d.crystals>l.crystals)return 'Need '+(d.crystals-l.crystals)+' more crystals.';
+  return '';
+}
 // Seconds a troop fights on after its march. Heroes stay until they fall.
 export const TROOP_LIFE=130;
 export const TOWER_BOUNTY=150;
@@ -31,6 +50,7 @@ export const BASE_INCOME=50, MINE_INCOME=5, CROSSING_INCOME=5;
 export const isDirect=l=>l?.goldMines!==undefined;
 export function foundDirect(l){
   l.goldMines=0;
+  l.crystals=0;
   l.lumber=0;
 }
 export const mineCost=l=>MINE_COSTS[l.goldMines]??null;
@@ -77,9 +97,11 @@ export function buildMine(l,tick,pay){
 }
 
 export function validDirect(m,l){
-  if(!m.direct)return l.goldMines===undefined&&l.mineAt===undefined&&l.keepAt===undefined;
+  if(!m.direct)return l.goldMines===undefined&&l.crystals===undefined&&l.mineAt===undefined&&l.keepAt===undefined;
   const at=(value,length)=>value===undefined||Number.isInteger(value)&&value>0&&value<=m.tick+length;
-  return Number.isInteger(l.goldMines)&&l.goldMines>=0&&l.goldMines<=MAX_MINES&&
+  return Number.isInteger(l.crystals)&&l.crystals>=0&&l.crystals<=MAX_CRYSTALS&&
+    l.slots.every(p=>!MERCS[p?.id]||p.rank===1&&!p.branch&&!p.siegeKit&&hired(l,p.id)<=MERCS[p.id].limit)&&
+    Number.isInteger(l.goldMines)&&l.goldMines>=0&&l.goldMines<=MAX_MINES&&
     (l.goldMines>0)===(l.mineAt!==undefined)&&at(l.mineAt,MINE_WAIT)&&
     at(l.keepAt,KEEP_TICKS)&&(l.keepAt===undefined||l.keep<3&&l.keepAt>m.tick)&&
     l.lumber===0&&!l.peasants.length&&!l.industry.gold&&!l.industry.lumber;

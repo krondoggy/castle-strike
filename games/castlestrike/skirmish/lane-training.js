@@ -1,5 +1,5 @@
 import { DUEL_SKILLS } from './duel-skills.js';
-import { CARDS,heroGrowth } from './armies.js';
+import { CARDS,cardsOf,heroGrowth } from './armies.js';
 import { SPECIALS } from './specials.js';
 import { heroesOf, heroBearer } from './hero-roster.js';
 
@@ -8,9 +8,21 @@ export const XP_RADIUS=14, ULTIMATE_LEVEL=5;
 export const XP_THRESHOLDS=[0,80,200,360,560,800,1080,1400,1760,2160,2600];
 export const MAX_LEVEL=XP_THRESHOLDS.length;
 const cap=XP_THRESHOLDS.at(-1);
+// Direct Strike heroes stop at level 10. A stronger enemy teaches more: troops
+// by their price, heroes by their level. Melee heroes learn 10% faster.
+export const DIRECT_LEVELS=10;
+const HERO_XP=[60,72,96,130,180,240,300,360,420,480];
+const topLevel=l=>l.heroAt===undefined?MAX_LEVEL:DIRECT_LEVELS;
+const capOf=l=>XP_THRESHOLDS[topLevel(l)-1];
+export function fallenXp(m,u){
+  const d=cardsOf(m)[u.unitId];
+  if(!m.direct)return u.hero?60:d?.legendary?50:20;
+  if(u.hero)return HERO_XP[Math.min(HERO_XP.length,u.level||1)-1];
+  return d?.legendary?100:Math.round((d?.cost||150)/7.5);
+}
 export const heroLevel=l=>XP_THRESHOLDS.findLastIndex(x=>x<=(l.heroXp??0))+1;
 export function xpProgress(l){
-  const level=heroLevel(l),floor=XP_THRESHOLDS[level-1],max=level===MAX_LEVEL;
+  const level=heroLevel(l),floor=XP_THRESHOLDS[level-1],max=level===topLevel(l);
   const earned=(l.heroXp??0)-floor,needed=max?0:XP_THRESHOLDS[level]-floor;
   return {level,earned,needed,progress:max?1:earned/needed};
 }
@@ -21,20 +33,21 @@ export function xpProgress(l){
 export function awardExperience(s,fallen){
   const m=s.muster;
   if(!training(m)||fallen.summonedBy||fallen.kind)return 0;
-  const xp=fallen.hero?60:CARDS[fallen.unitId]?.legendary?50:20;
+  const xp=fallenXp(m,fallen);
   const near=new Map(),raised=new Set();
   let leveled=0;
   for(const u of s.units){
     if(!u.heroStage||u.hp<=0||u.team===fallen.team||u.summonedBy)continue;
     const h=heroBearer(m.leaders[u.commander],u.unitId);
-    if(!h||h.heroXp>=cap)continue;
+    if(!h||h.heroXp>=capOf(h))continue;
     if((u.x-fallen.x)**2+(u.z-fallen.z)**2>XP_RADIUS**2)continue;
     if(!near.has(u.commander))near.set(u.commander,new Set());
     near.get(u.commander).add(h);
   }
   for(const [i,group] of near)for(const h of group){
     const level=heroLevel(h);
-    h.heroXp=Math.min(cap,h.heroXp+Math.round(xp/group.size));
+    const quick=m.direct&&CARDS[h.heroChoice].range<=4?1.1:1;
+    h.heroXp=Math.min(capOf(h),h.heroXp+Math.round(xp*quick/group.size));
     if(heroLevel(h)>level){leveled|=1<<i;raised.add(h);}
   }
   // Keep every live copy in sync, preserving missing health and buffs.
@@ -61,7 +74,7 @@ export const rankLimit=(level,index)=>index===3?1:Math.min(3,Math.ceil(level/2))
 export function validTraining(s,l){
   const b=l.spellRanks;
   if(!training(s.muster)||!l.heroChoice)return b===undefined&&l.heroXp===undefined;
-  if(!Number.isSafeInteger(l.heroXp)||l.heroXp<0||l.heroXp>cap)return false;
+  if(!Number.isSafeInteger(l.heroXp)||l.heroXp<0||l.heroXp>capOf(l))return false;
   return (b===undefined||Array.isArray(b)&&b.length===4&&b.every((n,j)=>
     Number.isInteger(n)&&n>=0&&n<=rankLimit(heroLevel(l),j)))&&points(l)>=0;
 }

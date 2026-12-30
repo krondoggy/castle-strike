@@ -172,7 +172,7 @@ export function initHeroChoice({show,match,claim,talents}){
     const label=mine?'Talents':(cost(s)?'Hire ':'Claim ')+HERO_OPTIONS[l.faction].find(d=>d.id===selected).name;
     if(confirm.textContent!==label)confirm.textContent=label;
     arrival.hidden=!!mine||!!block;
-    const terms=mine?'Fights for you until it falls, then returns with your next march':block?block:short>0?'Need '+short+' more gold':cost(s)?'Up to three heroes · Each returns with your next march after falling':'Choose once · No Keep or population cost';
+    const terms=mine?'Fights for you until it falls, then returns with your next march':block?block:short>0?'Need '+short+' more gold':cost(s)?'Arrives in 30 seconds · Returns with your next march after falling':'Choose once · No Keep or population cost';
     const line=arrival.nextElementSibling;
     if(line.textContent!==terms)line.textContent=terms;
   }

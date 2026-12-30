@@ -35,11 +35,13 @@ import { kingdomGuide } from './tradition-panel.js';
 import { initHeroes } from './hero-panel.js';
 import { armyDeck, heroReady } from './armies.js';
 import { initHeroChoice } from './hero-choice.js';
+import { initCamp, campCard, crystalText, gem } from './camp-ui.js';
+import { MERCS } from '../src/mercenaries.js';
 import { initBridgeDuel } from './duel-ui.js';
 import { LEGEND } from '../src/legends.js';
 import { AI_TIERS } from './ai-tiers.js';
 import { chooseTier } from './tier-ladder.js';
-import { CROSSING_INCOME, MINE_INCOME, MAX_HEROES, heroCost, heroBlock, isDirect } from './direct.js';
+import { crystalRefund, hireBlock, summonWait, crystalWait, CROSSING_INCOME, MINE_INCOME, MAX_HEROES, heroCost, heroBlock, isDirect } from './direct.js';
 import { gunsAt, challengeOptions, opponentText, encounter, trialMet, rivalCount } from './campaign.js';
 import { createMastery } from './mastery-ui.js';
 import { initFormationLibrary } from './formation-library-ui.js';
@@ -306,6 +308,14 @@ const draft=frontier?initHeroChoice({show,
     return sworn;
   },
 }):null;
+const camp=frontier?initCamp({show,pick:id=>pickCard(id,false),
+  match:()=>!menuOpen()&&!finished&&game?.state.muster.direct?game.state:null}):null;
+if(camp)$('crystals').onclick=()=>openCamp();
+function openCamp(){
+  clearDrag();hover=null;details();
+  if(pregame?.active){notify(lockedText());audio.play('deny');return;}
+  camp.open();
+}
 const pregame=frontier?initPregame({show,portrait,onStart(){
   // The first frame of the battle starts its clock at zero.
   previous=performance.now();lastHud=0;
@@ -431,8 +441,9 @@ function roster(s){
   const l=s.muster.leaders[0],root=$('roster');
   const deck=frontier?[...armyDeck(l),LEGEND[s.faction]]:TROOPS[s.faction];
   root.dataset.hero=l.heroChoice||'';
-  root.innerHTML=deck.map((d,i)=>card(UNIT_MAP[d.id],i,frontier,s.muster)).join('');
+  root.innerHTML=deck.map((d,i)=>card(UNIT_MAP[d.id],i,frontier,s.muster)).join('')+(s.muster.direct?campCard():'');
   for(const node of root.children){
+    if(!node.dataset.unit)continue;
     const d=UNIT_MAP[node.dataset.unit];
     node.dataset.hint=d.name+' · '+d.job+'\n'+d.ability+' · '+d.text+(d.legendary?'\nOne per commander. A survivor stays in battle until defeated.':'');
     if(s.muster.heroDraft&&d.hero&&(!l.heroChoice||s.muster.direct)){
@@ -796,6 +807,10 @@ function pickCard(id,toggle=true){
     else notify('Choose a free hero when wave 5 marches.');
     return;
   }
+  if(u.camp){
+    const block=hireBlock(s,0,id);
+    if(block){hover=null;details();notify(block);audio.play('deny');return;}
+  }
   if(u.legendary&&me().some(p=>p?.id===id)){
     if(!field.editing||field.baseOnly)setView(true);
     selected=me().findIndex(p=>p?.id===id);field.selected=selected;
@@ -831,7 +846,7 @@ function choose(j,shift=false,point){
   if(recruit&&!me()[j]){
     const id=recruit;
     if(order('recruit',{id,slot:j,point})){
-      if((repeat||shift)&&!UNIT_MAP[id].hero&&!UNIT_MAP[id].legendary&&!full(game.state.muster.leaders[0])&&spendableGold(game.state.muster.leaders[0])>=UNIT_MAP[id].cost&&me().includes(null)&&
+      if((repeat||shift)&&!UNIT_MAP[id].hero&&!(UNIT_MAP[id].camp&&hireBlock(game.state,0,id))&&!UNIT_MAP[id].legendary&&!full(game.state.muster.leaders[0])&&spendableGold(game.state.muster.leaders[0])>=UNIT_MAP[id].cost&&me().includes(null)&&
         (!frontier||game.state.muster.leaders[0].lumber>=lumberPrice(id,game.state.muster))){
         recruit=id;updateHud();
       }
@@ -843,6 +858,7 @@ function choose(j,shift=false,point){
   recruit=inspected=field.selected=hover=null;selected=selected===j?null:j;
   audio.play('select');updateHud();
 }
+const changeNode=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 $('march').onclick=()=>{
   if(opening(game.state))setView(true,false,0,field.editing&&!field.baseOnly);
   else if(game.state.status==='preparation')order('start');
@@ -901,11 +917,13 @@ $('dismiss').onclick=()=>{
   if(fullRefund(game.state,me()[slot]))order('sell',{slot});
   else{
     const wood=lumberRefund(game.state,me()[slot]);
-    confirmAction('Dismiss '+UNIT_MAP[me()[slot].id].name+'?', 'Remove this troop from future waves for '+refund(game.state,me()[slot])+' gold'+(wood?' and '+wood+' lumber':'')+'.', 'Dismiss',()=>order('sell',{slot}));
+    confirmAction('Dismiss '+UNIT_MAP[me()[slot].id].name+'?', 'Remove this troop from future waves for '+refund(game.state,me()[slot])+' gold'+(MERCS[me()[slot].id]?' and '+crystalRefund(me()[slot],false)+' crystals':'')+(wood?' and '+wood+' lumber':'')+'.', 'Dismiss',()=>order('sell',{slot}));
   }
 };
 if(!frontier)all('[data-site],[data-mine]').forEach(b=>b.onclick=()=>order('mine',{site:Number(b.dataset.site??b.dataset.mine)}));
-$('roster').onclick=e=>{const b=e.target.closest('[data-unit]');if(b)pickCard(b.dataset.unit);};
+$('roster').onclick=e=>{
+  if(e.target.closest('[data-camps]')){openCamp();return;}
+  const b=e.target.closest('[data-unit]');if(b)pickCard(b.dataset.unit);};
 $('roster').onpointermove=e=>{
   if(e.pointerType==='touch'||e.buttons)return;
   const next=e.target.closest('[data-unit]')?.dataset.unit||null;
@@ -968,6 +986,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyV')$('go-battle').click();
   if(e.code==='KeyM')$('map-view').click();
   if(e.code==='KeyG')$('forge').click();
+  if(e.code==='KeyC'&&game.state.muster.direct)openCamp();
   if(e.code==='KeyF'){
     if(field.baseOnly)setView(true);
     else toggleView();
@@ -1307,7 +1326,7 @@ function formation(s){
     hide($('dismiss'),!!heroBearer(s.muster.leaders[0],p.id));
     if(!$('dismiss').hidden){
       const wood=lumberRefund(s,p);
-      changeText('dismiss','Dismiss · +'+refund(s,p)+'g'+(wood?' '+wood+'L':''));
+      changeText('dismiss','Dismiss · +'+refund(s,p)+'g'+(wood?' '+wood+'L':'')+(MERCS[p.id]?' '+crystalRefund(p,fullRefund(s,p))+'c':''));
     }
   }
   disable($('march'),s.status==='preparation'&&!total);
@@ -1319,17 +1338,31 @@ function refreshRoster(leader,wave,board){
   // Orders (including training), new matches and changing the selected card
   // replace the board. Grave Tithe can increase yields between orders.
   const budget=spendableGold(leader),yieldGold=frontier&&loadSize(leader,'gold');
-  const led=heroesOf(leader);
+  const led=heroesOf(leader),summons=Math.max(0,...led.map(h=>summonWait(h,game.state.muster.tick))),gems=leader.goldMines===undefined?'':crystalText(leader,game.state.muster.tick,game.state.muster.practice);
   const tier=game.state.muster.evolution?Math.max(-1,...led.map(h=>readyTier(game.state.wave,h.build,h))):-1;
-  if(board.budget===budget&&board.lumber===leader.lumber&&board.wave===wave&&board.yieldGold===yieldGold&&board.tier===tier)return;
+  if(board.budget===budget&&board.lumber===leader.lumber&&board.wave===wave&&board.yieldGold===yieldGold&&board.tier===tier&&board.crystals===gems&&board.summons===Math.ceil(summons/10))return;
+  board.summons=Math.ceil(summons/10);
+  board.crystals=gems;
   board.tier=tier;
   board.yieldGold=yieldGold;
   board.budget=budget;board.lumber=leader.lumber;board.wave=wave;
   const atLimit=full(leader);
   board.countdowns=[];
   const turnTicks=Math.round(timeToTurn(game.state)*10);
+  const camps=$('roster').querySelector('[data-camps]');
+  if(camps){
+    const n=board.units.filter(p=>MERCS[p.id]).length,badge=camps.querySelector('.copies');
+    hide(badge,!n);changeNode(badge,String(n));
+    const open=!Object.keys(MERCS).every(id=>hireBlock(game.state,0,id)||MERCS[id].cost>budget);
+    camps.classList.toggle('hero-ready',open);
+    camps.classList.toggle('poor',!open);
+    attr(camps,'aria-label','Mercenaries · '+n+' hired');
+    setHTML(camps.querySelector('.stats'),'4 camps');
+    setHTML(camps.querySelector('.purchase'),gem+crystalText(leader,game.state.muster.tick,game.state.muster.practice));
+  }
   const pending=frontier&&!atLimit&&(leader.peasants.length||isDirect(leader))?forecast(leader,turnTicks):null;
   for(const card of $('roster').children){
+    if(!card.dataset.unit)continue;
     const u=UNIT_MAP[card.dataset.unit],offer=u.hero&&game.state.muster.heroDraft;
     const lock=offer?!heroReady(game.state):unlock(u)>leader.keep;
     const copies=board.units.filter(p=>p.id===u.id).length+Number(leader.heroReserve?.id===u.id),max=(u.hero||u.legendary)&&copies>0;
@@ -1344,7 +1377,7 @@ function refreshRoster(leader,wave,board){
       card.classList.toggle('talent-ready',tier>=0);
       attr(card,'aria-label','Heroes · '+led.length+' of '+MAX_HEROES+' hired'+(block?'':' · Next costs '+next+' gold'));
       attr(card,'aria-haspopup','dialog');
-      setHTML(card.querySelector('.stats'),led.length?led.length+' of '+MAX_HEROES:'Pick from 5');
+      setHTML(card.querySelector('.stats'),summons?'Arrives '+Math.ceil(summons/10)+'s':led.length?led.length+' of '+MAX_HEROES:'Pick from 5');
       setHTML(card.querySelector('.purchase'),led.length===MAX_HEROES?'View ›':block?'<i class="lock"></i>'+keepName(led.length+1):'<span class="'+(short?'short':'')+'"><i class="coin"></i>'+next+'</span>');
       continue;
     }
@@ -1391,6 +1424,14 @@ function updateHud(){
   if($('roster').dataset.hero!==(leaders[0].heroChoice||''))roster(s);
   draft?.refresh();
   heroes?.refresh();
+  camp?.refresh();
+  if(m.direct){
+    const waiting=crystalWait(m.tick)>0&&!m.practice,text=crystalText(leaders[0],m.tick,m.practice),node=$('crystals');
+    setHTML(node.querySelector('b'),text);
+    setHTML(node.querySelector('small'),waiting?'until crystals':'+100 / min');
+    attr(node,'aria-label',waiting?'First crystals in '+text:text+' crystals · Hire mercenaries');
+    node.classList.toggle('waiting',waiting);
+  }
   trainer?.refresh(s);
   const counts=leaders.map(()=>0);
   for(const u of s.units)counts[u.commander]++;
