@@ -123,3 +123,14 @@ test('Every fallen troop lies down low on the ground before it fades',()=>{
     assert.ok(Math.abs(top(.65)-down)<.05,id+' lies still');
   }
 });
+
+test('Hired throwers loose the weapon they carry, and only the pointed one sticks',()=>{
+  for(const [id,missile,spins] of [['hatchet','axe',true],['hurler','boulder',true],['slayer','javelin',false]]){
+    const e={type:'arrow',semanticKind:'arrow',phase:'release',unitId:id,team:'player',x:0,z:0,tx:8,tz:0,targetY:1.5,life:.2,maxLife:.4};
+    const shot=createCombatEffect(e);
+    assert.equal(shot.userData.missile,missile);
+    updateCombatEffect(shot,e,0,false);
+    assert.equal(shot.children[0].rotation.x!==0,spins,id);
+    disposeCombatEffect(shot);
+  }
+});

@@ -25,8 +25,8 @@ const muzzles={archer:[1.35,1.95],headhunter:[1.1,2.1],shaman:[1.6,1.7],mage:[1.
 for (const [rig, ids] of Object.entries({archer:['aurelia','linnet','astrid'],headhunter:['razka','skadi'],
   shaman:['varka'],mage:['nyxara','ilyra'],priest:['cael','lucan','mira'],banshee:['vesper']}))
   for (const id of ids) muzzles[id] = muzzles[rig];
-// Everything in the arrow family except spinning axes and drumbeats sticks.
-const lodges=id=>!!id&&!['razka','drummer','engineer','cryptfiend','wyvern'].includes(id);
+// Everything in the arrow family sticks except spinning axes, boulders and drumbeats.
+const lodges=id=>!!id&&!['razka','drummer','engineer','cryptfiend','wyvern','hatchet','hurler'].includes(id);
 // A body falls, bounces and lies still before the ground mark replaces it.
 export const fallTime=1.3;
 const lodging=.3; // seconds an arrow stays in whatever it struck

@@ -32,8 +32,9 @@ const travel=t=>1-(1-t)**3;
 const traceAlpha=(t,reduced)=>reduced?.52*(1-t):.94*(1-t*t)*(1-t);
 // Each shooter looses its own weapon. Anything unlisted fires a plain arrow.
 const missiles={quarrel:'bolt',headhunter:'javelin',dryad:'javelin',harpoon:'javelin',skadi:'javelin',
-  razka:'axe',engineer:'rivet',drummer:'wave'};
-const missileTint={headhunter:'#a9e13b',dryad:'#ffcf56',harpoon:'#a6e9ff',skadi:'#a6f0ff'};
+  razka:'axe',engineer:'rivet',drummer:'wave',hatchet:'axe',hurler:'boulder',slayer:'javelin'};
+const tumbling=new Set(['axe','boulder']);
+const missileTint={headhunter:'#a9e13b',dryad:'#ffcf56',harpoon:'#a6e9ff',skadi:'#a6f0ff',slayer:'#ffd45e'};
 const missileOf=d=>Object.hasOwn(missiles,d?.id)?missiles[d.id]:'arrow';
 // Longer shots climb higher. Point-blank shots and drumbeats fly flat.
 function flightArc(kind,e){
@@ -43,7 +44,7 @@ function flightArc(kind,e){
   const type=missileOf(combatant(e));
   if(type==='wave'||type==='rivet')return .12;
   const distance=Math.hypot((e.tx??e.x)-e.x,(e.tz??e.z)-e.z);
-  return Math.min(1.5,.35*distance,.75+.07*distance)*(type==='bolt'?.45:type==='axe'?.8:1);
+  return Math.min(1.5,.35*distance,.75+.07*distance)*(type==='bolt'?.45:type==='axe'?.8:type==='boulder'?1.5:1);
 }
 const bank=style=>style===2?.21:style===0?1.28:-style*1.36;
 
@@ -67,6 +68,9 @@ function missileGeometry(type,tint='#fffdf3'){
       part(parts,'cylinder','#573126',0,-.1,0,.13,1.25,.13);
       part(parts,'axe','#d4edf9',0,.42,.12,1.15,1.2,.14,0,-PI/2);
       part(parts,'axe','#a51827',0,.42,.06,.85,.8,.19,0,-PI/2);
+    }else if(type==='boulder'){
+      part(parts,'rock','#8b7c70',0,0,0,1.05,.95,1);
+      part(parts,'rock','#b5a696',.22,.24,.12,.55,.5,.55);
     }else if(type==='rivet'){
       part(parts,'cylinder','#ff8a2b',0,0,-.05,.17,.5,.17,PI/2);
       part(parts,'rock','#ffe9a6',0,0,.26,.38,.38,.24);
@@ -159,7 +163,7 @@ export function createCombatEffect(effect, quality='high', groundHeight=bridgeHe
       if(quality!=='low'&&type!=='wave'){
         // A soft streak keeps a small missile readable from the full view.
         const trail=new THREE.MeshBasicMaterial({color:missileTint[def?.id]||color,transparent:true,depthWrite:false});
-        const length=type==='axe'?1.7:2.6;
+        const length=tumbling.has(type)?1.7:2.6;
         const wake=add('cone',[.15,length,.15],[0,0,-length/2],trail);
         wake.rotation.x=-PI/2;
         wake.userData.wake=length;
@@ -228,7 +232,7 @@ export function updateCombatEffect(group,effect,time,reducedMotion=false,groundH
     // just one simulation tick, shorter than the old generic fade.
     opacity=.98;
     const {missile}=group.userData,lodged=effect.stuck;
-    if(missile==='axe')group.children[0].rotation.x=progress*effect.maxLife*21;
+    if(tumbling.has(missile))group.children[0].rotation.x=progress*effect.maxLife*(missile==='axe'?21:9);
     else if(missile==='wave')group.scale.setScalar(.55+.75*progress);
     if(lodged!==undefined){
       // The shaft shivers once in the wound, then fades.
@@ -331,6 +335,12 @@ export function drawFallbackStrike(c,e,p,s,reduced){
       if(type==='wave'){
         c.lineWidth=.14;c.strokeStyle='#ffd08a';
         for(let i=0;i<3;i++){c.beginPath();c.arc(-.4-i*.35,0,.85-i*.2,-.9,.9);c.stroke();}
+      }else if(type==='boulder'){
+        c.rotate(t*e.maxLife*9);
+        c.fillStyle='#8b7c70';c.beginPath();
+        for(const [x,y] of [[.52,.1],[.2,.48],[-.36,.4],[-.54,-.08],[-.2,-.46],[.36,-.38]])c.lineTo(x,y);
+        c.fill();
+        c.fillStyle='#b5a696';c.fillRect(-.1,-.28,.34,.3);
       }else{
         if(type==='axe')c.rotate(t*e.maxLife*21);
         if(missileTint[d?.id])c.fillStyle=missileTint[d.id];
