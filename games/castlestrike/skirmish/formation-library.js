@@ -1,6 +1,7 @@
 import { CARDS, cardsOf, FACTION, enlisted, unlock } from './armies.js';
 import { CAPACITY, deploymentOrder, fits, isSlot, pointOf, canSwap } from './board.js';
 import { giveCrystals, isDirect, MAX_HEROES } from './direct.js';
+import { TRADITIONS } from './traditions.js';
 import { heroesOf, heroBearer } from './hero-roster.js';
 import { MAX_HOUSES, PEASANT_COST, lumberPrice, population, populationLimit } from './frontier.js';
 import { valueOf } from './ledger.js';
@@ -222,6 +223,7 @@ export function practiceBattle(teams,faction,raw){
     if(!m.direct)l.houses=MAX_HOUSES;
     else giveCrystals(l,plan.troops.reduce((n,p)=>n+(CARDS[p.id].crystals||0),1000));
     l.keep=3;
+    if(l.goldV2)l.tradition=TRADITIONS[l.faction][0].id;
     improveCastle(s,seat?'enemy':'player',3);
     l.gold=Math.max(gold+PEASANT_COST,300);
     if(!m.direct)l.lumber=Math.max(lumber,100);

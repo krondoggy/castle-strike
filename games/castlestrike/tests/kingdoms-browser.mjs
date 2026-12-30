@@ -45,22 +45,23 @@ async function check(width,height,touch){
   for(const f of FACTION){
     await click('[data-kingdom="'+f+'"]');
     const text=await page.textContent('#guide-factions section');
-    for(const choice of TRADITIONS[f])assert.ok(text.includes(choice.name),choice.name);
+    const [battle,economy]=TRADITIONS[f];
+    assert.ok(text.includes(battle.name),battle.name);
+    assert.ok(!text.includes(economy.name),economy.name);
     await fits('#guide-factions,#guide-factions button');
   }
   if(process.env.CASTLE_SCREENSHOTS)await page.screenshot({path:'test-results/kingdoms-'+width+'-guide.png'});
   await click('#guide .close');
-  // Reuse the same renderer and Keep dialog across matches. Pick the
-  // military path on desktop and the economic path by touch.
+  // Reuse the same renderer and Keep dialog across all six factions.
   for(const [i,faction] of FACTION.entries()){
-    const paths=TRADITIONS[faction],target=paths[Number(touch)];
+    const [battle,economy]=TRADITIONS[faction];
     const shot=async label=>{
       if(process.env.CASTLE_SCREENSHOTS)await page.screenshot({
         path:'test-results/kingdoms-'+width+'-'+faction+'-'+label+'.png',
       });
     };
     const open=async level=>{
-      await click('#keep');
+      await page.keyboard.press('k');
       await page.waitForSelector('#keep-panel[open]');
       assert.equal(await page.getAttribute('#keep-panel','data-house'),faction);
       assert.equal(await page.textContent('#keep-house'),ARMIES[faction].name);
@@ -70,13 +71,22 @@ async function check(width,height,touch){
       const art=await crest.evaluate(canvas=>canvas.toDataURL());
       assert.ok(!portraits.has(art),'Repeated Keep art for '+faction+' tier '+level);
       portraits.add(art);
+      assert.ok(await page.isVisible('#gold-works'));
+      for(const id of ['#town-name','#town-yield'])assert.ok(await page.locator(id).evaluate(el=>el.hidden));
+      const [bridge,total]=await page.locator('#gold-works').evaluate(el=>
+        ['#bridge-yield','#total-yield'].map(id=>el.querySelector(id).textContent));
+      assert.equal(total,bridge==='+5'?'+55':'+50');
       await click('#tradition-page');
       assert.equal(await page.getAttribute('#tradition-page','aria-pressed'),'true');
       assert.ok(await page.isVisible('#traditions'));
       assert.ok(await page.isHidden('#crew')&&await page.isHidden('#expansion'));
-      assert.deepEqual(await buttons.evaluateAll(list=>list.map(b=>b.dataset.tradition)),paths.map(p=>p.id));
+      assert.equal(await buttons.count(),0);
+      assert.equal(await page.locator('#traditions article').count(),1);
       const text=await page.textContent('#traditions');
-      for(const path of paths)assert.ok(text.includes(path.name),path.name);
+      assert.ok(text.includes(battle.name),battle.name);
+      assert.ok(!text.includes(economy.name),economy.name);
+      assert.match(text,level===1?/Activates automatically at Keep II/:/Active on every new march/);
+      assert.equal(await choice(),level===1?undefined:battle.id);
       await fits('#keep-panel,#keep-pages,#keep-pages button,#keep-panel .building-content,#traditions,#traditions button');
     };
     const upgrade=async tier=>{
@@ -84,55 +94,38 @@ async function check(width,height,touch){
       assert.ok(await page.isHidden('#traditions')&&await page.isVisible('#expansion'));
       await click('#upgrade-keep');
       await page.waitForSelector('#keep-panel',{state:'hidden'});
-      assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].keep),tier);
+      await page.evaluate(()=>{
+        const {game,state}=castleStrike,l=state.muster.leaders[0];
+        if(!l.keepAt)throw Error('Keep upgrade was not scheduled.');
+        for(let i=0;i<3;i++)game.update(15);
+      });
+      await page.waitForFunction(tier=>castleStrike.state.muster.leaders[0].keep===tier,tier);
     };
-    await click('#menu [data-faction="'+faction+'"]');
     if(await page.isHidden('#new'))await click('#custom summary');
+    await click('#menu .standards [data-faction="'+faction+'"]');
     await click('#new');
     if(i)await click('#confirm #accept');
+    await click('#opening-orders [data-plan=manual]');
     await click('#begin');await click('#pregame-start');
     await ready();
     await page.evaluate(()=>{
       const {state}=castleStrike,l=state.muster.leaders[0];
       state.gold=l.gold=2500;
-      l.lumber=1500;
+      if(!l.goldV2)throw Error('Expected the current economy.');
     });
-    assert.equal(await choice(),undefined);
     await open(1);
-    assert.equal(await page.locator('#traditions button[data-tradition]:visible').count(),2);
-    assert.ok(await buttons.evaluateAll(list=>list.every(b=>b.disabled)));
+    await shot('preview');
     await upgrade(2);
     await open(2);
-    assert.ok(await buttons.evaluateAll(list=>list.every(b=>!b.disabled)));
-    await shot('available');
-    const choose=async path=>{
-      await click('#traditions button[data-tradition="'+path.id+'"]');
-      await page.waitForSelector('#confirm[open]');
-      assert.ok((await page.textContent('#confirm')).includes(path.name));
-      assert.equal(await choice(),undefined);
-    };
-    // A cancelled order must leave both branches available.
-    await choose(paths[Number(!touch)]);
-    await click('#confirm [value=no]');
-    assert.equal(await choice(),undefined);
-    await choose(target);
-    await fits('#confirm,#confirm button');
-    await click('#confirm #accept');
-    await page.waitForFunction(id=>castleStrike.state.muster.leaders[0].tradition===id,target.id);
-    await page.waitForSelector('#traditions .sworn button:disabled');
-    assert.ok(await buttons.evaluateAll(list=>list.every(b=>b.disabled)));
-    assert.equal(await page.getAttribute('#traditions .sworn button','data-tradition'),target.id);
-    await shot('chosen');
+    await shot('active');
     await upgrade(3);
     await open(3);
-    assert.equal(await choice(),target.id);
-    assert.ok(await buttons.evaluateAll(list=>list.every(b=>b.disabled)));
     await click('#keep-panel .close');
     await click('#home');
     assert.deepEqual(errors,[]);
   }
   await page.close();
-  console.log('Passed '+width+'×'+height+' Keep tiers and choices for '+FACTION.length+' factions.');
+  console.log('Passed '+width+'×'+height+' Keep tiers and battle traditions for '+FACTION.length+' factions.');
 }
 
 try{

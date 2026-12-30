@@ -36,8 +36,8 @@ export async function request(action, payload={}, keepalive=false) {
 export function replica(initial){
   // Ranked vs AI reports one human seat and the AI tier's difficulty and edge.
   // After a server restart the battle starts from its saved state instead.
-  const {teamSize,faction,opponentFaction,allies,rivals,seed,seat,humans=[0,3],difficulty,edge=0,direct=false,fieldV2=false,base}=initial;
-  const simulation=base?resume(base):teams({frontier:true,teamSize,faction,opponentFaction,allies,rivals,seed,humans,difficulty,edge,direct,fieldV2});
+  const {teamSize,faction,opponentFaction,allies,rivals,seed,seat,humans=[0,3],difficulty,edge=0,direct=false,fieldV2=false,goldV2=false,base}=initial;
+  const simulation=base?resume(base):teams({frontier:true,teamSize,faction,opponentFaction,allies,rivals,seed,humans,difficulty,edge,direct,fieldV2,goldV2});
   const source=simulation.state;
   const state=perspective(source,seat,true);
   let offset=base?initial.after:0;
@@ -62,7 +62,7 @@ export function replica(initial){
   // Purchases and placements need immediate feedback. Use the same rules
   // on a private copy of this camp while the server processes the input.
   // Never speculate about resource deliveries, wave timing or combat.
-  const camp=teams({frontier:true,direct:!!source.muster.direct,fieldV2:!!source.muster.fieldV2,faction:state.faction,teamSize});
+  const camp=teams({frontier:true,direct:!!source.muster.direct,fieldV2:!!source.muster.fieldV2,goldV2:!!source.muster.goldV2,faction:state.faction,teamSize});
   function preview(cmd){
     const d=state.muster.interlude;
     if(d&&cmd.type!=='hero')return {ok:false,message:'The battlefield is paused.'};

@@ -36,6 +36,7 @@ export const RAGE_STEP=.04;
 export const rageBonus=hits=>Math.min(5,Math.max(0,hits))*RAGE_STEP;
 
 export function validTradition(l,allowed){
+  if(l.goldV2&&l.tradition!==undefined&&l.tradition!==TRADITIONS[l.faction][0].id)return false;
   if(l.tradition!==undefined&&(!allowed||l.keep<2||!tradition(l.faction,l.tradition)))return false;
   const counter=(id,value,max)=>l.tradition===id?
     Number.isInteger(value)&&value>=0&&value<=max:value===undefined;

@@ -45,7 +45,10 @@ export function hireBlock(s,i,id){
 export const TROOP_LIFE=130;
 export const TOWER_BOUNTY=150;
 // Gold per 10 seconds, the unit every income figure in the game uses.
-export const BASE_INCOME=50, MINE_INCOME=5, CROSSING_INCOME=5;
+// The simulation advances in tenths of a second. Mine and bridge payouts
+// share a two-second clock independent of when each bonus starts.
+const GOLD_TICKS=4, GOLD_PAYOUT=2, BONUS_TICKS=20;
+export const BASE_INCOME=100/GOLD_TICKS*GOLD_PAYOUT, MINE_INCOME=100/BONUS_TICKS, CROSSING_INCOME=MINE_INCOME;
 
 export const isDirect=l=>l?.goldMines!==undefined;
 export function foundDirect(l){
@@ -57,7 +60,7 @@ export const mineCost=l=>MINE_COSTS[l.goldMines]??null;
 export const mineWait=(l,tick)=>Math.max(0,(l.mineAt||0)-tick);
 export const upgradeWait=(l,tick)=>l.keepAt===undefined?0:Math.max(0,l.keepAt-tick);
 
-// Each faction's peacetime tradition adds to the flat income.
+// Economic traditions are only available in earlier matches.
 export const TOWN_BONUS={
   guild:'Each gold mine brings 2 extra gold every 10s.',
   plunder:'Your first 5 troop kills each wave earn 6 gold each. Summoned victims do not count.',
@@ -67,6 +70,7 @@ export const TOWN_BONUS={
   pilgrims:'Each hero or Rank III troop in formation adds 2 gold every 10s, up to 8.',
 };
 export function townBonus(l,holding,isHero){
+  if(l.goldV2)return 0;
   switch(l.tradition){
     case 'guild':return 2*l.goldMines;
     case 'tithe':return Math.min(7,Math.floor(l.souls/2));
@@ -78,10 +82,19 @@ export function townBonus(l,holding,isHero){
 }
 export const directIncome=(l,holding,isHero)=>
   BASE_INCOME+MINE_INCOME*l.goldMines+(holding?CROSSING_INCOME:0)+townBonus(l,holding,isHero);
-// Gold trickles in, one coin at a time. Town bonuses are paid every 10 seconds.
 export function trickle(l,tick,holding,isHero){
-  return Number(tick%2===0)+(tick%20===0?l.goldMines+Number(holding):0)+
-    (tick%100===0?townBonus(l,holding,isHero):0);
+  const bonus=tick%BONUS_TICKS===0?l.goldMines+Number(holding):0;
+  if(l.goldV2)return (tick%GOLD_TICKS===0?GOLD_PAYOUT:0)+bonus;
+  // Saved games and recordings keep their original purchasing power.
+  return Number(tick%2===0)+bonus+(tick%100===0?townBonus(l,holding,isHero):0);
+}
+
+// Count payouts after the current tick up to and including the last usable
+// tick. The forecast intentionally excludes contested income and new orders.
+export function guaranteedGold(l,now,remaining){
+  if(!l.goldV2)return Math.floor(remaining/2)+l.goldMines*Math.floor(remaining/BONUS_TICKS);
+  const payouts=period=>Math.floor((now%period+remaining)/period);
+  return GOLD_PAYOUT*payouts(GOLD_TICKS)+l.goldMines*payouts(BONUS_TICKS);
 }
 
 export function buildMine(l,tick,pay){

@@ -5,19 +5,20 @@ import { TRADITIONS, tradition, traditionText, loadBonus } from './traditions.js
 import { paintKeep } from './settlement.js';
 
 const $=id=>document.getElementById(id);
+const choicesFor=(faction,goldV2)=>goldV2?TRADITIONS[faction].slice(0,1):TRADITIONS[faction];
 // Make the choices available before a match, but only paint the six
 // miniatures once someone actually opens this chapter.
 export function kingdomGuide(current){
   const chapter=$('kingdom-guide'),panel=$('guide-factions');
-  let nav,details;
+  let nav,details,goldV2=true;
   function select(faction){
     const a=ARMIES[faction];
     const heroes=HERO_OPTIONS[faction];
     for(const b of nav.children)b.setAttribute('aria-pressed',b.dataset.kingdom===faction);
     details.dataset.house=faction;
     details.innerHTML='<p><b>'+a.trait+'</b> · '+a.effect+'</p>'+
-      '<p>Choose one tradition at <b>Keep II</b> for this match.</p>'+
-      TRADITIONS[faction].map(t=>'<p><b>'+t.name+'</b> · '+(TOWN_BONUS[t.id]||t.text)+'</p>').join('')+
+      (goldV2?'<p>Battle tradition · Activates automatically at <b>Keep II</b>.</p>':'<p>Choose one tradition at <b>Keep II</b> for this match.</p>')+
+      choicesFor(faction,goldV2).map(t=>'<p><b>'+t.name+'</b> · '+(TOWN_BONUS[t.id]||t.text)+'</p>').join('')+
       '<p>Hire up to three heroes for '+HERO_COSTS.join(', ')+' gold. Preview their talents below.</p>'+
       heroes.map(hero=>'<button type="button" data-hero-info="'+hero.id+'" aria-haspopup="dialog">'+hero.name+' ›</button>').join(' ');
   }
@@ -44,6 +45,13 @@ export function kingdomGuide(current){
     select(current());
     chapter.scrollIntoView({block:'start'});
   });
+  const rule=$('tradition-rule'),automatic=rule.textContent;
+  return function prepareGuide(currentRules){
+    goldV2=currentRules;
+    $('gold-cadence').hidden=!goldV2;
+    rule.textContent=goldV2?automatic:'Choose a permanent battle or economy bonus at the Keep. Each commander gets one choice per match.';
+    if(chapter.open&&nav)select(current());
+  };
 }
 
 // Small reliefs on the two banners. Keep the cut-outs open at phone scale.
@@ -64,9 +72,10 @@ const seals={
 function banner(l,choice,i){
   return '<article><div class="tradition-seal"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="'+seals[choice.icon]+'"/></svg></div>'+
     '<div><small>'+(i?'Economy':'Battle')+'</small><h3>'+choice.name+'</h3></div><p>'+traditionText(choice,l)+'</p>'+
-    '<button data-tradition="'+choice.id+'" aria-label="Adopt '+choice.name+'"></button></article>';
+    (l.goldV2?'':'<button data-tradition="'+choice.id+'" aria-label="Adopt '+choice.name+'"></button>')+'</article>';
 }
 function standing(l,match){
+  if(l.goldV2)return l.tradition?'Active on every new march.':'Activates automatically at Keep II.';
   if(!l.tradition)return l.keep<2?'Choose one tradition when you reach Keep II.':'Choose one for this match. Included with Keep II.';
   if(l.tradition==='plunder')return l.plunder+' of 5 kills rewarded this wave';
   if(isDirect(l)&&l.tradition===TRADITIONS[l.faction][1].id){
@@ -95,14 +104,14 @@ export function initTraditions({match,order,confirmAction}){
       'Adopt tradition',()=>order('tradition',{id:choice.id}));
   };
   return function refresh(){
-    const l=leader(),open=l.keep>=2&&!l.tradition;
+    const l=leader(),open=!l.goldV2&&l.keep>=2&&!l.tradition;
     tab.classList.toggle('ready',open);
     if(box.hidden)return;
-    const current=[l.faction,open,l.tradition].join('/');
+    const current=[l.faction,l.goldV2,open,l.tradition].join('/');
     if(current!==key){
       key=current;
-      const choices=TRADITIONS[l.faction];
-      box.innerHTML='<header><i class="crest '+l.faction+'" aria-hidden="true"></i><div><h3>'+ARMIES[l.faction].name+' traditions</h3>'+
+      const choices=choicesFor(l.faction,l.goldV2);
+      box.innerHTML='<header><i class="crest '+l.faction+'" aria-hidden="true"></i><div><h3>'+ARMIES[l.faction].name+(l.goldV2?' tradition':' traditions')+'</h3>'+
         '<p role="status"></p></div></header><div class="tradition-pair">'+choices.map((choice,i)=>banner(l,choice,i)).join('')+'</div>';
       summary=box.querySelector('header p');
       for(const b of box.querySelectorAll('button')){

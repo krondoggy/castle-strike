@@ -9,10 +9,10 @@ Every new battle, offline and online, uses these rules. They follow the pace and
 | Rule | Value |
 | --- | --- |
 | Starting gold | 280 |
-| Income | 50 gold every 10 seconds, one coin at a time |
-| Gold mines | Up to 4 at 150, 200, 250 and 300 gold. Each adds 5 gold every 10 seconds. 90 seconds between mines |
-| Bridge | 5 gold every 10 seconds for each commander. Cross midfield and defeat all enemy crossers to claim it. Each fighter counts until death. During a contest the previous holder keeps earning the bonus |
-| Keep | Keep II costs 250 gold and Keep III costs 400. Each takes 45 seconds |
+| Income | 2 gold every 0.4 seconds (300 per minute) for all six factions |
+| Gold mines | Up to 4 at 150, 200, 250 and 300 gold. Each adds 1 gold every 2 seconds. 90 seconds between mines |
+| Bridge | 1 gold every 2 seconds for each commander on the controlling team. Cross midfield and defeat all enemy crossers to claim it. Each fighter counts until death. During a contest the previous holder keeps earning the bonus |
+| Keep | Keep II costs 250 gold and Keep III costs 400. Each takes 45 seconds. Keep II activates your battle tradition |
 | Troops | Bought once, march with every wave. Each copy fights for 130 seconds |
 | Refund | Full price until the troop has marched, then 75% |
 | Heroes | Up to three different heroes per commander at 500, 450 and 400 gold. The second needs Keep II and the third Keep III. A new hero takes 30 seconds to arrive. Each stays until it falls and returns with your next march. Heroes stop at level 10. Stronger enemies give more experience, melee heroes learn 10% faster and nearby heroes split it |
@@ -44,7 +44,9 @@ Each troop unlocks at Keep I, II or III and has one upgrade of its own, bought o
 
 Twelve mercenaries from four camps are open to every faction (key **C**). They cost gold and crystals, unlock at Keep I, II and III, and each kind has a limit per commander. They march with every wave like other troops, but take no ranks, traditions or upgrades. Stats, traits and specials are in `src/mercenaries.js`, figures in `src/look-free.js`. `node scripts/render-mercs.mjs out.png` paints the portrait sheet from those figures. Convert it to `assets/war-mercs.webp`.
 
-There are no peasants, houses, lumber, gates, flank objectives or bridge duels in these battles. The town traditions add to the flat income instead of deliveries (`TOWN_BONUS` in `direct.js`).
+There are no peasants, houses, lumber, gates, flank objectives or bridge duels in these battles.
+
+New battles use `muster.goldV2`. Factions earn no extra gold from traditions or troop kills. Older saves and replays keep their original payout schedule and tradition choices.
 
 All commanders share the same flat income, so the ranked AI tiers differ by how soon they build mines, how fast they decide and extra gold of 10% (Knight) to 50% (Emperor). See `DIRECT_BONUS` and `DIRECT_PLAN` in `ai-tiers.js`.
 
@@ -195,16 +197,16 @@ Select **? → Factions & traditions** on the main menu to compare the six Keeps
 
 Your faction determines the look of the Keep, Armory, Academy, houses, workers and trade stalls. Watch for a miner's pick or a woodcutter's axe at the work site and a load on the return trip. Construction briefly adds scaffolding around a new building. At Keep II the blacksmith goes to work and the first roads are paved. Keep III extends the stone paths through the market and opens the Academy.
 
-Open **Keep → Traditions** to preview both choices. At **Keep II** each commander can adopt one for the rest of the match at no extra cost. Battle traditions apply to troops on future marches. Economic effects begin when you choose them. The scouts show a rival's choice only after that commander marches again.
+Open **Keep → Traditions** to preview your battle tradition. It activates automatically when **Keep II** finishes and applies to all future marches. Older saves that offered a choice still let you pick one tradition for the rest of the match.
 
-| Faction | Battle | Economy |
-| --- | --- | --- |
-| Sunward | **Dawn Bastion** gives infantry screening a Sunwall ally a 55 HP shield for 41 seconds. | **Guild Charter** adds 1 gold per house to each miner’s load, up to 4. |
-| Cinderclan | **Bloodrage** increases Pack Hunt troops’ basic attack damage by 4% per previous attack, up to 20%. | **War Spoils** pays 6 gold and 3 lumber for each of your first 5 troop kills per wave. Summons do not count. |
-| Veilbound | **Soul Feast** raises Soul Harvest to 50 HP and extends its range to 8 meters. | **Grave Tithe** adds 1 gold per miner’s load for every 3 permanent troop losses after adoption, up to 5. Summons do not count. |
-| Briarwild | **Twin Bloom** heals a second wounded ally within 6 meters for 30 HP. | **Deep Roots** adds 4 lumber per woodcutter’s load. Assign two or more woodcutters to add 2 gold per miner’s load. |
-| Stormkin | **Forked Current** arcs to two additional foes within 6 meters for 22 magic damage each. | **Rune Foundry** adds 2 gold per sawmill rank to miner deliveries and 2 lumber per mine rank to woodcutter deliveries. |
-| Oathbound | **Sanctuary** grants up to three wounded allies within 7 meters a 70 HP shield for 5 seconds. | **Pilgrim Road** adds 1 to each delivery per hero or Rank III troop in formation, up to 4. Each troop counts once. |
+| Faction | Battle tradition |
+| --- | --- |
+| Sunward | **Dawn Bastion** gives infantry screening a Sunwall ally a 55 HP shield for 41 seconds. |
+| Cinderclan | **Bloodrage** increases Pack Hunt troops’ basic attack damage by 4% per previous attack, up to 20%. |
+| Veilbound | **Soul Feast** raises Soul Harvest to 50 HP and extends its range to 8 meters. |
+| Briarwild | **Twin Bloom** heals a second wounded ally within 6 meters for 30 HP. |
+| Stormkin | **Forked Current** arcs to two additional foes within 6 meters for 22 magic damage each. |
+| Oathbound | **Sanctuary** grants up to three wounded allies within 7 meters a 70 HP shield for 5 seconds. |
 
 ### Houses and population
 
@@ -496,7 +498,7 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 - Run `npm run build:castle` to create `dist/Castle-Strike.html` and `dist/Castle-Strike-Frontier.html`. Each contains the same offline Frontier game, artwork, audio and credits.
 - A solo game saves after orders, during battle and when you leave. Finishing a match clears the Frontier save.
 - Run `npm run test:mastery` for the commander profile and `npm run test:chronicle` for both sides of a battle report, replay controls and practice during a ladder run. Set `CASTLE_WEBGL=1` for the 3D replay check. `npm run test:encounters` simulates all 36 local rivals.
-- Run `npm run test:kingdoms` to check the six factions, all three Keep tiers and tradition selection in desktop and phone layouts. Set `CASTLE_SCREENSHOTS=1` to save previews in `test-results`.
+- Run `npm run test:kingdoms` to check the six factions, all three Keep tiers and automatic battle traditions in desktop and phone layouts. Set `CASTLE_SCREENSHOTS=1` to save previews in `test-results`.
 - Run `npm run test:heroes` for the timed draft, hero forms, formation preview, talent tiers and practice builds. Run `npm run test:bridge` for mouse, keyboard and touch duels. Set `CASTLE_WEBGL=1` to exercise the 3D arena. The [Frontier balance report](../tests/FRONTIER-BALANCE.md) includes the commands for rerunning all 15 faction pairings.
 - `npm test` runs the simulation suite. `npm run test:frontier` checks the offline game in Chrome. `npm run test:site` checks the public build. Install Playwright with `npm install --no-save playwright` or point `PLAYWRIGHT_MODULE` to its entry module. Set `BROWSER_EXECUTABLE` for a specific Chromium executable.
 - In Frontier, `armies.js` defines faction traits and troop profiles. The additional troops share data in `src/recruits.js` with the renderer. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The solo save key is `castle-strike-frontier-v1`. Friendly battles run in the host tab and ranked games run on the Node server. Both leave your solo save intact.

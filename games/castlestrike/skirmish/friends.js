@@ -24,7 +24,7 @@ function validPlayer(p){
 const disconnected=()=>Object.assign(Error('Friend disconnected.'),{status:404});
 
 export function connectFriend({url,host,name,faction,avatar,onStatus,onOpponent,onStart,onError}){
-  const {teamSize,token}=readInvite(url),player={name,faction,avatar,fieldV2:true};
+  const {teamSize,token}=readInvite(url),player={name,faction,avatar,fieldV2:true,goldV2:true};
   if(!validPlayer(player))throw Error('Invalid profile.');
   let opponent,referee,heartbeat,started=false,ready=false,otherReady=false,closed=false;
   let serial=0,previous,pending,lastSeen,initial,settled=false,grace;
@@ -72,8 +72,9 @@ export function connectFriend({url,host,name,faction,avatar,onStatus,onOpponent,
   }
   function tryStart(){
     if(!host||!ready||!otherReady||started||closed)return;
-    // A guest with an older cached page can only simulate the original field.
-    referee=createReferee({pregame:PREGAME_MS,teamSize,faction,opponentFaction:opponent.faction,fieldV2:opponent.fieldV2===true,
+    // Use only the field and payout rules the guest can simulate.
+    referee=createReferee({pregame:PREGAME_MS,teamSize,faction,opponentFaction:opponent.faction,
+      fieldV2:opponent.fieldV2===true,goldV2:opponent.goldV2===true,
       hostName:name,guestName:opponent.name,id:randomId(12),
       seed:crypto.getRandomValues(new Uint32Array(1))[0]});
     initial=referee(3,'sync');

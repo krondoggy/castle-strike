@@ -32,7 +32,7 @@ export function initBase({show,order,match,openForge,workforce}){
   const lumberCost=keep=>workforce&&!isDirect(leader())?KEEP_WOOD[keep]:0;
   const remaining=()=>Math.ceil(upgradeWait(leader(),match().muster.tick)/10);
   function renderKeep(reason){
-    const {keep,faction}=leader();
+    const {keep,faction,goldV2}=leader();
     panel.dataset.house=faction;
     if(keepArt.dataset.level!==String(keep)||keepArt.dataset.faction!==faction){
       paintKeep(keepArt,keep,COLORS[0],workforce?faction:undefined);
@@ -56,7 +56,7 @@ export function initBase({show,order,match,openForge,workforce}){
         price((isDirect(leader())?DIRECT_KEEP_COST:KEEP_COST)[tier-1],lumberCost(tier-1));
       return '<section class="'+(available?'built':tier===keep+1?'next':'locked')+'" data-building="'+key+'">'+
         '<header>'+level+title+action+'</header>'+
-        '<p>'+(isDirect(leader())?(key==='armory'?'Stronger troops, Armory ranks III and IV, unit upgrades &amp; one tradition':'The strongest troops, Armory ranks V and VI &amp; the last unit upgrades'):key==='armory'?(workforce?'Army upgrades &amp; one tradition':'Army damage, health &amp; speed'):'3 new skills per unit')+'</p>'+
+        '<p>'+(isDirect(leader())?(key==='armory'?'Stronger troops, Armory ranks III and IV, unit upgrades &amp; '+(goldV2?'your battle tradition':'one tradition'):'The strongest troops, Armory ranks V and VI &amp; the last unit upgrades'):key==='armory'?(workforce?'Army upgrades &amp; one tradition':'Army damage, health &amp; speed'):'3 new skills per unit')+'</p>'+
         '<div class="unlocks">'+recruits.map(d=>'<span>'+portrait(d.id)+d.name+'</span>').join('')+'</div></section>';
     }).join('');
     refreshWallet();
@@ -92,7 +92,7 @@ export function initBase({show,order,match,openForge,workforce}){
       if(wallet!==key){wallet=key;refreshWallet();}
     }
     if(workforce)$('keep-page').classList.toggle('ready',canBuy);
-    const choosing=!!workforce&&keep>=2&&!leader().tradition;
+    const choosing=!!workforce&&!leader().goldV2&&keep>=2&&!leader().tradition;
     const key=isDirect(leader())+'-'+keep+'-'+canBuy+'-'+choosing+'-'+timer;
     if(last===key)return;
     last=key;

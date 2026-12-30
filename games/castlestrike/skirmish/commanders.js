@@ -579,7 +579,7 @@ export function commandAI(s,i,act,difficulty,ticksToMarch){
   const units=l.slots.filter(Boolean),n=units.length;
   const plan=objectiveFiles(s,i,level,asked,n+1);
   if(plan&&ticksToMarch<=20)rallyFile(l,i,act,plan,n);
-  if(l.keep>=2&&!l.tradition){
+  if(!m.goldV2&&l.keep>=2&&!l.tradition){
     const [war,town]=TRADITIONS[l.faction];
     const id=style==='architect'?town.id:goal==='guard'||goal==='attack'?war.id:aiTradition(l,m.seed+i);
     act(i,{type:'tradition',id});
@@ -637,7 +637,7 @@ export function commandAI(s,i,act,difficulty,ticksToMarch){
     // In the last seven seconds, check loads already in transit. Buy a
     // reserve if no delivery will cover the planned troop before the horn.
     if(level<4||priority||ticksToMarch>70||n<2)return;
-    const loads=forecast(l,ticksToMarch);
+    const loads=forecast(l,ticksToMarch,m.tick);
     if(budget+loads.gold>=choice.cost&&l.lumber+loads.lumber>=lumberPrice(choice.id,m))return;
     choice=troopsOf(l).find(d=>unlock(d)===1&&affords(d));
     if(!choice)return;

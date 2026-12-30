@@ -68,7 +68,7 @@ function workRow(job,i){
 
 export function initWorkforce({order,match,visit,confirmAction}){
   $('funding-guide').innerHTML=
-    '<p><b>Income.</b> Every commander earns '+BASE_INCOME+' gold every 10 seconds, all battle long.</p>'+
+    '<p><b>Income.</b> Every commander earns '+BASE_INCOME+' gold every 10 seconds<span id="gold-cadence"> (2 gold every 0.4 seconds)</span>.</p>'+
     '<p><b>Gold mines.</b> Build up to '+MAX_MINES+' in your town for '+MINE_COSTS.join(', ')+' gold. Each adds '+MINE_INCOME+' gold every 10 seconds. Wait '+MINE_WAIT/10+' seconds between mines.</p>'+
     '<p><b>Bridge.</b> Holding it adds '+CROSSING_INCOME+' gold every 10 seconds for each commander on your side.</p>'+
     '<p><b>Recruit timers.</b> A green countdown shows when your income will pay for a troop before your next march.</p>'+
@@ -163,7 +163,9 @@ export function initWorkforce({order,match,visit,confirmAction}){
     change($('mine-tally'),'Gold mines · '+l.goldMines+' of '+MAX_MINES);
     change($('mine-yield'),'+'+l.goldMines*MINE_INCOME);
     change($('bridge-yield'),holding?'+'+bridge:'Hold it for +'+CROSSING_INCOME);
-    change($('town-yield'),l.tradition?'+'+(total-BASE_INCOME-bridge-l.goldMines*MINE_INCOME):l.keep<2?'Keep II':'Not chosen');
+    hide($('town-name'),!!l.goldV2);
+    hide($('town-yield'),!!l.goldV2);
+    if(!l.goldV2)change($('town-yield'),l.tradition?'+'+(total-BASE_INCOME-bridge-l.goldMines*MINE_INCOME):l.keep<2?'Keep II':'Not chosen');
     change($('total-yield'),'+'+total);
     const button=$('build-mine'),short=cost?Math.max(0,cost-l.gold):0;
     const key=[cost,wait>0].join('/');
@@ -173,13 +175,13 @@ export function initWorkforce({order,match,visit,confirmAction}){
     }
     disable(button,!cost||wait>0||short>0);
     button.querySelector('.price span')?.classList.toggle('short',short>0);
-    change($('mine-note'),!cost?'':wait?'The next mine can be built in '+wait+'s.':short?'Need '+short+' more gold.':'Starts paying at once. Mines are built '+MINE_WAIT/10+' seconds apart.');
+    change($('mine-note'),!cost?'':wait?'The next mine can be built in '+wait+'s.':short?'Need '+short+' more gold.':'Each mine pays 1 gold every 2s. Mines are built '+MINE_WAIT/10+' seconds apart.');
     return {total,cost,wait,short};
   }
   function refreshDirectKeep(s){
     const l=s.muster.leaders[0],{total}=refreshMines(s);
     refreshTraditions();
-    const ticks=Math.round(timeToTurn(s)*10),income=forecast(l,ticks);
+    const ticks=Math.round(timeToTurn(s)*10),income=forecast(l,ticks,s.muster.tick);
     change($('march-eta'),'in '+Math.ceil(ticks/10)+'s');
     change($('gold-total'),Math.min(99999,l.gold+income.gold).toLocaleString('en-US'));
     change($('gold-gain'),'(+'+income.gold+')');
@@ -199,7 +201,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
     change(button.querySelector('small'),'+'+total+' / 10s');
     button.classList.remove('unstaffed');
     disable(button,false);disable(site,false);
-    const info='Gold mines '+mines+' · '+(caption||'All built');
+    const info='Gold mines '+mines+' · '+(caption||'All built')+(l.goldV2?'\nBase income · 2 gold every 0.4 seconds':'');
     for(const node of [button,site]){hint(node,info);attr(node,info);node.classList.toggle('ready',!!ready);}
     change(site.querySelector('b'),'Gold mines '+mines);
     hide(site.querySelector('.staff'),true);
@@ -290,7 +292,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
       transfers?transfers+(transfers===1?' worker switching':' workers switching')+' after delivery.':'';
     change($('crew-note'),note);
     hide($('crew-note').parentElement,!note&&$('refund-worker').hidden&&$('dismiss-worker').hidden);
-    const ticks=Math.round(timeToTurn(s)*10),income=forecast(l,ticks);
+    const ticks=Math.round(timeToTurn(s)*10),income=forecast(l,ticks,s.muster.tick);
     change($('march-eta'),'in '+Math.ceil(ticks/10)+'s');
     for(const [i,job] of jobs.entries()){
       const row=sites[i],level=l.industry[job],amount=loadSize(l,job);

@@ -4,7 +4,9 @@
 
 Choose 1v1, 2v2 or 3v3. One tower and one castle guard each side. The first wave leaves from behind the castle after 35 seconds of game time. One commander per side marches every 35 seconds, so your army deploys every 35, 70 or 105 seconds. A front-rank Sun Guard reaches midfield in about 19 seconds on an open lane.
 
-Gold arrives on its own: 50 every 10 seconds, plus 5 for each gold mine and 5 while your side holds the bridge. In **vs AI → Custom battle**, choose any mix of friendly and enemy factions, including mirror matches. The briefing offers three openings. **Manual** starts with 280 gold, **Economy** buys a gold mine and a frontline troop, and **Vanguard** buys a frontline and a ranged troop.
+All factions earn 2 gold every 0.4 seconds, or 300 per minute. Each mine adds 1 gold every 2 seconds. Holding the bridge adds another 1 every 2 seconds. Keep II automatically activates your faction’s battle tradition.
+
+In **vs AI → Custom battle**, choose any mix of friendly and enemy factions, including mirror matches. The briefing offers three openings. **Manual** starts with 280 gold, **Economy** buys a gold mine and a frontline troop, and **Vanguard** buys a frontline and a ranged troop.
 
 Frontier is the only public mode. Older links open Frontier and leave previous Skirmish saves untouched. The full rules are in the [battle guide](games/castlestrike/skirmish/README.md#direct-strike-rules).
 

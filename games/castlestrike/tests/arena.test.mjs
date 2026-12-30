@@ -855,24 +855,28 @@ const plain = state => {
   return rest;
 };
 
-test('ranked battles preserve the battlefield version from their lobby through a restart', async t => {
+test('ranked battles preserve the battlefield and income rules from their lobby through a restart', async t => {
   const {a,wait,deploy,file} = await setup(t, {direct:true});
-  for (const current of [true,false]) {
+  for (const [field,gold] of [[true,true],[true,false],[false,false]]) {
     const {match:{id}} = await a('solo');
-    // A lobby saved by the first version of the direct rules has no field flag.
-    if (!current) deploy(0, () => {
+    // The first two generations of saved lobbies predate the new gold clock.
+    if (!gold) deploy(0, () => {
       const store = JSON.parse(readFileSync(file + '.battles','utf8'));
-      delete store.matches.find(m => m.id === id).fieldV2;
+      const lobby = store.matches.find(m => m.id === id);
+      delete lobby.goldV2;
+      if (!field) delete lobby.fieldV2;
       writeFileSync(file + '.battles',JSON.stringify(store));
     });
     const live = await a('ready',{id});
-    assert.equal(live.fieldV2,current);
+    assert.equal(live.fieldV2,field);
+    assert.equal(live.goldV2,gold);
     const open = replica(live);
     wait(37000);
     open.sync(await a('sync',{id}));
     deploy();
     const back = replica(await a('sync',{id,fresh:true}));
-    assert.equal(back.state.muster.fieldV2,current || undefined);
+    assert.equal(back.state.muster.fieldV2,field || undefined);
+    assert.equal(back.state.muster.goldV2,gold || undefined);
     assert.deepEqual(plain(back.state),plain(open.state));
     await a('resign',{id});
   }

@@ -1,6 +1,6 @@
 import { heroBearer } from './hero-roster.js';
 import { CARDS, cardsOf } from './armies.js';
-import { isDirect } from './direct.js';
+import { isDirect, guaranteedGold } from './direct.js';
 import { loadBonus } from './traditions.js';
 import { estate, CAPACITY } from './board.js';
 
@@ -91,11 +91,11 @@ export const output=(l,job)=>production(l,job,100);
 export const perMinute=(l,job)=>production(l,job,600);
 // Orders made after the deployment tick can only affect the following march.
 // Finish each current route before counting any trips to a newly assigned site.
-export function forecast(l,ticks){
+export function forecast(l,ticks,now=0){
   // Flat income and mines are certain. The bridge can still change hands.
   if(isDirect(l)){
     const left=Math.max(0,Math.ceil(ticks)-1);
-    return {gold:Math.floor(left/2)+l.goldMines*Math.floor(left/20),lumber:0};
+    return {gold:guaranteedGold(l,now,left),lumber:0};
   }
   const totals={gold:0,lumber:0};
   const loads={gold:loadSize(l,'gold'),lumber:loadSize(l,'lumber')};
@@ -112,10 +112,10 @@ export function forecast(l,ticks){
 export function recruitTicks(l,id,turnTicks,pending,muster){
   const gold=cardsOf(l)[id].cost-spendableGold(l),lumber=lumberPrice(id,muster)-l.lumber;
   if(gold<=0&&lumber<=0)return 0;
-  pending??=forecast(l,turnTicks);
+  pending??=forecast(l,turnTicks,muster?.tick);
   if(gold>pending.gold||lumber>pending.lumber)return Infinity;
   const enough=ticks=>{
-    const stock=forecast(l,ticks);
+    const stock=forecast(l,ticks,muster?.tick);
     return stock.gold>=gold&&stock.lumber>=lumber;
   };
   let lo=1,hi=turnTicks-1;
@@ -131,7 +131,7 @@ export function recruitWait(l,id,turnTicks,muster){
   if(gold<=0&&lumber<=0)return '';
   const need='Need '+[gold>0&&gold+' gold',lumber>0&&lumber+' lumber'].filter(Boolean).join(' and ')+'. ';
   if(!l.peasants.length&&!isDirect(l))return need+'Hire a peasant at the keep.';
-  const pending=forecast(l,turnTicks),due=recruitTicks(l,id,turnTicks,pending,muster);
+  const pending=forecast(l,turnTicks,muster?.tick),due=recruitTicks(l,id,turnTicks,pending,muster);
   if(Number.isFinite(due))return need+(isDirect(l)?'Income covers it in ':'Deliveries cover it in ')+Math.ceil(due/10)+'s.';
   if(isDirect(l))return need+'Income alone won’t cover it before this march.';
   // A worker re-assigned in transit will still bring home the old load.

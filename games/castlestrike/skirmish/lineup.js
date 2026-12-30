@@ -164,7 +164,7 @@ export function factionsFor(faction,seed,allies=[],opponentFaction,rivals=[]){
   const friendly=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:pick());
   return [faction,...friendly,...east.map(f=>FACTION.includes(f)?f:pick())];
 }
-function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining,direct=false,fieldV2=true) {
+function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining,direct=false,fieldV2=true,goldV2=true) {
   if(direct&&frontier)gates=strongholds=objectives=false;
   else direct=false;
   if(!validSeats(size,humans))throw Error('Choose valid teams and human seats.');
@@ -215,6 +215,10 @@ function setup(s,allies,frontier,size,humans,opponentFaction,edge,rivals,heroDra
       if(fieldV2){
         s.muster.fieldV2=true;
         for(const l of s.muster.leaders)l.fieldV2=true;
+        if(goldV2){
+          s.muster.goldV2=true;
+          for(const l of s.muster.leaders)l.goldV2=true;
+        }
       }
     }
   }
@@ -344,6 +348,7 @@ function validate(s) {
   check(m.frontier===undefined||m.frontier===true);
   check(m.direct===undefined||m.direct===true&&m.frontier&&!m.gates&&!m.objectives&&!m.duels&&!m.interlude);
   check(m.fieldV2===undefined||m.fieldV2===true&&m.direct);
+  check(m.goldV2===undefined||m.goldV2===true&&m.fieldV2);
   check(m.timedStart===undefined||m.frontier&&m.timedStart===true);
   check(m.quickStart===undefined||m.quickStart===true&&m.timedStart);
   // Old saves waiting for a manual start enter the new opening. Matches
@@ -356,7 +361,7 @@ function validate(s) {
   check(s.wave===(s.status==='preparation'?0:waveOf(m)+(m.timedStart?0:1)));
   if(opening(s))check(s.status==='playing'&&!s.paused&&!s.units.length);
   check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log));
-  check(m.leaders.every(l=>l?.fieldV2===m.fieldV2));
+  check(m.leaders.every(l=>l?.fieldV2===m.fieldV2&&l?.goldV2===m.goldV2));
   check(validForts(s));
   check(validObjectives(s));
   for(const a of [...s.pendingAttacks,...s.projectiles])if(a.siegeKit!==undefined)check(m.strongholds&&validKit(a.unitId,a.siegeKit));
@@ -515,6 +520,7 @@ function attach({state:s,spawn,teamLimit}) {
     if(type==='formation'&&m.frontier)return formUp(leader,cmd.id);
     if(type==='request'&&m.frontier)return requestAlly(s,i,cmd);
     if(type==='tradition'&&m.frontier){
+      if(m.goldV2)return no('Your battle tradition activates automatically at Keep II.');
       if(leader.keep<2)return no('Upgrade to Keep II first.');
       if(leader.tradition)return no('Your kingdom has already chosen a tradition.');
       const choice=tradition(leader.faction,cmd.id);
@@ -777,7 +783,7 @@ function attach({state:s,spawn,teamLimit}) {
     s.wave++;s.stats.waves=s.wave;
     if(m.evolution)for(const i of bots)trainBot(s,i,botDifficulty(i));
     if(m.battlePlans)for(const i of [pair,pair+3])if(bots.includes(i))planOrders(s,i,botDifficulty(i));
-    for(const l of leaders)if(l.tradition==='plunder')l.plunder=0;
+    if(!m.goldV2)for(const l of leaders)if(l.tradition==='plunder')l.plunder=0;
     for(const i of [pair,pair+3]){
       const l=leaders[i],team=side(i);
       ledger.rows[i].march={...armyInfo(l),income:earnings(s,i)};
@@ -938,6 +944,7 @@ function attach({state:s,spawn,teamLimit}) {
       if(l.keepAt===undefined||m.tick<l.keepAt)continue;
       delete l.keepAt;
       l.keep++;
+      if(m.goldV2&&l.keep===2)l.tradition=TRADITIONS[l.faction][0].id;
     }
     if(m.fieldV2)for(const u of s.units){
       if(u.hp>0&&!u.crossed&&u.x*(u.team==='player'?1:-1)>=0)u.crossed=true;
@@ -1015,13 +1022,13 @@ function attach({state:s,spawn,teamLimit}) {
     if(leveled)for(const i of bots)if(leveled&(1<<i))trainBot(s,i,botDifficulty(i));
     if(m.battlePlans)synergyDeath(s,u,killer,nearby);
     const victor=leaders[killer],fallen=leaders[u.commander];
-    if(victor?.tradition==='plunder'&&victor.plunder<5){
+    if(!m.goldV2&&victor?.tradition==='plunder'&&victor.plunder<5){
       victor.plunder++;
       creditGold(killer,6);
       if(!m.direct)victor.lumber=Math.min(99999,victor.lumber+3);
       updateFunds();
     }
-    if(fallen?.tradition==='tithe'&&fallen.souls<15)fallen.souls++;
+    if(!m.goldV2&&fallen?.tradition==='tithe'&&fallen.souls<15)fallen.souls++;
     if(UNIT_MAP[u.unitId].faction==='oath'){
       const vow=u.tradition==='sanctuary'?SANCTUARY:VOW;
       const allies=nearby(u,u.team,vow.radius)
@@ -1102,16 +1109,16 @@ function wrap(game){
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};
 }
 export function teams({faction='alliance',difficulty='normal',seed=42,allies=[],frontier=false,
-  teamSize=3,humans=[0],opponentFaction,edge=0,rivals=[],heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining,direct=false,fieldV2=true}={}){
-  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge,rivals,heroDraft,gates,strongholds,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps,quickStart,swordplay,sharp,direct,fieldV2)}));
+  teamSize=3,humans=[0],opponentFaction,edge=0,rivals=[],heroDraft=true,gates=true,strongholds=true,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining,direct=false,fieldV2=true,goldV2=true}={}){
+  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge,rivals,heroDraft,gates,strongholds,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps,quickStart,swordplay,sharp,direct,fieldV2,goldV2)}));
 }
 export function resume(json){return wrap(restoreGame(json,rules));}
 
 // Offline tournament runner. Use the same wallets, workers, choices and
 // combat clock as a normal match. No player orders can be injected.
-export function autobattle({faction,opponentFaction,difficulty='normal',seed=42,edge=0,teamSize=1,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining,direct=false,fieldV2=true}){
+export function autobattle({faction,opponentFaction,difficulty='normal',seed=42,edge=0,teamSize=1,objectives=true,evolution=true,battlePlans=evolution,laneTraining=true,duelPacing=laneTraining,oneHero=laneTraining,noCamps=laneTraining,quickStart=laneTraining,swordplay=laneTraining,sharp=laneTraining,direct=false,fieldV2=true,goldV2=true}){
   return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>{
-    setup(s,[],true,teamSize,[0],opponentFaction,edge,[],true,true,true,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps,quickStart,swordplay,sharp,direct,fieldV2);
+    setup(s,[],true,teamSize,[0],opponentFaction,edge,[],true,true,true,objectives,evolution,battlePlans,laneTraining,duelPacing,oneHero,noCamps,quickStart,swordplay,sharp,direct,fieldV2,goldV2);
     s.muster.humans=[];
   }}));
 }

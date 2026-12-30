@@ -38,13 +38,13 @@ function copyOrder(cmd) {
 // Start only after both briefings. The host owns the clock and validates
 // both camps. No ratings or accounts are ever touched by this simulation.
 export function createReferee({teamSize, faction, opponentFaction, seed, id, hostName, guestName,
-  pregame = 0, direct = true, fieldV2 = true, now = () => performance.now()}) {
+  pregame = 0, direct = true, fieldV2 = true, goldV2 = fieldV2, now = () => performance.now()}) {
   check([1,2,3].includes(teamSize) && FACTION.includes(faction) && FACTION.includes(opponentFaction),
     'Choose a battle size and faction.');
   check([hostName,guestName].every(name => typeof name === 'string' && /^[A-Za-z0-9_]{2,16}$/.test(name)),
     'Use 2-16 letters, numbers or underscores.');
   check(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Invalid battle seed.');
-  const game = teams({frontier:true, direct, fieldV2, humans:[0,3], teamSize, faction, opponentFaction, seed});
+  const game = teams({frontier:true, direct, fieldV2, goldV2, humans:[0,3], teamSize, faction, opponentFaction, seed});
   const opened = now(), seen = [opened,opened], hold = createHold(pregame, seen, opened), counts = [0,0], orders = [];
   const {muster} = game.state;
   const inputs = createInputs(2);
@@ -118,7 +118,7 @@ export function createReferee({teamSize, faction, opponentFaction, seed, id, hos
       }
     }
     return {
-      id, teamSize, seat, opponent:seat === 0 ? guestName : hostName, faction, opponentFaction, seed, direct, fieldV2:!!muster.fieldV2,
+      id, teamSize, seat, opponent:seat === 0 ? guestName : hostName, faction, opponentFaction, seed, direct, fieldV2:!!muster.fieldV2, goldV2:!!muster.goldV2,
       tick:matchTick(muster), phase, ready:true, after, orders:orders.slice(after), winner, reason,
       inputs:inputReport(inputs, index), friendly:true, delta:0, rating:null,
       ...(phase === 'playing' && hold.report(index, time, [hostName, guestName])),

@@ -96,7 +96,7 @@ document.body.classList.toggle('frontier',frontier);
 if(frontier){
   $('tip').innerHTML='<span class="starting-facts">'+
     '<span data-icon-fact="house">'+HOUSE_SIZE+' places</span>'+
-    '<span data-icon-fact="coin">50 gold every 10s</span>'+
+    '<span data-icon-fact="coin">2 gold every 0.4s</span>'+
     '<span data-icon-fact="flag">First wave '+FIRST_WAVE+'s</span></span>';
   $('turn-guide').innerHTML='Your army marches after <b>'+FIRST_WAVE+'s</b>.';
 }
@@ -255,7 +255,10 @@ function confirmAction(title, detail, label, callback) {
   d.onclose = () => { if (d.returnValue === 'yes') callback(); };
   show(d);
 }
-all('.help').forEach(b=>b.onclick=()=>show($('guide')));
+all('.help').forEach(b=>b.onclick=()=>{
+  prepareGuide?.(menuOpen()||!game||!!game.state.muster.goldV2);
+  show($('guide'));
+});
 $('credits-button').onclick=()=>show($('credits'));
 if (!$('notices').textContent.trim()) $('notices').innerHTML = '<a href="../../../assets/audio/sfx/credits.html" target="_blank" rel="noopener">Sound credits</a>';
 let repeat=false,returnToLive=true;
@@ -326,8 +329,8 @@ const pregame=frontier?initPregame({show,portrait,onStart(){
 const base=initBase({show,order,match:()=>game.state,openForge,workforce});
 $('refit-engine').onclick=()=>{const slot=selected;base.openKeep();workforce.refit(slot);};
 $('menu').querySelector('.standards').innerHTML=FACTION.map(factionButton).join('');
-if(frontier)kingdomGuide(()=>menuOpen()?faction:game?.state.faction||faction);
-else $('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b> · '+a.effect+'</p>').join('');
+const prepareGuide=frontier?kingdomGuide(()=>menuOpen()?faction:game?.state.faction||faction):null;
+if(!frontier)$('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b> · '+a.effect+'</p>').join('');
 const allyInputs=[$('ally1'),$('ally2')];
 const rivalInputs=[$('foe1'),$('foe2'),$('foe3')];
 for(const select of [...allyInputs,...rivalInputs])select.innerHTML='<option value="">Auto</option>'+FACTION.map(f=>'<option value="'+f+'">'+name(f)+'</option>').join('');
@@ -1363,7 +1366,7 @@ function refreshRoster(leader,wave,board){
     setHTML(camps.querySelector('.stats'),'4 camps');
     setHTML(camps.querySelector('.purchase'),gem+crystalText(leader,game.state.muster.tick,game.state.muster.practice));
   }
-  const pending=frontier&&!atLimit&&(leader.peasants.length||isDirect(leader))?forecast(leader,turnTicks):null;
+  const pending=frontier&&!atLimit&&(leader.peasants.length||isDirect(leader))?forecast(leader,turnTicks,game.state.muster.tick):null;
   const foes=isDirect(leader)?enemyField(game.state):[];
   for(const card of $('roster').children){
     const mark=card.querySelector('.match');
@@ -1472,7 +1475,8 @@ function updateHud(){
   }
   if(m.direct&&shownKeep&&leaders[0].keep>shownKeep){
     audio.play('upgrade');
-    notify(leaders[0].keep===2?'Keep II is ready · New troops, upgrades and a tradition':'Keep III is ready · Your strongest troops and the last upgrades');
+    const keepII=m.goldV2?'Keep II is ready · Battle tradition active':'Keep II is ready · New troops, upgrades and a tradition';
+    notify(leaders[0].keep===2?keepII:'Keep III is ready · Your strongest troops and the last upgrades');
   }
   shownKeep=leaders[0].keep;
   const payment=frontier?leaders[0].delivery?.tick:Math.floor(m.tick/100);

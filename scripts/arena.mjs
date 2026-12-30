@@ -361,7 +361,7 @@ export function createArena({
   function open(setup, time) {
     const seats = setup.players.map(() => 0);
     const m = {
-      id:randomId(), seed:randomBytes(4).readUInt32LE(), direct, fieldV2:direct, ...setup,
+      id:randomId(), seed:randomBytes(4).readUInt32LE(), direct, fieldV2:direct, goldV2:direct, ...setup,
       ready:seats.map(() => false), gone:seats.map(() => ''), seen:seats.map(() => time), created:time,
       phase:'waiting', winner:null, reason:'', orders:[], inputs:createInputs(seats.length), counts:[...seats], tick:0, delta:[...seats],
     };
@@ -623,7 +623,7 @@ export function createArena({
       m.ready[index] = true;
       if (m.ready.every(Boolean)) {
         const {teamSize,faction,opponentFaction,allies,rivals,seed,humans,difficulty,edge} = m;
-        m.game = simulate({frontier:true, direct:m.direct, fieldV2:!!m.fieldV2, humans, difficulty, edge, teamSize, faction, opponentFaction, allies, rivals, seed});
+        m.game = simulate({frontier:true, direct:m.direct, fieldV2:!!m.fieldV2, goldV2:!!m.goldV2, humans, difficulty, edge, teamSize, faction, opponentFaction, allies, rivals, seed});
         m.phase = 'playing';
         m.hold = createHold(pregame, m.players, time);
         m.started = m.hold.start;
@@ -668,7 +668,7 @@ export function createArena({
     const {phase, winner, reason} = left() ? {phase:'cancelled', winner:null, reason:'You left the battle. The AI leads your army now.'} : m;
     return {
       id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, matched:!!m.queued, friendly:!!m.party, humans, difficulty, edge, tier,
-      faction, opponentFaction, allies, rivals, seed, tick, direct:!!m.direct, fieldV2:!!m.fieldV2,
+      faction, opponentFaction, allies, rivals, seed, tick, direct:!!m.direct, fieldV2:!!m.fieldV2, goldV2:!!m.goldV2,
       players:m.players.map((v, i) => ({name:v.name, seat:humans[i], ready:m.ready[i]})),
       inputs:inputReport(m.inputs, index),
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,
